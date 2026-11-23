@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isNavItemActive, PLANNED_TOOL_MAP, resolveDashboardBreadcrumb } from './navigation';
+import {
+  isNavItemActive,
+  PLANNED_TOOL_MAP,
+  resolveDashboardBreadcrumb,
+} from '@/components/dashboard/navigation';
 
 describe('dashboard navigation helpers', () => {
   it('matches exact overview path without matching subroutes', () => {

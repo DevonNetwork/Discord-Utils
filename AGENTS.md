@@ -32,10 +32,12 @@ Discord-Utils/
 │   │   ├── next.config.ts           # Standalone output, AVIF/WebP, security headers, package opt
 │   │   ├── postcss.config.mjs       # @tailwindcss/postcss
 │   │   ├── tsconfig.json            # Extends ../../tsconfig.base.json (@/* -> ./src/*)
-│   │   └── src/
-│   │       ├── app/                 # App Router pages, layout, globals.css, loading, error, not-found
-│   │       ├── components/          # Isolated 'use client' interactive components
-│   │       └── lib/                 # Typed API client with Zod runtime validation
+│   │   ├── vitest.config.mts        # Vitest unit test runner (tests/**/*.test.ts)
+│   │   ├── src/
+│   │   │   ├── app/                 # App Router pages, layout, globals.css, loading, error, not-found
+│   │   │   ├── components/          # Isolated 'use client' interactive components
+│   │   │   └── lib/                 # Typed API client with Zod runtime validation
+│   │   └── tests/                   # Frontend unit tests mirroring src/ structure
 │   └── backend/                     # @discord-utils/backend (NestJS + Fastify + SWC)
 │       ├── .env.example             # Server, CORS, throttler, and Swagger env vars
 │       ├── .gitignore               # Ignores dist, coverage, .env*, .turbo
@@ -44,22 +46,23 @@ Discord-Utils/
 │       ├── nest-cli.json            # SWC builder with typeCheck enabled
 │       ├── tsconfig.json            # Extends ../../tsconfig.base.json (CommonJS + decorators)
 │       ├── tsconfig.build.json      # Excludes tests from production dist build
-│       ├── vitest.config.mts        # Vitest + unplugin-swc for decorator-aware tests
-│       └── src/
-│           ├── main.ts              # Fastify bootstrap, Helmet, Compress, Cookie, CORS, Swagger, Versioning
-│           ├── app.module.ts        # ConfigModule (Zod), DatabaseModule, ThrottlerModule, global guards/filters/interceptors
-│           ├── config/              # env.validation.ts (startup Zod schema)
-│           ├── database/            # database.module.ts (Mongoose async connection)
-│           ├── common/
-│           │   ├── filters/         # all-exceptions.filter.ts (unified ApiError envelope)
-│           │   └── interceptors/    # logging.interceptor.ts (timing + requestId logs)
-│           └── modules/
-│               ├── auth/            # Discord OAuth2 (/api/v1/auth/*) + unit specs
-│               ├── users/           # Mongoose `users` schema and UsersService
-│               ├── sessions/        # Mongoose `sessions` schema (soft-logout history) + unit spec
-│               ├── oauth/           # Mongoose `oauth` schema + AES-256-GCM token encryption + unit spec
-│               ├── health/          # GET /api/v1/health + unit spec
-│               └── snowflake/       # GET /api/v1/snowflake/:id + unit spec
+│       ├── vitest.config.mts        # Vitest + unplugin-swc for decorator-aware tests (tests/**/*.spec.ts)
+│       ├── src/
+│       │   ├── main.ts              # Fastify bootstrap, Helmet, Compress, Cookie, CORS, Swagger, Versioning
+│       │   ├── app.module.ts        # ConfigModule (Zod), DatabaseModule, ThrottlerModule, global guards/filters/interceptors
+│       │   ├── config/              # env.validation.ts (startup Zod schema)
+│       │   ├── database/            # database.module.ts (Mongoose async connection)
+│       │   ├── common/
+│       │   │   ├── filters/         # all-exceptions.filter.ts (unified ApiError envelope)
+│       │   │   └── interceptors/    # logging.interceptor.ts (timing + requestId logs)
+│       │   └── modules/
+│       │       ├── auth/            # Discord OAuth2 (/api/v1/auth/*)
+│       │       ├── users/           # Mongoose `users` schema and UsersService
+│       │       ├── sessions/        # Mongoose `sessions` schema (soft-logout history)
+│       │       ├── oauth/           # Mongoose `oauth` schema + AES-256-GCM token encryption
+│       │       ├── health/          # GET /api/v1/health
+│       │       └── snowflake/       # GET /api/v1/snowflake/:id
+│       └── tests/                   # Backend unit tests mirroring src/ structure
 ├── packages/
 │   └── shared/                      # @discord-utils/shared (Zod schemas, DTOs, pure utils)
 │       ├── .gitignore               # Ignores dist, coverage, .turbo
@@ -147,7 +150,7 @@ pnpm --filter @discord-utils/shared add <pkg>
 
 ### Backend (`apps/backend`)
 
-1. **Feature modules:** Place each domain under `src/modules/<feature>/` with `<feature>.module.ts`, `<feature>.controller.ts`, `<feature>.service.ts`, DTOs, and `*.spec.ts` unit tests.
+1. **Feature modules:** Place each domain under `src/modules/<feature>/` with `<feature>.module.ts`, `<feature>.controller.ts`, `<feature>.service.ts`, and DTOs. Mirror unit tests under `tests/modules/<feature>/*.spec.ts`.
 2. **Thin controllers, testable services:** Controllers handle routing, input validation, and Swagger decorators. Business logic belongs in injectable services.
 3. **Fastify only:** The backend runs on `@nestjs/platform-fastify`, not Express. Never install Express middleware (`express`, `helmet`, `cors`, `compression`, `@types/express`). Use `@fastify/*` plugins and `FastifyRequest` / `FastifyReply`.
 4. **Validation and error handling:**
@@ -162,8 +165,8 @@ pnpm --filter @discord-utils/shared add <pkg>
 
 1. **Write unit tests for new logic:**
    - Shared schemas and helpers in `packages/shared/src/*.test.ts`.
-   - Backend controllers and services in `apps/backend/src/**/*.spec.ts`.
-   - Non-trivial frontend helpers/components in `apps/frontend`.
+   - Backend controllers and services in `apps/backend/tests/**/*.spec.ts` (mirroring `src/`).
+   - Non-trivial frontend helpers/components in `apps/frontend/tests/**/*.test.ts` (mirroring `src/`).
 2. **Cover edge cases:** Test valid inputs, boundary values, and invalid inputs.
 3. **Keep tests deterministic:** Mock external network calls so unit tests stay fast and reliable.
 

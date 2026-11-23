@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src",
+    "lint": "eslint src tests",
     "test": "vitest run --passWithNoTests",
     "clean": "rimraf .next out .turbo *.tsbuildinfo"
   },

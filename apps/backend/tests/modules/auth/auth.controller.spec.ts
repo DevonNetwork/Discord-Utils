@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
-import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
+import { AuthController } from '../../../src/modules/auth/auth.controller';
+import { AuthService } from '../../../src/modules/auth/auth.service';
 
 function createConfigValueMap() {
   const map: Record<string, unknown> = {

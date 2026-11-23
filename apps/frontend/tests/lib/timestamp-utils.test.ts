@@ -4,7 +4,7 @@ import {
   formatRelativeTimestamp,
   formatUtcTimestamp,
   toLocalDateTimeInputValue,
-} from './timestamp-utils';
+} from '@/lib/timestamp-utils';
 
 describe('timestamp-utils', () => {
   it('generates all seven official Discord timestamp formats', () => {

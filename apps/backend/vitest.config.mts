@@ -6,7 +6,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     root: './',
-    include: ['src/**/*.spec.ts'],
+    include: ['tests/**/*.spec.ts'],
   },
   plugins: [
     swc.vite({

@@ -16,7 +16,14 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "test/**", "package.json", "tsconfig*.json"]
+      "inputs": [
+        "src/**",
+        "test/**",
+        "tests/**",
+        "vitest.config.*",
+        "package.json",
+        "tsconfig*.json"
+      ]
     },
     "dev": {
       "dependsOn": ["^build"],

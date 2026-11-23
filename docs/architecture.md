@@ -25,16 +25,18 @@ Discord-Utils/
 │   └── workflows/ci.yml          # format, lint, typecheck, test, build
 ├── apps/
 │   ├── frontend/                 # Next.js App Router + Tailwind CSS v4
-│   │   └── src/
-│   │       ├── app/              # pages, layout, loading, error, not-found
-│   │       ├── components/       # interactive 'use client' components
-│   │       └── lib/              # typed API client with Zod validation
+│   │   ├── src/
+│   │   │   ├── app/              # pages, layout, loading, error, not-found
+│   │   │   ├── components/       # interactive 'use client' components
+│   │   │   └── lib/              # typed API client with Zod validation
+│   │   └── tests/                # unit tests mirroring src/
 │   └── backend/                  # NestJS + Fastify
-│       └── src/
-│           ├── config/           # Zod env validation at startup
-│           ├── database/         # Mongoose connection
-│           ├── common/           # exception filter, logging interceptor
-│           └── modules/          # auth, users, sessions, oauth, health, snowflake
+│       ├── src/
+│       │   ├── config/           # Zod env validation at startup
+│       │   ├── database/         # Mongoose connection
+│       │   ├── common/           # exception filter, logging interceptor
+│       │   └── modules/          # auth, users, sessions, oauth, health, snowflake
+│       └── tests/                # unit specs mirroring src/
 ├── packages/
 │   └── shared/                   # Zod schemas, DTOs, pure helpers
 │       └── src/
@@ -61,7 +63,7 @@ Discord-Utils/
 ### ⚙️ Backend
 
 - NestJS running on the Fastify adapter, compiled with SWC.
-- Each feature lives in `src/modules/<feature>/` with its own module, controller, service and specs.
+- Each feature lives in `src/modules/<feature>/` with its own module, controller, and service; unit specs mirror `src/` under `tests/`.
 - Middleware: Helmet, compression, cookies, an allow-listed CORS policy, and a global rate limiter.
 - Environment variables are validated with Zod on boot and read through `ConfigService`, never `process.env`.
 - Errors go through a single `AllExceptionsFilter`, so every failure has the same JSON shape and never leaks a stack trace.

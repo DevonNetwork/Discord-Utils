@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
-import { SnowflakeController } from './snowflake.controller';
+import { SnowflakeController } from '../../../src/modules/snowflake/snowflake.controller';
 
 describe('SnowflakeController', () => {
   it('decodes a valid Discord snowflake', async () => {

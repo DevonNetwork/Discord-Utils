@@ -71,7 +71,8 @@ The backend validates all of these on startup and refuses to boot if one is wron
 ## Testing
 
 - Shared helpers: `packages/shared/src/*.test.ts`
-- Backend controllers and services: `apps/backend/src/**/*.spec.ts`
+- Backend controllers and services: `apps/backend/tests/**/*.spec.ts` (mirroring `src/`)
+- Frontend helpers and UI logic: `apps/frontend/tests/**/*.test.ts` (mirroring `src/`)
 
 Tests must not hit the network. Mock Discord and MongoDB.
 

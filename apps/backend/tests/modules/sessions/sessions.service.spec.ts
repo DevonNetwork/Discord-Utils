@@ -1,9 +1,9 @@
 import type { ConfigService } from '@nestjs/config';
 import { Types, type Model } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
-import type { AppEnv } from '../../config/env.validation';
-import type { SessionDocument } from './schemas/session.schema';
-import { SessionsService } from './sessions.service';
+import type { AppEnv } from '../../../src/config/env.validation';
+import type { SessionDocument } from '../../../src/modules/sessions/schemas/session.schema';
+import { SessionsService } from '../../../src/modules/sessions/sessions.service';
 
 function createConfigStub(ttlMs = 3_600_000): ConfigService<AppEnv, true> {
   return {

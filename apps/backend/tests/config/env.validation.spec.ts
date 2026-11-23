@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateEnv } from './env.validation';
+import { validateEnv } from '../../src/config/env.validation';
 
 describe('validateEnv', () => {
   it('provides safe defaults in development mode', () => {

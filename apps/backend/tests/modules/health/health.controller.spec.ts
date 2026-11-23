@@ -1,8 +1,8 @@
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
-import { HealthController } from './health.controller';
-import { HealthService } from './health.service';
+import { HealthController } from '../../../src/modules/health/health.controller';
+import { HealthService } from '../../../src/modules/health/health.service';
 
 describe('HealthController', () => {
   it('returns an ok health payload', async () => {

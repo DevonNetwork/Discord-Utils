@@ -1,7 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
-import type { AppEnv } from '../../config/env.validation';
-import { TokenCryptoService } from './token-crypto.service';
+import type { AppEnv } from '../../../src/config/env.validation';
+import { TokenCryptoService } from '../../../src/modules/oauth/token-crypto.service';
 
 function createConfigStub(key: string): ConfigService<AppEnv, true> {
   return {

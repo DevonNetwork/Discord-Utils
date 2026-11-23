@@ -1,11 +1,11 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
-import type { OAuthService } from '../oauth/oauth.service';
-import type { SessionsService } from '../sessions/sessions.service';
-import type { UsersService } from '../users/users.service';
-import { AuthService } from './auth.service';
-import type { DiscordOAuthClient } from './discord-oauth.client';
+import { AuthService } from '../../../src/modules/auth/auth.service';
+import type { DiscordOAuthClient } from '../../../src/modules/auth/discord-oauth.client';
+import type { OAuthService } from '../../../src/modules/oauth/oauth.service';
+import type { SessionsService } from '../../../src/modules/sessions/sessions.service';
+import type { UsersService } from '../../../src/modules/users/users.service';
 
 describe('AuthService', () => {
   it('verifies OAuth state tokens with constant-time comparison', () => {
