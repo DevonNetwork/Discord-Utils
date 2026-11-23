@@ -34,6 +34,19 @@ export function OverviewGlyph(props: NavIconProps) {
   );
 }
 
+export function QuestsGlyph(props: NavIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
+      <path
+        opacity={0.36}
+        d="M10 2C14.418 2 18 5.582 18 10C18 14.418 14.418 18 10 18C5.582 18 2 14.418 2 10C2 5.582 5.582 2 10 2Z"
+      />
+      <path d="M10 4.35L11.62 8.38L15.65 10L11.62 11.62L10 15.65L8.38 11.62L4.35 10L8.38 8.38L10 4.35Z" />
+      <circle cx="15.8" cy="4.2" r="1.25" />
+    </svg>
+  );
+}
+
 export function SnowflakeGlyph(props: NavIconProps) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>

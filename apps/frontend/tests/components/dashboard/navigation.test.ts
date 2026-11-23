@@ -23,6 +23,10 @@ describe('dashboard navigation helpers', () => {
       section: 'Workspace',
       page: 'Overview',
     });
+    expect(resolveDashboardBreadcrumb('/dashboard/quests')).toEqual({
+      section: 'Workspace',
+      page: 'Quests',
+    });
     expect(resolveDashboardBreadcrumb('/dashboard/snowflake')).toEqual({
       section: 'Utilities',
       page: 'Snowflake ID',

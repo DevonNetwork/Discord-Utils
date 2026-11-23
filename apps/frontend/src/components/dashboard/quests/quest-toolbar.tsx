@@ -1,0 +1,268 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import {
+  countActiveQuestFilters,
+  type QuestFilterCriteria,
+  type QuestRewardCategory,
+  type QuestSortOption,
+  type QuestTaskCategory,
+} from '@discord-utils/shared';
+import { CheckGlyph } from '@/components/icons/nav-icons';
+import { ChevronDownGlyph, FilterSlidersGlyph } from './quest-glyphs';
+import {
+  QUEST_REWARD_FILTER_OPTIONS,
+  QUEST_SORT_OPTIONS,
+  QUEST_TASK_FILTER_OPTIONS,
+} from './static-quests';
+
+interface QuestToolbarProps {
+  sortBy: QuestSortOption;
+  onSortChange: (sortBy: QuestSortOption) => void;
+  filters: QuestFilterCriteria;
+  onToggleRewardFilter: (reward: QuestRewardCategory) => void;
+  onToggleTaskFilter: (task: QuestTaskCategory) => void;
+  onResetFilters: () => void;
+  hiddenCount: number;
+  onRestoreHidden: () => void;
+}
+
+export function QuestToolbar({
+  sortBy,
+  onSortChange,
+  filters,
+  onToggleRewardFilter,
+  onToggleTaskFilter,
+  onResetFilters,
+  hiddenCount,
+  onRestoreHidden,
+}: QuestToolbarProps) {
+  const [openMenu, setOpenMenu] = useState<'sort' | 'filters' | null>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openMenu) {
+      return;
+    }
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (controlsRef.current && !controlsRef.current.contains(event.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenu(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenu]);
+
+  const activeSortLabel =
+    QUEST_SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? 'Suggested';
+  const activeFilterCount = countActiveQuestFilters(filters);
+
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-4">
+      <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#f2f3f5] sm:text-[22px]">
+        Available Quests
+      </h1>
+
+      <div ref={controlsRef} className="relative flex items-center gap-2.5">
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpenMenu((current) => (current === 'sort' ? null : 'sort'))}
+            aria-haspopup="listbox"
+            aria-expanded={openMenu === 'sort'}
+            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
+              openMenu === 'sort'
+                ? 'border-white/[0.18] bg-[#262831] text-white'
+                : 'border-white/[0.09] bg-[#1b1c22] text-[#dbdee1] hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white'
+            }`}
+          >
+            <span>{activeSortLabel}</span>
+            <ChevronDownGlyph
+              className={`h-3.5 w-3.5 text-[#949ba4] transition-transform duration-150 ${
+                openMenu === 'sort' ? 'rotate-180 text-white' : ''
+              }`}
+            />
+          </button>
+
+          {openMenu === 'sort' ? (
+            <div
+              role="listbox"
+              aria-label="Sort quests"
+              className="du-popover-in absolute top-10 right-0 z-30 w-44 overflow-hidden rounded-[10px] border border-white/[0.1] bg-[#181920] p-1 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
+            >
+              {QUEST_SORT_OPTIONS.map((option) => {
+                const selected = option.value === sortBy;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      onSortChange(option.value);
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                      selected
+                        ? 'bg-[#5865f2]/20 text-white'
+                        : 'text-[#dbdee1] hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    <span>{option.label}</span>
+                    {selected ? <CheckGlyph className="h-3.5 w-3.5 text-[#949cf7]" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpenMenu((current) => (current === 'filters' ? null : 'filters'))}
+            aria-haspopup="dialog"
+            aria-expanded={openMenu === 'filters'}
+            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
+              openMenu === 'filters' || activeFilterCount > 0
+                ? 'border-[#5865f2]/55 bg-[#242636] text-white'
+                : 'border-white/[0.09] bg-[#1b1c22] text-[#dbdee1] hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white'
+            }`}
+          >
+            <span>Filters</span>
+            {activeFilterCount > 0 ? (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#5865f2] px-1 text-[10.5px] font-semibold text-white tabular-nums">
+                {activeFilterCount}
+              </span>
+            ) : (
+              <FilterSlidersGlyph className="h-3.5 w-3.5 text-[#949ba4]" />
+            )}
+          </button>
+
+          {openMenu === 'filters' ? (
+            <div
+              role="dialog"
+              aria-label="Filter available quests"
+              className="du-popover-in absolute top-10 right-0 z-30 w-64 overflow-hidden rounded-[10px] border border-white/[0.1] bg-[#181920] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
+            >
+              <div className="flex items-center justify-between pb-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[#949ba4]">
+                  Filter Quests
+                </p>
+                {activeFilterCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={onResetFilters}
+                    className="cursor-pointer text-[11.5px] font-medium text-[#949cf7] transition-colors hover:text-white"
+                  >
+                    Reset
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="space-y-3 border-t border-white/[0.07] pt-3">
+                <div>
+                  <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#7c808b]">
+                    Reward
+                  </p>
+                  <div className="space-y-1">
+                    {QUEST_REWARD_FILTER_OPTIONS.map((option) => {
+                      const checked = filters.rewardCategories.includes(option.value);
+                      return (
+                        <FilterCheckboxRow
+                          key={option.value}
+                          label={option.label}
+                          checked={checked}
+                          onToggle={() => onToggleRewardFilter(option.value)}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#7c808b]">
+                    Task
+                  </p>
+                  <div className="space-y-1">
+                    {QUEST_TASK_FILTER_OPTIONS.map((option) => {
+                      const checked = filters.taskCategories.includes(option.value);
+                      return (
+                        <FilterCheckboxRow
+                          key={option.value}
+                          label={option.label}
+                          checked={checked}
+                          onToggle={() => onToggleTaskFilter(option.value)}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {hiddenCount > 0 ? (
+                  <div className="border-t border-white/[0.07] pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onRestoreHidden();
+                        setOpenMenu(null);
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2 py-1.5 text-[12.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white"
+                    >
+                      <span>Restore hidden quests</span>
+                      <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[11px] text-[#b5bac1]">
+                        {hiddenCount}
+                      </span>
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+interface FilterCheckboxRowProps {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+}
+
+function FilterCheckboxRow({ label, checked, onToggle }: FilterCheckboxRowProps) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={onToggle}
+      className="flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2 py-1.5 text-left text-[13px] text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white"
+    >
+      <span>{label}</span>
+      <span
+        aria-hidden="true"
+        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
+          checked
+            ? 'border-[#5865f2] bg-[#5865f2] text-white'
+            : 'border-white/25 bg-transparent text-transparent'
+        }`}
+      >
+        <CheckGlyph className="h-3 w-3" />
+      </span>
+    </button>
+  );
+}
