@@ -16,7 +16,7 @@
 </div>
 
 > [!IMPORTANT]
-> This project is for learning. It only uses official Discord APIs, and it will never include self-bots, token grabbers, spam tools, or anything else that breaks the [Discord Terms of Service](https://discord.com/terms).
+> This project is for learning. It only uses official Discord APIs, and it will not include token grabbers, spam tools, or anything that harms the Discord server.
 
 ## ✨ Why Discord-Utils
 
