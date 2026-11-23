@@ -2,7 +2,7 @@
 
 # 🧰 Discord-Utils
 
-**Small, honest tools for understanding Discord, built on the official APIs.**
+**Practical tools for everyday Discord users, built on the official APIs.**
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white&style=flat-square)
 ![Next.js](https://img.shields.io/badge/Next.js-App_Router-000000?logo=nextdotjs&logoColor=white&style=flat-square)
@@ -18,15 +18,9 @@
 > [!IMPORTANT]
 > This project is for learning. It only uses official Discord APIs, and it will never include self-bots, token grabbers, spam tools, or anything else that breaks the [Discord Terms of Service](https://discord.com/terms).
 
-## ✨ What it does
+## ✨ Why Discord-Utils
 
-Discord-Utils is a web app and API for poking at Discord data in a way that's useful and safe. Right now you can:
-
-- 🔎 **Decode a Snowflake ID** into its timestamp, worker, process and increment.
-- 🔐 **Sign in with Discord** through the standard OAuth2 flow.
-- 👤 **Keep a session**, with tokens encrypted at rest and logout history preserved.
-
-More tools will land here over time.
+Discord has plenty of everyday friction that the app itself doesn't solve. Discord-Utils is growing into a toolbox of practical utilities for regular Discord users, made to be simple, fast, and safe to use.
 
 ## 🧱 What's inside
 
