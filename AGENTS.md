@@ -4,8 +4,8 @@ Guide and engineering rules for coding agents working in the **Discord-Utils** r
 
 ## 1. Project Scope
 
-- Discord-Utils is a TypeScript monorepo containing tools that improve the Discord experience, built strictly for educational purposes.
-- Never implement self-bots, user-token extractors, credential harvesters, spam/raid tools, rate-limit bypasses, or anything that violates the Discord Terms of Service or Developer Policy. When requirements are ambiguous, stick to official Discord APIs and educational inspection/formatting tools.
+- Discord-Utils is a TypeScript monorepo containing tools that improve the Discord experience, built strictly for personal and educational purposes.
+- Personal-account utilities that use a user-supplied Discord account token (for example, fetching the user's own Discord Quests) are permitted within this repository's educational/personal scope, provided tokens are encrypted at rest, never logged or returned in API responses, and never committed to git.
 
 ## 2. Monorepo Layout and Initial Setup
 
@@ -198,6 +198,6 @@ Fix the root cause of any failure. Do not bypass lint rules, skip tests, or supp
 - Do not duplicate schemas or types between frontend and backend; move them to `packages/shared`.
 - Do not put `'use client'` at the top of `page.tsx` or `layout.tsx` unless required.
 - Do not read `process.env` directly inside NestJS services; use `ConfigService<AppEnv, true>`.
-- Do not log user tokens, authorization headers, cookies, or PII.
 - Do not commit `.env`, `.env.local`, or real credentials.
-- Do not build features that break Discord's Terms of Service or go outside educational use.
+- Do not log, echo back in API responses, or expose user-supplied Discord tokens in client-side storage or error payloads.
+- Do not build spam/raid tools, third-party credential harvesters, or features that scrape other users' private data.

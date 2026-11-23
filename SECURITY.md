@@ -2,11 +2,11 @@
 
 ## Scope and Responsible Use
 
-Discord-Utils is built strictly for educational purposes.
+Discord-Utils is built strictly for personal and educational purposes.
 
-- **No credential storage or harvesting:** This project must never request, log, store, or transmit Discord user tokens, passwords, session cookies, or private secrets.
-- **No ToS violations:** Self-botting, scraping private data, spam/raid tools, or bypassing Discord API rate limits are out of scope and not allowed.
-- **Minimal scopes:** Any future official Discord OAuth2 or Bot API feature must request only the permissions it actually needs.
+- **Allowed personal-account tooling:** Features that accept a user-supplied Discord account token to inspect or interact with the user's own account data (such as fetching their available Discord Quests) are permitted for personal/educational use. Any stored user token must be encrypted at rest (AES-256-GCM), transmitted only over authenticated backend endpoints, and never logged, exposed in API responses, or committed to version control.
+- **Disallowed abuse:** Spam/raid tools, credential harvesting from other users, scraping other users' private data, or bypassing Discord API rate limits remain out of scope and are not allowed.
+- **Minimal OAuth2 scopes:** Official Discord OAuth2 or Bot API features must request only the permissions they actually need.
 
 ## Supported Versions
 
