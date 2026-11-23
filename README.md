@@ -1,135 +1,95 @@
-# Discord-Utils
+<div align="center">
 
-> **Note:** Discord-Utils is built strictly for educational purposes. Do not use this project for abuse, self-botting, credential harvesting, or anything that breaks the Discord Terms of Service.
+# 🧰 Discord-Utils
 
-Discord-Utils is a TypeScript monorepo containing utilities for working with Discord data and tooling. It uses pnpm workspaces and Turborepo to manage a Next.js frontend, a NestJS (Fastify) backend API, and a shared package for schemas and helper functions.
+**Small, honest tools for understanding Discord, built on the official APIs.**
 
-## Repository Structure
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white&style=flat-square)
+![Next.js](https://img.shields.io/badge/Next.js-App_Router-000000?logo=nextdotjs&logoColor=white&style=flat-square)
+![NestJS](https://img.shields.io/badge/NestJS-Fastify-e0234e?logo=nestjs&logoColor=white&style=flat-square)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47a248?logo=mongodb&logoColor=white&style=flat-square)
+![pnpm](https://img.shields.io/badge/pnpm-workspaces-f69220?logo=pnpm&logoColor=white&style=flat-square)
+![Turborepo](https://img.shields.io/badge/Turborepo-cached-ef4444?logo=turborepo&logoColor=white&style=flat-square)
 
-```text
-Discord-Utils/
-├── .github/
-│   ├── PULL_REQUEST_TEMPLATE.md   # Pull request checklist
-│   └── workflows/
-│       └── ci.yml                 # CI workflow (format, lint, typecheck, test, build)
-├── apps/
-│   ├── frontend/                  # Next.js App Router + React + Tailwind CSS v4
-│   │   ├── .env.example
-│   │   ├── .gitignore             # Frontend ignores (.next, out, next-env.d.ts)
-│   │   ├── next.config.ts         # Security headers, AVIF/WebP, standalone output
-│   │   └── src/
-│   │       ├── app/               # App Router pages, layout, loading, error, not-found
-│   │       ├── components/        # Interactive client components
-│   │       └── lib/               # Typed API client with Zod validation
-│   └── backend/                   # NestJS + Fastify REST API
-│       ├── .env.example
-│       ├── .gitignore             # Backend ignores (dist, coverage, .env*)
-│       ├── nest-cli.json          # SWC compiler config with type checking
-│       └── src/
-│           ├── config/            # Startup Zod env validation
-│           ├── database/          # Mongoose MongoDB connection setup
-│           ├── common/            # Exception filter and HTTP logging interceptor
-│           └── modules/           # Feature modules (auth, users, sessions, oauth, health, snowflake)
-├── packages/
-│   └── shared/                    # @discord-utils/shared (Zod schemas, DTOs, utilities)
-│       ├── .gitignore
-│       └── src/
-├── AGENTS.md                      # Engineering rules and repo overview for coding agents
-├── CONTRIBUTING.md                # Development setup, commit rules, and PR guidelines
-├── SECURITY.md                    # Security policy and vulnerability reporting
-├── package.json                   # Root scripts and workspace tooling
-├── pnpm-workspace.yaml            # Workspace package definitions
-├── tsconfig.base.json             # Base TypeScript compiler options
-└── turbo.json                     # Turborepo task pipeline
+[Getting started](#-getting-started) · [What's inside](#-whats-inside) · [Docs](#-docs) · [Contributing](./CONTRIBUTING.md)
+
+</div>
+
+> [!IMPORTANT]
+> This project is for learning. It only uses official Discord APIs, and it will never include self-bots, token grabbers, spam tools, or anything else that breaks the [Discord Terms of Service](https://discord.com/terms).
+
+## ✨ What it does
+
+Discord-Utils is a web app and API for poking at Discord data in a way that's useful and safe. Right now you can:
+
+- 🔎 **Decode a Snowflake ID** into its timestamp, worker, process and increment.
+- 🔐 **Sign in with Discord** through the standard OAuth2 flow.
+- 👤 **Keep a session**, with tokens encrypted at rest and logout history preserved.
+
+More tools will land here over time.
+
+## 🧱 What's inside
+
+This is a pnpm and Turborepo monorepo with three workspaces:
+
+| Workspace                              | Stack                                        | Role                                  |
+| -------------------------------------- | -------------------------------------------- | ------------------------------------- |
+| [`apps/frontend`](./apps/frontend)     | Next.js (App Router), React, Tailwind CSS v4 | The web UI                            |
+| [`apps/backend`](./apps/backend)       | NestJS on Fastify, MongoDB (Mongoose), SWC   | REST API, Discord OAuth2, sessions    |
+| [`packages/shared`](./packages/shared) | Zod, TypeScript                              | Schemas and helpers used by both apps |
+
+The frontend and backend never define the same type twice. Anything they both need lives in `packages/shared`.
+
+For the full folder layout and how the pieces fit together, see [docs/architecture.md](./docs/architecture.md).
+
+## 🚀 Getting started
+
+You'll need **Node.js 22+**, **pnpm 10+**, a **MongoDB** instance (local or Atlas), and a [Discord application](https://discord.com/developers/applications) if you want sign-in to work.
+
+```bash
+# 1. Install dependencies
+pnpm install
+
+# 2. Create your env files (use Copy-Item on PowerShell)
+cp apps/backend/.env.example apps/backend/.env
+cp apps/frontend/.env.example apps/frontend/.env.local
+
+# 3. Build the shared package once, then start everything
+pnpm --filter @discord-utils/shared build
+pnpm dev
 ```
 
-## Setup Details
+Then open:
 
-### Frontend (`apps/frontend`)
+| What         | URL                                 |
+| ------------ | ----------------------------------- |
+| Frontend     | http://localhost:3000               |
+| Health check | http://localhost:4000/api/v1/health |
+| Swagger UI   | http://localhost:4000/api/docs      |
 
-- **Next.js App Router:** Pages default to Server Components, with `'use client'` isolated to interactive leaf components.
-- **Asset and Font Loading:** Uses `next/font/google` (`Inter` and `JetBrains Mono`) with `display: 'swap'`, AVIF/WebP image support, and `optimizePackageImports` for `lucide-react`.
-- **Headers and Build Output:** Configures `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, disables `X-Powered-By`, and builds with `output: 'standalone'` for container deployments.
+Before Discord sign-in works, fill in `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` in `apps/backend/.env`, and add the redirect URI from that file to your Discord app. The [development guide](./docs/development.md) covers every environment variable.
 
-### Backend (`apps/backend`)
+## 🛠️ Everyday commands
 
-- **Fastify Adapter:** Runs NestJS on `@nestjs/platform-fastify` with a 1 MiB body limit and 30s request timeout.
-- **Database & Auth:** Connects to MongoDB via `@nestjs/mongoose` with `users`, `sessions` (soft-logged-out with `isActive` / `status` history preserved), and `oauth` (AES-256-GCM encrypted Discord tokens) collections, plus official Discord OAuth2 login backed by HTTP-only session cookies (`@fastify/cookie`).
-- **Middleware:** Registers `@fastify/helmet`, `@fastify/compress` (Brotli/Gzip), `@fastify/cookie`, allowlisted `@fastify/cors`, and global `@nestjs/throttler` rate limiting.
-- **Validation and Logging:** Validates env vars at boot with Zod, applies global `ValidationPipe` (`whitelist` + `forbidNonWhitelisted`), normalizes errors through `AllExceptionsFilter`, logs request timings with request IDs, enables graceful shutdown hooks, and versions routes under `/api/v1`.
-- **Tooling and Docs:** Compiles with SWC, tests with Vitest (`unplugin-swc`), and serves Swagger docs at `/api/docs` outside production.
+```bash
+pnpm dev            # frontend + backend + shared watcher
+pnpm lint           # ESLint
+pnpm typecheck      # tsc --noEmit
+pnpm test           # Vitest
+pnpm build          # production build
+pnpm format         # Prettier
+```
 
-### Shared Package (`packages/shared`)
+Run `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build` before opening a pull request. That's exactly what CI runs.
 
-- Holds shared Zod schemas (`HealthResponseSchema`, `ApiErrorSchema`, `SnowflakeIdSchema`, `AuthMeResponseSchema`, `LogoutResponseSchema`), TypeScript types, and pure helpers like `decodeSnowflake` and `buildDiscordAvatarUrl` so both apps stay in sync.
+## 📚 Docs
 
-## Requirements
-
-- Node.js `>= 22.0.0`
-- pnpm `>= 10.0.0`
-- MongoDB (local instance or MongoDB Atlas)
-- A Discord Developer Application (OAuth2 Client ID & Secret) for Discord sign-in
-
-## Getting Started
-
-1. Install dependencies:
-
-   ```bash
-   pnpm install
-   ```
-
-2. Copy the example environment files:
-
-   ```bash
-   cp apps/backend/.env.example apps/backend/.env
-   cp apps/frontend/.env.example apps/frontend/.env.local
-   ```
-
-   On Windows PowerShell, use `Copy-Item` instead of `cp`.
-
-3. Build the shared package once, then start the dev servers:
-
-   ```bash
-   pnpm --filter @discord-utils/shared build
-   pnpm dev
-   ```
-
-   Local URLs:
-   - Frontend: http://localhost:3000
-   - Backend health check: http://localhost:4000/api/v1/health
-   - Swagger docs: http://localhost:4000/api/docs
-
-## Scripts
-
-Run these from the repository root:
-
-| Command             | Description                                           |
-| ------------------- | ----------------------------------------------------- |
-| `pnpm dev`          | Run frontend, backend, and shared watcher in parallel |
-| `pnpm dev:frontend` | Run only the Next.js dev server                       |
-| `pnpm dev:backend`  | Run only the NestJS API in watch mode                 |
-| `pnpm build`        | Build all workspaces in dependency order              |
-| `pnpm lint`         | Run ESLint across all workspaces                      |
-| `pnpm typecheck`    | Run `tsc --noEmit` across all workspaces              |
-| `pnpm test`         | Run Vitest suites across all workspaces               |
-| `pnpm format`       | Format files with Prettier                            |
-| `pnpm format:check` | Check Prettier formatting without modifying files     |
-| `pnpm clean`        | Remove build outputs and Turborepo caches             |
-
-## API Endpoints
-
-| Method | Path                            | Description                                                                                            |
-| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET`  | `/api/v1/health`                | Returns service status, version, environment, and uptime                                               |
-| `GET`  | `/api/v1/snowflake/:id`         | Decodes a 64-bit Discord Snowflake ID into timestamp, worker, process, increment, and binary bitfields |
-| `GET`  | `/api/v1/auth/discord`          | Starts Discord OAuth2 sign-in with CSRF state cookie                                                   |
-| `GET`  | `/api/v1/auth/discord/callback` | Exchanges Discord OAuth2 code, persists `users`/`oauth`/`sessions`, sets session cookie, redirects     |
-| `GET`  | `/api/v1/auth/me`               | Validates active session cookie, updates `lastActiveAt`, and returns current user + session summary    |
-| `POST` | `/api/v1/auth/logout`           | Marks the session inactive (`isActive: false`, `status: 'logged_out'`) without deleting it             |
-| `GET`  | `/api/docs`                     | Swagger UI (disabled in production by default)                                                         |
-
-## Docs
-
-- [CONTRIBUTING.md](./CONTRIBUTING.md): Workflow, coding standards, commit style, and PR checklist.
-- [SECURITY.md](./SECURITY.md): Security practices and how to report vulnerabilities.
-- [AGENTS.md](./AGENTS.md): Architecture notes and coding rules for automated agents.
+| Guide                                  | What's in it                                         |
+| -------------------------------------- | ---------------------------------------------------- |
+| [Architecture](./docs/architecture.md) | Repo layout, how the apps talk, key design decisions |
+| [Development](./docs/development.md)   | Environment variables, scripts, testing              |
+| [API reference](./docs/api.md)         | Every endpoint, with auth and response notes         |
+| [Design system](./DESIGN.md)           | Colors, typography, and UI rules                     |
+| [Contributing](./CONTRIBUTING.md)      | Branching, commit style, pull request checklist      |
+| [Security](./SECURITY.md)              | How we handle secrets, and how to report a problem   |
+| [AGENTS.md](./AGENTS.md)               | Project context and rules for coding agents          |

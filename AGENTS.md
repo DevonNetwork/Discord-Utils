@@ -9,6 +9,14 @@ Guide and engineering rules for coding agents working in the **Discord-Utils** r
 
 ## 2. Monorepo Layout and Initial Setup
 
+Longer-form project documentation lives in [`docs/`](./docs). Read it to understand what is being built before making structural changes, and update it when you change behavior:
+
+- [`docs/architecture.md`](./docs/architecture.md): repo layout, data flow, auth, design decisions.
+- [`docs/development.md`](./docs/development.md): setup, scripts, environment variables, testing.
+- [`docs/api.md`](./docs/api.md): every backend endpoint.
+
+The `README.md` stays short and human-written. Put detail in `docs/`, not the README.
+
 The repository uses **pnpm workspaces** and **Turborepo**. Each app and package has its own `src/` folder and its own `.gitignore` layered on top of the root `.gitignore`.
 
 ```text
