@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ConnectedAccountSummarySchema } from './accounts';
 
 export const DISCORD_CDN_ORIGIN = 'https://cdn.discordapp.com';
 
@@ -13,7 +14,7 @@ export const DiscordQuestRewardType = {
 export const DiscordQuestApplicationSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  link: z.string().url().optional(),
+  link: z.string().nullable().optional(),
 });
 export type DiscordQuestApplication = z.infer<typeof DiscordQuestApplicationSchema>;
 
@@ -33,8 +34,8 @@ export const DiscordQuestAssetsSchema = z.object({
 export type DiscordQuestAssets = z.infer<typeof DiscordQuestAssetsSchema>;
 
 export const DiscordQuestColorsSchema = z.object({
-  primary: z.string().min(1),
-  secondary: z.string().min(1),
+  primary: z.string().min(1).default('#5865F2'),
+  secondary: z.string().min(1).default('#111216'),
 });
 export type DiscordQuestColors = z.infer<typeof DiscordQuestColorsSchema>;
 
@@ -47,26 +48,28 @@ export type DiscordQuestMessages = z.infer<typeof DiscordQuestMessagesSchema>;
 
 export const DiscordQuestVideoVariantSchema = z.object({
   url: z.string().min(1),
-  width: z.number().int().positive().optional(),
-  height: z.number().int().positive().optional(),
+  width: z.number().positive().optional(),
+  height: z.number().positive().optional(),
   thumbnail: z.string().nullable().optional(),
   caption: z.string().nullable().optional(),
 });
 
 export const DiscordQuestTaskSchema = z.object({
   type: z.string().min(1),
-  target: z.number().int().positive(),
+  target: z.number().positive(),
   assets: z
     .object({
-      video: DiscordQuestVideoVariantSchema.optional(),
-      video_low_res: DiscordQuestVideoVariantSchema.optional(),
-      video_hls: DiscordQuestVideoVariantSchema.optional(),
+      video: DiscordQuestVideoVariantSchema.nullable().optional(),
+      video_low_res: DiscordQuestVideoVariantSchema.nullable().optional(),
+      video_hls: DiscordQuestVideoVariantSchema.nullable().optional(),
     })
+    .nullable()
     .optional(),
   messages: z
     .object({
-      video_title: z.string().optional(),
+      video_title: z.string().nullable().optional(),
     })
+    .nullable()
     .optional(),
 });
 export type DiscordQuestTask = z.infer<typeof DiscordQuestTaskSchema>;
@@ -82,12 +85,12 @@ export const DiscordQuestRewardSchema = z.object({
   sku_id: z.string().min(1),
   asset: z.string().nullable().optional(),
   asset_video: z.string().nullable().optional(),
-  orb_quantity: z.number().int().positive().optional(),
-  premium_orb_quantity: z.number().int().positive().optional(),
+  orb_quantity: z.number().int().positive().nullable().optional(),
+  premium_orb_quantity: z.number().int().positive().nullable().optional(),
   messages: z.object({
     name: z.string().min(1),
     name_with_article: z.string().min(1),
-    redemption_instructions_by_platform: z.record(z.string(), z.string()).optional(),
+    redemption_instructions_by_platform: z.record(z.string(), z.string()).nullable().optional(),
   }),
   expires_at: z.string().nullable().optional(),
   expires_at_premium: z.string().nullable().optional(),
@@ -96,7 +99,7 @@ export const DiscordQuestRewardSchema = z.object({
 export type DiscordQuestReward = z.infer<typeof DiscordQuestRewardSchema>;
 
 export const DiscordQuestRewardsConfigSchema = z.object({
-  assignment_method: z.number().int(),
+  assignment_method: z.number().int().default(1),
   rewards: z.array(DiscordQuestRewardSchema).min(1),
   rewards_expire_at: z.string().nullable().optional(),
   platforms: z.array(z.number().int()).default([]),
@@ -104,28 +107,32 @@ export const DiscordQuestRewardsConfigSchema = z.object({
 export type DiscordQuestRewardsConfig = z.infer<typeof DiscordQuestRewardsConfigSchema>;
 
 export const DiscordQuestCtaConfigSchema = z.object({
-  link: z.string().url(),
-  button_label: z.string().min(1),
-  subtitle: z.string().optional(),
-  android: z.object({ android_app_id: z.string() }).optional(),
-  ios: z.object({ ios_app_id: z.string() }).optional(),
+  link: z.string().nullable().optional(),
+  button_label: z.string().nullable().optional(),
+  subtitle: z.string().nullable().optional(),
+  android: z.object({ android_app_id: z.string() }).nullable().optional(),
+  ios: z.object({ ios_app_id: z.string() }).nullable().optional(),
 });
 export type DiscordQuestCtaConfig = z.infer<typeof DiscordQuestCtaConfigSchema>;
 
 export const DiscordQuestConfigSchema = z.object({
   id: z.string().min(1),
-  config_version: z.number().int(),
+  config_version: z.number().int().default(2),
   starts_at: z.string(),
   expires_at: z.string(),
   features: z.array(z.number().int()).default([]),
   application: DiscordQuestApplicationSchema,
   assets: DiscordQuestAssetsSchema,
-  colors: DiscordQuestColorsSchema,
+  colors: DiscordQuestColorsSchema.optional().default({
+    primary: '#5865F2',
+    secondary: '#111216',
+  }),
   messages: DiscordQuestMessagesSchema,
-  task_config_v2: DiscordQuestTaskConfigV2Schema,
+  task_config_v2: DiscordQuestTaskConfigV2Schema.optional(),
+  task_config: DiscordQuestTaskConfigV2Schema.optional(),
   rewards_config: DiscordQuestRewardsConfigSchema,
-  share_policy: z.string().optional(),
-  cta_config: DiscordQuestCtaConfigSchema.optional(),
+  share_policy: z.string().nullable().optional(),
+  cta_config: DiscordQuestCtaConfigSchema.nullable().optional(),
 });
 export type DiscordQuestConfig = z.infer<typeof DiscordQuestConfigSchema>;
 
@@ -142,19 +149,19 @@ export const DiscordQuestUserStatusSchema = z.object({
   enrolled_at: z.string().nullable().optional(),
   completed_at: z.string().nullable().optional(),
   claimed_at: z.string().nullable().optional(),
-  progress: z.record(z.string(), DiscordQuestUserProgressEntrySchema).optional(),
+  progress: z.record(z.string(), DiscordQuestUserProgressEntrySchema).nullable().optional(),
 });
 export type DiscordQuestUserStatus = z.infer<typeof DiscordQuestUserStatusSchema>;
 
 export const DiscordQuestSchema = z.object({
   id: z.string().min(1),
   config: DiscordQuestConfigSchema,
-  user_status: DiscordQuestUserStatusSchema.nullable(),
+  user_status: DiscordQuestUserStatusSchema.nullable().optional().default(null),
   targeted_content: z.array(z.unknown()).default([]),
   ad_context: z.unknown().nullable().optional(),
   preview: z.boolean().default(false),
-  traffic_metadata_sealed: z.string().optional(),
-  provenance_metadata_sealed: z.string().optional(),
+  traffic_metadata_sealed: z.string().nullable().optional(),
+  provenance_metadata_sealed: z.string().nullable().optional(),
 });
 export type DiscordQuest = z.infer<typeof DiscordQuestSchema>;
 
@@ -162,6 +169,14 @@ export const DiscordQuestsResponseSchema = z.object({
   quests: z.array(DiscordQuestSchema),
 });
 export type DiscordQuestsResponse = z.infer<typeof DiscordQuestsResponseSchema>;
+
+export const LiveQuestsResponseSchema = z.object({
+  source: z.enum(['discord', 'static']),
+  account: ConnectedAccountSummarySchema.nullable(),
+  fetchedAt: z.string(),
+  quests: z.array(DiscordQuestSchema),
+});
+export type LiveQuestsResponse = z.infer<typeof LiveQuestsResponseSchema>;
 
 export const QuestRewardCategorySchema = z.enum(['orbs', 'decoration', 'in_game']);
 export type QuestRewardCategory = z.infer<typeof QuestRewardCategorySchema>;
@@ -368,9 +383,8 @@ export function normalizeDiscordQuest(quest: DiscordQuest, suggestedRank = 0): N
     throw new Error(`Quest ${quest.id} is missing a reward definition.`);
   }
 
-  const { taskCategory, taskTargetSeconds, mobileOnlyVideo } = classifyQuestTask(
-    config.task_config_v2.tasks,
-  );
+  const taskMap = config.task_config_v2?.tasks ?? config.task_config?.tasks ?? {};
+  const { taskCategory, taskTargetSeconds, mobileOnlyVideo } = classifyQuestTask(taskMap);
 
   const rewardCategory: QuestRewardCategory =
     primaryReward.type === DiscordQuestRewardType.VIRTUAL_CURRENCY ||
@@ -432,10 +446,10 @@ export function normalizeDiscordQuest(quest: DiscordQuest, suggestedRank = 0): N
     heroVideoUrl,
     logotypeUrl,
     gameTileUrl,
-    primaryColor: config.colors.primary,
-    secondaryColor: config.colors.secondary,
+    primaryColor: config.colors?.primary ?? '#5865F2',
+    secondaryColor: config.colors?.secondary ?? '#111216',
     taskCategory,
-    taskTypes: Object.keys(config.task_config_v2.tasks),
+    taskTypes: Object.keys(taskMap),
     taskTargetSeconds,
     mobileOnlyVideo,
     rewardCategory,
@@ -449,9 +463,9 @@ export function normalizeDiscordQuest(quest: DiscordQuest, suggestedRank = 0): N
     descriptionBeforeHighlight: description.before,
     highlightText: description.highlight,
     descriptionAfterHighlight: description.after,
-    secondaryCtaLabel: config.cta_config?.button_label ?? 'Learn More',
-    secondaryCtaLink: config.cta_config?.link ?? config.application.link ?? null,
-    secondaryCtaSubtitle: config.cta_config?.subtitle ?? null,
+    secondaryCtaLabel: config.cta_config?.button_label?.trim() || 'Learn More',
+    secondaryCtaLink: config.cta_config?.link?.trim() || config.application.link?.trim() || null,
+    secondaryCtaSubtitle: config.cta_config?.subtitle?.trim() || null,
     primaryCtaLabel: formatPrimaryCtaLabel(taskCategory, taskTargetSeconds),
     hasVideoPreview: Boolean(heroVideoUrl) || taskCategory === 'watch_video',
     isEnrolled: Boolean(userStatus?.enrolled_at),

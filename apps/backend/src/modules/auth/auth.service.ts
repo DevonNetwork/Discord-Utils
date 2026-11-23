@@ -2,9 +2,16 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import type { AuthMeResponse, LogoutResponse } from '@discord-utils/shared';
 import { OAuthService } from '../oauth/oauth.service';
+import type { SessionDocument } from '../sessions/schemas/session.schema';
 import { SessionsService } from '../sessions/sessions.service';
+import type { UserDocument } from '../users/schemas/user.schema';
 import { UsersService } from '../users/users.service';
 import { DiscordOAuthClient } from './discord-oauth.client';
+
+export interface AuthenticatedContext {
+  user: UserDocument;
+  session: SessionDocument;
+}
 
 export interface AuthRequestContext {
   ipAddress: string | null;
@@ -141,10 +148,10 @@ export class AuthService {
     };
   }
 
-  async getAuthenticatedProfile(
+  async resolveAuthenticatedContext(
     rawToken: string | undefined,
     clientIp: string | null,
-  ): Promise<AuthMeResponse> {
+  ): Promise<AuthenticatedContext> {
     if (!rawToken) {
       throw new UnauthorizedException('Not authenticated');
     }
@@ -161,6 +168,15 @@ export class AuthService {
     }
 
     await this.usersService.touchLastActive(user._id, now);
+
+    return { user, session };
+  }
+
+  async getAuthenticatedProfile(
+    rawToken: string | undefined,
+    clientIp: string | null,
+  ): Promise<AuthMeResponse> {
+    const { user, session } = await this.resolveAuthenticatedContext(rawToken, clientIp);
 
     return {
       authenticated: true,

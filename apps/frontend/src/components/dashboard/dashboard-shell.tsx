@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MenuLinesGlyph, SidebarPanelGlyph } from '@/components/icons/nav-icons';
+import { AddAccountModal } from './add-account-modal';
 import { DashboardAuthProvider, useDashboardSessionLoader } from './dashboard-auth-context';
 import { resolveDashboardBreadcrumb } from './navigation';
 import { SidebarNav } from './sidebar-nav';
@@ -92,6 +93,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
           </main>
         </div>
       </div>
+      <AddAccountModal />
     </DashboardAuthProvider>
   );
 }

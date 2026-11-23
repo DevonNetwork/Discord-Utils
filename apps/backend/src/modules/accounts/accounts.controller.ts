@@ -1,0 +1,114 @@
+import type {} from '@fastify/cookie';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Req,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import type {
+  AddConnectedAccountResponse,
+  ConnectedAccountsListResponse,
+  RemoveConnectedAccountResponse,
+} from '@discord-utils/shared';
+import type { FastifyRequest } from 'fastify';
+import type { AppEnv } from '../../config/env.validation';
+import { AuthService } from '../auth/auth.service';
+import { AccountsService } from './accounts.service';
+import { AddConnectedAccountDto } from './dto/add-connected-account.dto';
+
+@ApiTags('Accounts')
+@Controller('accounts')
+export class AccountsController {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly accountsService: AccountsService,
+    private readonly configService: ConfigService<AppEnv, true>,
+  ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'List connected Discord token accounts for the signed-in user',
+    description:
+      'Returns metadata for Discord accounts linked via user-supplied tokens. Tokens are encrypted at rest and never returned.',
+  })
+  @ApiOkResponse({ description: 'Connected accounts list and currently active account ID' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid session' })
+  async listAccounts(@Req() request: FastifyRequest): Promise<ConnectedAccountsListResponse> {
+    const { user } = await this.authenticateRequest(request);
+    return this.accountsService.listForOwner(user._id);
+  }
+
+  @Post()
+  @Throttle({ default: { ttl: 60_000, limit: 15 } })
+  @ApiOperation({
+    summary: 'Add or update a connected Discord account using a user-supplied token',
+    description:
+      'Verifies the token against Discord, encrypts it with AES-256-GCM at rest in MongoDB, and activates the account for live quest lookups.',
+  })
+  @ApiCreatedResponse({ description: 'Connected account verified and saved' })
+  @ApiBadRequestResponse({ description: 'Malformed token input' })
+  @ApiUnauthorizedResponse({ description: 'Invalid session or rejected Discord token' })
+  async addAccount(
+    @Req() request: FastifyRequest,
+    @Body() body: AddConnectedAccountDto,
+  ): Promise<AddConnectedAccountResponse> {
+    const { user } = await this.authenticateRequest(request);
+    return this.accountsService.addAccount(user._id, body.token);
+  }
+
+  @Post(':id/activate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Switch the active connected Discord account',
+    description: 'Marks the selected connected account as active for quest queries.',
+  })
+  @ApiOkResponse({ description: 'Updated connected accounts list with new active account' })
+  @ApiNotFoundResponse({ description: 'Connected account not found' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid session' })
+  async activateAccount(
+    @Req() request: FastifyRequest,
+    @Param('id') id: string,
+  ): Promise<ConnectedAccountsListResponse> {
+    const { user } = await this.authenticateRequest(request);
+    return this.accountsService.activateAccount(user._id, id);
+  }
+
+  @Delete(':id')
+  @ApiOperation({
+    summary: 'Remove a connected Discord account',
+    description: 'Deletes the connected account record and its encrypted token from MongoDB.',
+  })
+  @ApiOkResponse({ description: 'Connected account removed' })
+  @ApiNotFoundResponse({ description: 'Connected account not found' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid session' })
+  async removeAccount(
+    @Req() request: FastifyRequest,
+    @Param('id') id: string,
+  ): Promise<RemoveConnectedAccountResponse> {
+    const { user } = await this.authenticateRequest(request);
+    return this.accountsService.removeAccount(user._id, id);
+  }
+
+  private authenticateRequest(request: FastifyRequest) {
+    const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
+    const rawToken = request.cookies?.[sessionCookieName];
+    const clientIp = request.ip?.trim() || null;
+    return this.authService.resolveAuthenticatedContext(rawToken, clientIp);
+  }
+}

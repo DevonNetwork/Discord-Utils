@@ -4,14 +4,19 @@ All routes are served by the backend under `/api/v1`. With the default config th
 
 ## Endpoints
 
-| Method | Path                     | Auth    | Description                                      |
-| ------ | ------------------------ | ------- | ------------------------------------------------ |
-| `GET`  | `/health`                | none    | Service status, version, environment and uptime  |
-| `GET`  | `/snowflake/:id`         | none    | Decode a Discord Snowflake ID                    |
-| `GET`  | `/auth/discord`          | none    | Start Discord sign-in                            |
-| `GET`  | `/auth/discord/callback` | none    | Finish sign-in, set the session cookie, redirect |
-| `GET`  | `/auth/me`               | session | Current user and session summary                 |
-| `POST` | `/auth/logout`           | session | End the current session                          |
+| Method   | Path                     | Auth    | Description                                                     |
+| -------- | ------------------------ | ------- | --------------------------------------------------------------- |
+| `GET`    | `/health`                | none    | Service status, version, environment and uptime                 |
+| `GET`    | `/snowflake/:id`         | none    | Decode a Discord Snowflake ID                                   |
+| `GET`    | `/auth/discord`          | none    | Start Discord sign-in                                           |
+| `GET`    | `/auth/discord/callback` | none    | Finish sign-in, set the session cookie, redirect                |
+| `GET`    | `/auth/me`               | session | Current user and session summary                                |
+| `POST`   | `/auth/logout`           | session | End the current session                                         |
+| `GET`    | `/accounts`              | session | List connected Discord token accounts (metadata only)           |
+| `POST`   | `/accounts`              | session | Verify a user-supplied Discord token and connect the account    |
+| `POST`   | `/accounts/:id/activate` | session | Switch the active connected Discord account                     |
+| `DELETE` | `/accounts/:id`          | session | Remove a connected Discord account and its encrypted token      |
+| `GET`    | `/quests`                | session | Fetch live Discord quests for the active (or specified) account |
 
 ## Details
 

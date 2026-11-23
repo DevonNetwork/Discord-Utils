@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { AuthModule } from '../auth/auth.module';
+import { OAuthModule } from '../oauth/oauth.module';
+import { AccountsController } from './accounts.controller';
+import { AccountsService } from './accounts.service';
+import { DiscordAccountClient } from './discord-account.client';
+import { ConnectedAccount, ConnectedAccountSchema } from './schemas/connected-account.schema';
+
+@Module({
+  imports: [
+    MongooseModule.forFeature([{ name: ConnectedAccount.name, schema: ConnectedAccountSchema }]),
+    AuthModule,
+    OAuthModule,
+  ],
+  controllers: [AccountsController],
+  providers: [DiscordAccountClient, AccountsService],
+  exports: [DiscordAccountClient, AccountsService],
+})
+export class AccountsModule {}

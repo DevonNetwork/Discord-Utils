@@ -1,0 +1,156 @@
+import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Types, type Model } from 'mongoose';
+import { describe, expect, it, vi } from 'vitest';
+import { AccountsService } from '../../../src/modules/accounts/accounts.service';
+import type { DiscordAccountClient } from '../../../src/modules/accounts/discord-account.client';
+import type { ConnectedAccountDocument } from '../../../src/modules/accounts/schemas/connected-account.schema';
+import type { TokenCryptoService } from '../../../src/modules/oauth/token-crypto.service';
+
+describe('AccountsService', () => {
+  it('verifies token, encrypts it at rest, activates account, and never returns raw or encrypted tokens', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+    const now = new Date('2026-11-23T19:00:00.000Z');
+
+    const storedDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      username: 'alt_account',
+      globalName: 'Alt Account',
+      displayName: 'Alt Account',
+      avatar: 'avatarhash',
+      avatarUrl: 'https://cdn.discordapp.com/avatars/175928847299117063/avatarhash.png?size=128',
+      banner: null,
+      accentColor: 0x5865f2,
+      encryptedToken: 'v1:iv:tag:ciphertext',
+      isActive: true,
+      addedAt: now,
+      lastUsedAt: now,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      updateMany: vi
+        .fn()
+        .mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 0 }) }),
+      findOneAndUpdate: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(storedDoc) }),
+      find: vi.fn().mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          exec: vi.fn().mockResolvedValue([storedDoc]),
+        }),
+      }),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const tokenCrypto = {
+      encrypt: vi.fn().mockReturnValue('v1:iv:tag:ciphertext'),
+      decrypt: vi.fn(),
+    } as unknown as TokenCryptoService;
+
+    const discordClient = {
+      verifyTokenAndFetchProfile: vi.fn().mockResolvedValue({
+        id: '175928847299117063',
+        username: 'alt_account',
+        global_name: 'Alt Account',
+        discriminator: '0',
+        avatar: 'avatarhash',
+        banner: null,
+        accent_color: 0x5865f2,
+      }),
+    } as unknown as DiscordAccountClient;
+
+    const service = new AccountsService(model, tokenCrypto, discordClient);
+    const result = await service.addAccount(
+      ownerUserId,
+      '  "raw.discord.user.token.value.1234567890"  ',
+      now,
+    );
+
+    expect(discordClient.verifyTokenAndFetchProfile).toHaveBeenCalledWith(
+      'raw.discord.user.token.value.1234567890',
+    );
+    expect(tokenCrypto.encrypt).toHaveBeenCalledWith('raw.discord.user.token.value.1234567890');
+    expect(result.account.discordId).toBe('175928847299117063');
+    expect(result.account.displayName).toBe('Alt Account');
+    expect(result.activeAccountId).toBe(accountId.toString());
+    expect(JSON.stringify(result)).not.toContain('raw.discord.user.token');
+    expect(JSON.stringify(result)).not.toContain('v1:iv:tag:ciphertext');
+  });
+
+  it('rejects malformed tokens before contacting Discord', async () => {
+    const discordClient = {
+      verifyTokenAndFetchProfile: vi.fn(),
+    } as unknown as DiscordAccountClient;
+
+    const service = new AccountsService(
+      {} as Model<ConnectedAccountDocument>,
+      {} as TokenCryptoService,
+      discordClient,
+    );
+
+    await expect(service.addAccount(new Types.ObjectId(), 'too-short')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(discordClient.verifyTokenAndFetchProfile).not.toHaveBeenCalled();
+  });
+
+  it('propagates UnauthorizedException when Discord rejects the token', async () => {
+    const discordClient = {
+      verifyTokenAndFetchProfile: vi
+        .fn()
+        .mockRejectedValue(new UnauthorizedException('Discord rejected that account token.')),
+    } as unknown as DiscordAccountClient;
+
+    const service = new AccountsService(
+      {} as Model<ConnectedAccountDocument>,
+      {} as TokenCryptoService,
+      discordClient,
+    );
+
+    await expect(
+      service.addAccount(new Types.ObjectId(), 'invalid.discord.token.value.1234567890'),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('decrypts the active account token for quest lookups and throws NotFound for unknown IDs', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+    const now = new Date('2026-11-23T19:30:00.000Z');
+
+    const storedDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      username: 'devon',
+      globalName: 'Devon',
+      displayName: 'Devon',
+      avatar: null,
+      avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      encryptedToken: 'v1:iv:tag:secret',
+      isActive: true,
+      addedAt: now,
+      lastUsedAt: null,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      findOne: vi
+        .fn()
+        .mockReturnValueOnce({ exec: vi.fn().mockResolvedValue(storedDoc) })
+        .mockReturnValueOnce({ exec: vi.fn().mockResolvedValue(null) }),
+      updateOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) }),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const tokenCrypto = {
+      decrypt: vi.fn().mockReturnValue('decrypted-token-value'),
+    } as unknown as TokenCryptoService;
+
+    const service = new AccountsService(model, tokenCrypto, {} as DiscordAccountClient);
+
+    const resolved = await service.resolveDecryptedAccount(ownerUserId, undefined, now);
+    expect(resolved?.token).toBe('decrypted-token-value');
+    expect(resolved?.account.username).toBe('devon');
+
+    await expect(
+      service.resolveDecryptedAccount(ownerUserId, new Types.ObjectId().toString(), now),
+    ).rejects.toThrow(NotFoundException);
+  });
+});

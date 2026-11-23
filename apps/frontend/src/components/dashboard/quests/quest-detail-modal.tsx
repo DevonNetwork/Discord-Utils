@@ -16,6 +16,7 @@ interface QuestDetailModalProps {
   quest: NormalizedQuest | null;
   progressState: LocalQuestProgressState;
   autoStartVideo: boolean;
+  liveAccountUsername: string | null;
   onClose: () => void;
   onAcceptQuest: (quest: NormalizedQuest) => void;
   onCompleteQuest: (quest: NormalizedQuest) => void;
@@ -40,6 +41,7 @@ function QuestDetailModalDialog({
   quest,
   progressState,
   autoStartVideo,
+  liveAccountUsername,
   onClose,
   onAcceptQuest,
   onCompleteQuest,
@@ -304,8 +306,9 @@ function QuestDetailModalDialog({
           </div>
 
           <p className="border-t border-white/[0.06] pt-3 text-[11.5px] leading-relaxed text-[#7c808b]">
-            Showing static quests for now. Live quest syncing from connected Discord accounts will
-            replace this preview catalog automatically.
+            {liveAccountUsername
+              ? `Loaded live from Discord for @${liveAccountUsername}.`
+              : 'Showing static preview quests. Add a Discord account token in the account switcher to load live quests.'}
           </p>
         </div>
       </div>

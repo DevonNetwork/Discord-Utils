@@ -7,8 +7,10 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { validateEnv, type AppEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
+import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { QuestsModule } from './modules/quests/quests.module';
 import { SnowflakeModule } from './modules/snowflake/snowflake.module';
 
 @Module({
@@ -30,6 +32,8 @@ import { SnowflakeModule } from './modules/snowflake/snowflake.module';
     }),
     DatabaseModule,
     AuthModule,
+    AccountsModule,
+    QuestsModule,
     HealthModule,
     SnowflakeModule,
   ],

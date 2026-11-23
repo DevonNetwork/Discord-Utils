@@ -1,13 +1,32 @@
 import {
+  AddConnectedAccountResponseSchema,
+  ApiErrorSchema,
   AuthMeResponseSchema,
+  ConnectedAccountsListResponseSchema,
   HealthResponseSchema,
+  LiveQuestsResponseSchema,
   LogoutResponseSchema,
+  RemoveConnectedAccountResponseSchema,
+  type AddConnectedAccountResponse,
   type AuthMeResponse,
+  type ConnectedAccountsListResponse,
   type HealthResponse,
+  type LiveQuestsResponse,
   type LogoutResponse,
+  type RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
 
 const DEFAULT_API_URL = 'http://localhost:4000/api/v1';
+
+export class ApiClientError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiClientError';
+    this.status = status;
+  }
+}
 
 export function getApiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
@@ -16,6 +35,24 @@ export function getApiBaseUrl(): string {
 
 export function getDiscordLoginUrl(): string {
   return `${getApiBaseUrl()}/auth/discord`;
+}
+
+async function parseErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const json: unknown = await response.json();
+    const parsed = ApiErrorSchema.safeParse(json);
+    if (parsed.success) {
+      if (Array.isArray(parsed.data.message)) {
+        return parsed.data.message[0] ?? fallback;
+      }
+      if (parsed.data.message.trim().length > 0) {
+        return parsed.data.message;
+      }
+    }
+  } catch {
+    // Non-JSON error body; fall back to default message.
+  }
+  return fallback;
 }
 
 /**
@@ -30,7 +67,10 @@ export async function fetchApiHealth(signal?: AbortSignal): Promise<HealthRespon
   });
 
   if (!response.ok) {
-    throw new Error(`API health check failed with status ${response.status}`);
+    throw new ApiClientError(
+      `API health check failed with status ${response.status}`,
+      response.status,
+    );
   }
 
   const json: unknown = await response.json();
@@ -54,7 +94,10 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthMeResp
   }
 
   if (!response.ok) {
-    throw new Error(`Failed to verify session (status ${response.status})`);
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to verify session (status ${response.status})`),
+      response.status,
+    );
   }
 
   const json: unknown = await response.json();
@@ -74,9 +117,152 @@ export async function logoutCurrentSession(signal?: AbortSignal): Promise<Logout
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to sign out (status ${response.status})`);
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to sign out (status ${response.status})`),
+      response.status,
+    );
   }
 
   const json: unknown = await response.json();
   return LogoutResponseSchema.parse(json);
+}
+
+/**
+ * Lists token-connected Discord accounts owned by the signed-in user.
+ */
+export async function fetchConnectedAccounts(
+  signal?: AbortSignal,
+): Promise<ConnectedAccountsListResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/accounts`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to load connected accounts (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return ConnectedAccountsListResponseSchema.parse(json);
+}
+
+/**
+ * Verifies a user-supplied Discord account token on the backend and links the account.
+ */
+export async function addConnectedAccount(
+  token: string,
+  signal?: AbortSignal,
+): Promise<AddConnectedAccountResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/accounts`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify({ token }),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to connect account (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return AddConnectedAccountResponseSchema.parse(json);
+}
+
+/**
+ * Switches the active connected Discord account used for live quest queries.
+ */
+export async function activateConnectedAccount(
+  accountId: string,
+  signal?: AbortSignal,
+): Promise<ConnectedAccountsListResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/accounts/${encodeURIComponent(accountId)}/activate`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to switch account (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return ConnectedAccountsListResponseSchema.parse(json);
+}
+
+/**
+ * Removes a connected Discord account and its encrypted token from the backend.
+ */
+export async function removeConnectedAccount(
+  accountId: string,
+  signal?: AbortSignal,
+): Promise<RemoveConnectedAccountResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/accounts/${encodeURIComponent(accountId)}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to remove account (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return RemoveConnectedAccountResponseSchema.parse(json);
+}
+
+/**
+ * Fetches available Discord quests for the active (or specified) connected account.
+ */
+export async function fetchLiveQuests(
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<LiveQuestsResponse> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const response = await fetch(`${getApiBaseUrl()}/quests${query}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to fetch quests (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return LiveQuestsResponseSchema.parse(json);
 }

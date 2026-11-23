@@ -10,8 +10,20 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import type { AuthMeResponse, AuthSessionSummary, AuthUser } from '@discord-utils/shared';
-import { fetchCurrentUser, logoutCurrentSession } from '@/lib/api-client';
+import type {
+  AuthMeResponse,
+  AuthSessionSummary,
+  AuthUser,
+  ConnectedAccount,
+} from '@discord-utils/shared';
+import {
+  activateConnectedAccount,
+  addConnectedAccount,
+  fetchConnectedAccounts,
+  fetchCurrentUser,
+  logoutCurrentSession,
+  removeConnectedAccount,
+} from '@/lib/api-client';
 
 export type DashboardAuthStatus =
   | { status: 'loading' }
@@ -25,6 +37,16 @@ interface DashboardAuthContextValue {
   logoutError: string | null;
   logout: () => Promise<void>;
   clearLogoutError: () => void;
+  connectedAccounts: readonly ConnectedAccount[];
+  activeConnectedAccount: ConnectedAccount | null;
+  isLoadingAccounts: boolean;
+  isMutatingAccount: boolean;
+  addAccountModalOpen: boolean;
+  openAddAccountModal: () => void;
+  closeAddAccountModal: () => void;
+  addAccountByToken: (token: string) => Promise<ConnectedAccount>;
+  switchConnectedAccount: (accountId: string) => Promise<void>;
+  disconnectAccount: (accountId: string) => Promise<void>;
 }
 
 const DashboardAuthContext = createContext<DashboardAuthContextValue | null>(null);
@@ -112,6 +134,92 @@ export function DashboardAuthProvider({
   clearLogoutError,
   children,
 }: DashboardAuthProviderProps) {
+  const [connectedAccounts, setConnectedAccounts] = useState<ConnectedAccount[]>([]);
+  const [activeAccountId, setActiveAccountId] = useState<string | null>(null);
+  const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
+  const [isMutatingAccount, setIsMutatingAccount] = useState(false);
+  const [addAccountModalOpen, setAddAccountModalOpen] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void fetchConnectedAccounts(controller.signal)
+      .then((result) => {
+        setConnectedAccounts(result.accounts);
+        setActiveAccountId(result.activeAccountId);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+        setConnectedAccounts([]);
+        setActiveAccountId(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingAccounts(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [data.user.id]);
+
+  const openAddAccountModal = useCallback(() => {
+    setAddAccountModalOpen(true);
+  }, []);
+
+  const closeAddAccountModal = useCallback(() => {
+    setAddAccountModalOpen(false);
+  }, []);
+
+  const addAccountByToken = useCallback(async (token: string): Promise<ConnectedAccount> => {
+    setIsMutatingAccount(true);
+    try {
+      const response = await addConnectedAccount(token);
+      setConnectedAccounts(response.accounts);
+      setActiveAccountId(response.activeAccountId);
+      return response.account;
+    } finally {
+      setIsMutatingAccount(false);
+    }
+  }, []);
+
+  const switchConnectedAccount = useCallback(async (accountId: string): Promise<void> => {
+    setIsMutatingAccount(true);
+    try {
+      const response = await activateConnectedAccount(accountId);
+      setConnectedAccounts(response.accounts);
+      setActiveAccountId(response.activeAccountId);
+    } finally {
+      setIsMutatingAccount(false);
+    }
+  }, []);
+
+  const disconnectAccount = useCallback(async (accountId: string): Promise<void> => {
+    setIsMutatingAccount(true);
+    try {
+      const response = await removeConnectedAccount(accountId);
+      setConnectedAccounts(response.accounts);
+      setActiveAccountId(response.activeAccountId);
+    } finally {
+      setIsMutatingAccount(false);
+    }
+  }, []);
+
+  const activeConnectedAccount = useMemo<ConnectedAccount | null>(() => {
+    if (connectedAccounts.length === 0) {
+      return null;
+    }
+    return (
+      connectedAccounts.find((account) => account.id === activeAccountId) ??
+      connectedAccounts.find((account) => account.isActive) ??
+      connectedAccounts[0] ??
+      null
+    );
+  }, [connectedAccounts, activeAccountId]);
+
   const value = useMemo<DashboardAuthContextValue>(
     () => ({
       user: data.user,
@@ -120,8 +228,35 @@ export function DashboardAuthProvider({
       logoutError,
       logout,
       clearLogoutError,
+      connectedAccounts,
+      activeConnectedAccount,
+      isLoadingAccounts,
+      isMutatingAccount,
+      addAccountModalOpen,
+      openAddAccountModal,
+      closeAddAccountModal,
+      addAccountByToken,
+      switchConnectedAccount,
+      disconnectAccount,
     }),
-    [data.user, data.session, isLoggingOut, logoutError, logout, clearLogoutError],
+    [
+      data.user,
+      data.session,
+      isLoggingOut,
+      logoutError,
+      logout,
+      clearLogoutError,
+      connectedAccounts,
+      activeConnectedAccount,
+      isLoadingAccounts,
+      isMutatingAccount,
+      addAccountModalOpen,
+      openAddAccountModal,
+      closeAddAccountModal,
+      addAccountByToken,
+      switchConnectedAccount,
+      disconnectAccount,
+    ],
   );
 
   return <DashboardAuthContext.Provider value={value}>{children}</DashboardAuthContext.Provider>;

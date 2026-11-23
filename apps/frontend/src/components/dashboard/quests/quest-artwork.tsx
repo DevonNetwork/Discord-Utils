@@ -4,17 +4,18 @@ import { useState } from 'react';
 import Image from 'next/image';
 import type { NormalizedQuest, QuestOrbTheme } from '@discord-utils/shared';
 
-type FallbackBannerKey =
-  'endfield' | 'striker' | 'court2k27' | 'firefox' | 'neonrunner' | 'royalmatch';
+type StaticBannerKey =
+  'endfield' | 'striker' | 'court2k27' | 'firefox' | 'neonrunner' | 'royalmatch' | 'dynamic';
 
-function resolveFallbackKey(quest: NormalizedQuest): FallbackBannerKey {
+function resolveFallbackKey(quest: NormalizedQuest): StaticBannerKey {
   const id = quest.id;
   if (id === '1559010142891000001') return 'endfield';
   if (id === '1559010142891000002') return 'striker';
   if (id === '1559010142891000003') return 'court2k27';
   if (id === '1553154139435835392') return 'firefox';
   if (id === '1559010142891000005') return 'neonrunner';
-  return 'royalmatch';
+  if (id === '1558112706446368769') return 'royalmatch';
+  return 'dynamic';
 }
 
 interface QuestBannerMediaProps {
@@ -44,18 +45,32 @@ export function QuestBannerMedia({ quest, className = '' }: QuestBannerMediaProp
     );
   }
 
+  const key = resolveFallbackKey(quest);
+  if (key === 'dynamic') {
+    return (
+      <div
+        role="img"
+        aria-label={`${quest.questName} promotional banner`}
+        className={`h-full w-full ${className}`}
+        style={{
+          background: `radial-gradient(ellipse 80% 70% at 72% 24%, ${quest.primaryColor}cc, transparent 62%), linear-gradient(135deg, ${quest.primaryColor}99 0%, ${quest.secondaryColor} 78%, #111216 100%)`,
+        }}
+      />
+    );
+  }
+
   return (
     <div
       role="img"
       aria-label={`${quest.questName} promotional banner`}
       className={`h-full w-full ${className}`}
     >
-      {renderFallbackBannerArt(resolveFallbackKey(quest))}
+      {renderFallbackBannerArt(key)}
     </div>
   );
 }
 
-function renderFallbackBannerArt(variant: FallbackBannerKey) {
+function renderFallbackBannerArt(variant: Exclude<StaticBannerKey, 'dynamic'>) {
   switch (variant) {
     case 'endfield':
       return (
@@ -390,7 +405,7 @@ export function QuestLogotype({ quest }: QuestLogotypeProps) {
   return renderFallbackWordmark(resolveFallbackKey(quest), quest.questName);
 }
 
-function renderFallbackWordmark(variant: FallbackBannerKey, fallbackLabel: string) {
+function renderFallbackWordmark(variant: StaticBannerKey, fallbackLabel: string) {
   switch (variant) {
     case 'endfield':
       return (
@@ -454,6 +469,13 @@ function renderFallbackWordmark(variant: FallbackBannerKey, fallbackLabel: strin
           {fallbackLabel}
         </span>
       );
+
+    case 'dynamic':
+      return (
+        <span className="max-w-[220px] truncate text-[17px] font-bold leading-none tracking-[-0.02em] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+          {fallbackLabel}
+        </span>
+      );
   }
 }
 
@@ -464,10 +486,34 @@ interface QuestRewardArtworkProps {
 
 /**
  * Square reward thumbnail rendered on the left of each quest body:
- * glowing Discord Orbs (purple 700 / teal 200) or Avatar Decoration Medal.
+ * real Discord CDN reward asset when present, glowing Discord Orbs (purple 700 / teal 200),
+ * or Avatar Decoration Medal.
  */
 export function QuestRewardArtwork({ quest, size = 'card' }: QuestRewardArtworkProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const dimensions = size === 'modal' ? 'h-20 w-20 rounded-xl' : 'h-[68px] w-[68px] rounded-[10px]';
+
+  if (
+    quest.rewardCategory !== 'orbs' &&
+    quest.rewardAssetUrl &&
+    failedUrl !== quest.rewardAssetUrl
+  ) {
+    return (
+      <div
+        className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-[#2b2d31] ring-1 ring-inset ring-white/[0.08] ${dimensions}`}
+      >
+        <Image
+          src={quest.rewardAssetUrl}
+          alt={quest.rewardName}
+          fill
+          unoptimized
+          sizes="80px"
+          onError={() => setFailedUrl(quest.rewardAssetUrl)}
+          className="object-contain p-1.5"
+        />
+      </div>
+    );
+  }
 
   if (quest.rewardCategory === 'decoration') {
     return (

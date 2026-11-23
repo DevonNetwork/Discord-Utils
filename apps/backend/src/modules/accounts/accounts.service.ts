@@ -1,0 +1,251 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import {
+  AddConnectedAccountRequestSchema,
+  buildDiscordAvatarUrl,
+  type AddConnectedAccountResponse,
+  type ConnectedAccount as ConnectedAccountDto,
+  type ConnectedAccountsListResponse,
+  type ConnectedAccountSummary,
+  type RemoveConnectedAccountResponse,
+} from '@discord-utils/shared';
+import { Types, type Model } from 'mongoose';
+import { TokenCryptoService } from '../oauth/token-crypto.service';
+import { DiscordAccountClient } from './discord-account.client';
+import {
+  ConnectedAccount,
+  type ConnectedAccountDocument,
+} from './schemas/connected-account.schema';
+
+export interface ResolvedConnectedAccountToken {
+  account: ConnectedAccountSummary;
+  token: string;
+}
+
+@Injectable()
+export class AccountsService {
+  constructor(
+    @InjectModel(ConnectedAccount.name)
+    private readonly connectedAccountModel: Model<ConnectedAccountDocument>,
+    private readonly tokenCrypto: TokenCryptoService,
+    private readonly discordAccountClient: DiscordAccountClient,
+  ) {}
+
+  async listForOwner(ownerUserId: Types.ObjectId): Promise<ConnectedAccountsListResponse> {
+    const docs = await this.connectedAccountModel
+      .find({ ownerUserId })
+      .sort({ isActive: -1, addedAt: -1 })
+      .exec();
+
+    const accounts = docs.map((doc) => this.toPublicAccount(doc));
+    const active = accounts.find((item) => item.isActive) ?? accounts[0] ?? null;
+
+    return {
+      accounts,
+      activeAccountId: active?.id ?? null,
+    };
+  }
+
+  async addAccount(
+    ownerUserId: Types.ObjectId,
+    rawToken: string,
+    now: Date = new Date(),
+  ): Promise<AddConnectedAccountResponse> {
+    const parsed = AddConnectedAccountRequestSchema.safeParse({ token: rawToken });
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.issues[0]?.message ?? 'Enter a valid Discord account token.',
+      );
+    }
+
+    const sanitizedToken = parsed.data.token;
+    const profile = await this.discordAccountClient.verifyTokenAndFetchProfile(sanitizedToken);
+    const encryptedToken = this.tokenCrypto.encrypt(sanitizedToken);
+
+    const displayName = profile.global_name?.trim() || profile.username;
+    const avatarUrl = buildDiscordAvatarUrl(
+      profile.id,
+      profile.avatar ?? null,
+      profile.discriminator ?? null,
+    );
+
+    await this.connectedAccountModel
+      .updateMany({ ownerUserId, isActive: true }, { $set: { isActive: false } })
+      .exec();
+
+    const saved = await this.connectedAccountModel
+      .findOneAndUpdate(
+        { ownerUserId, discordId: profile.id },
+        {
+          $set: {
+            username: profile.username,
+            globalName: profile.global_name ?? null,
+            displayName,
+            avatar: profile.avatar ?? null,
+            avatarUrl,
+            banner: profile.banner ?? null,
+            accentColor: profile.accent_color ?? null,
+            encryptedToken,
+            isActive: true,
+            lastUsedAt: now,
+          },
+          $setOnInsert: {
+            ownerUserId,
+            discordId: profile.id,
+            addedAt: now,
+          },
+        },
+        {
+          upsert: true,
+          returnDocument: 'after',
+          setDefaultsOnInsert: true,
+        },
+      )
+      .exec();
+
+    const list = await this.listForOwner(ownerUserId);
+    const account = this.toPublicAccount(saved);
+
+    return {
+      account,
+      accounts: list.accounts,
+      activeAccountId: account.id,
+    };
+  }
+
+  async activateAccount(
+    ownerUserId: Types.ObjectId,
+    accountId: string,
+    now: Date = new Date(),
+  ): Promise<ConnectedAccountsListResponse> {
+    const targetObjectId = this.parseObjectId(accountId);
+    const existing = await this.connectedAccountModel
+      .findOne({ _id: targetObjectId, ownerUserId })
+      .exec();
+
+    if (!existing) {
+      throw new NotFoundException('Connected account was not found.');
+    }
+
+    await this.connectedAccountModel
+      .updateMany(
+        { ownerUserId, _id: { $ne: targetObjectId }, isActive: true },
+        { $set: { isActive: false } },
+      )
+      .exec();
+
+    await this.connectedAccountModel
+      .updateOne(
+        { _id: targetObjectId, ownerUserId },
+        { $set: { isActive: true, lastUsedAt: now } },
+      )
+      .exec();
+
+    return this.listForOwner(ownerUserId);
+  }
+
+  async removeAccount(
+    ownerUserId: Types.ObjectId,
+    accountId: string,
+  ): Promise<RemoveConnectedAccountResponse> {
+    const targetObjectId = this.parseObjectId(accountId);
+    const deleted = await this.connectedAccountModel
+      .findOneAndDelete({ _id: targetObjectId, ownerUserId })
+      .exec();
+
+    if (!deleted) {
+      throw new NotFoundException('Connected account was not found.');
+    }
+
+    if (deleted.isActive) {
+      const replacement = await this.connectedAccountModel
+        .findOne({ ownerUserId })
+        .sort({ addedAt: -1 })
+        .exec();
+      if (replacement) {
+        await this.connectedAccountModel
+          .updateOne({ _id: replacement._id }, { $set: { isActive: true } })
+          .exec();
+      }
+    }
+
+    const list = await this.listForOwner(ownerUserId);
+
+    return {
+      removedId: deleted._id.toString(),
+      accounts: list.accounts,
+      activeAccountId: list.activeAccountId,
+    };
+  }
+
+  async resolveDecryptedAccount(
+    ownerUserId: Types.ObjectId,
+    accountId?: string,
+    now: Date = new Date(),
+  ): Promise<ResolvedConnectedAccountToken | null> {
+    let doc: ConnectedAccountDocument | null = null;
+
+    if (accountId && accountId.trim().length > 0) {
+      const targetObjectId = this.parseObjectId(accountId.trim());
+      doc = await this.connectedAccountModel.findOne({ _id: targetObjectId, ownerUserId }).exec();
+
+      if (!doc) {
+        throw new NotFoundException('Requested connected account was not found.');
+      }
+    } else {
+      doc = await this.connectedAccountModel.findOne({ ownerUserId, isActive: true }).exec();
+
+      if (!doc) {
+        doc = await this.connectedAccountModel
+          .findOne({ ownerUserId })
+          .sort({ addedAt: -1 })
+          .exec();
+      }
+    }
+
+    if (!doc) {
+      return null;
+    }
+
+    const token = this.tokenCrypto.decrypt(doc.encryptedToken);
+
+    await this.connectedAccountModel
+      .updateOne({ _id: doc._id }, { $set: { lastUsedAt: now } })
+      .exec();
+
+    return {
+      account: this.toAccountSummary(doc),
+      token,
+    };
+  }
+
+  private parseObjectId(value: string): Types.ObjectId {
+    if (!Types.ObjectId.isValid(value)) {
+      throw new BadRequestException('Invalid connected account identifier.');
+    }
+    return new Types.ObjectId(value);
+  }
+
+  private toAccountSummary(doc: ConnectedAccountDocument): ConnectedAccountSummary {
+    return {
+      id: doc._id.toString(),
+      discordId: doc.discordId,
+      username: doc.username,
+      globalName: doc.globalName,
+      displayName: doc.displayName,
+      avatar: doc.avatar,
+      avatarUrl: doc.avatarUrl,
+    };
+  }
+
+  private toPublicAccount(doc: ConnectedAccountDocument): ConnectedAccountDto {
+    return {
+      ...this.toAccountSummary(doc),
+      banner: doc.banner ?? null,
+      accentColor: doc.accentColor ?? null,
+      isActive: doc.isActive,
+      addedAt: doc.addedAt.toISOString(),
+      lastUsedAt: doc.lastUsedAt ? doc.lastUsedAt.toISOString() : null,
+    };
+  }
+}
