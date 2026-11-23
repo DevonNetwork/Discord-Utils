@@ -4,19 +4,20 @@ All routes are served by the backend under `/api/v1`. With the default config th
 
 ## Endpoints
 
-| Method   | Path                     | Auth    | Description                                                     |
-| -------- | ------------------------ | ------- | --------------------------------------------------------------- |
-| `GET`    | `/health`                | none    | Service status, version, environment and uptime                 |
-| `GET`    | `/snowflake/:id`         | none    | Decode a Discord Snowflake ID                                   |
-| `GET`    | `/auth/discord`          | none    | Start Discord sign-in                                           |
-| `GET`    | `/auth/discord/callback` | none    | Finish sign-in, set the session cookie, redirect                |
-| `GET`    | `/auth/me`               | session | Current user and session summary                                |
-| `POST`   | `/auth/logout`           | session | End the current session                                         |
-| `GET`    | `/accounts`              | session | List connected Discord token accounts (metadata only)           |
-| `POST`   | `/accounts`              | session | Verify a user-supplied Discord token and connect the account    |
-| `POST`   | `/accounts/:id/activate` | session | Switch the active connected Discord account                     |
-| `DELETE` | `/accounts/:id`          | session | Remove a connected Discord account and its encrypted token      |
-| `GET`    | `/quests`                | session | Fetch live Discord quests for the active (or specified) account |
+| Method   | Path                        | Auth    | Description                                                     |
+| -------- | --------------------------- | ------- | --------------------------------------------------------------- |
+| `GET`    | `/health`                   | none    | Service status, version, environment and uptime                 |
+| `GET`    | `/snowflake/:id`            | none    | Decode a Discord Snowflake ID                                   |
+| `GET`    | `/auth/discord`             | none    | Start Discord sign-in                                           |
+| `GET`    | `/auth/discord/callback`    | none    | Finish sign-in, set the session cookie, redirect                |
+| `GET`    | `/auth/me`                  | session | Current user and session summary                                |
+| `POST`   | `/auth/logout`              | session | End the current session                                         |
+| `GET`    | `/accounts`                 | session | List connected Discord token accounts (metadata only)           |
+| `POST`   | `/accounts`                 | session | Verify a user-supplied Discord token and connect the account    |
+| `POST`   | `/accounts/:id/activate`    | session | Switch the active connected Discord account                     |
+| `DELETE` | `/accounts/:id`             | session | Remove a connected Discord account and its encrypted token      |
+| `GET`    | `/quests`                   | session | Fetch live Discord quests for the active (or specified) account |
+| `POST`   | `/quests/:questId/complete` | session | Complete a live quest using the Questify completion flow        |
 
 ## Details
 
@@ -39,6 +40,16 @@ Reads the session cookie, bumps `lastActiveAt`, and returns the user plus a sess
 ### `POST /auth/logout`
 
 Marks the session `isActive: false` with `status: 'logged_out'`. The row is kept so there's a login history.
+
+### `POST /quests/:questId/complete`
+
+Enrolls the quest when needed, then mirrors the Equicord Questify completion flow using the connected account's encrypted token:
+
+- `WATCH_VIDEO` / `WATCH_VIDEO_ON_MOBILE`: reports increasing playback timestamps to `/quests/{id}/video-progress` in randomized 6–8s steps until the task target is reached.
+- `PLAY_ON_DESKTOP` / `PLAY_ON_XBOX` / `PLAY_ON_PLAYSTATION` / `PLAY_ACTIVITY`: sends `/quests/{id}/heartbeat` requests until Discord reports the target progress, then a terminal heartbeat.
+- `ACHIEVEMENT_IN_ACTIVITY`: exchanges an application OAuth authorization code for an activity token and posts the target progress to `https://{applicationId}.discordsays.com/.proxy/acf/quest/progress`.
+
+The optional `accountId` query parameter selects a connected account instead of the active one. The response is a `QuestCompletionResponse` with a `completed`, `already_completed`, `unsupported` or `failed` status. Tokens, authorization codes and proxy tickets are never logged or returned.
 
 ## Errors
 

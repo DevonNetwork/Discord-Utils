@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { QuestCompletionClient } from '../../../src/modules/quests/quest-completion.client';
+
+const QUEST_ID = '1553154139435835392';
+const APP_ID = '545364944258990091';
+const TOKEN = 'user-token-secret';
+const API = 'https://discord.com/api/v9';
+
+describe('QuestCompletionClient', () => {
+  let fetchMock: Mock<typeof fetch>;
+  let queue: Response[];
+
+  beforeEach(() => {
+    queue = [];
+    fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === 'https://discord.com/app') {
+        return new Response('<script>BUILD_NUMBER:"123456"</script>', { status: 200 });
+      }
+      if (url.includes('/applications/public')) {
+        return Response.json([
+          { executables: [{ name: '>Game-Win64-Shipping.exe', os: 'win32' }] },
+        ]);
+      }
+      return queue.shift() ?? Response.json({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function callFor(fragment: string): { url: string; init: RequestInit } {
+    const call = fetchMock.mock.calls.find((entry) => String(entry[0]).includes(fragment));
+    expect(call, `request for ${fragment}`).toBeDefined();
+    return { url: String(call?.[0]), init: (call?.[1] ?? {}) as RequestInit };
+  }
+
+  it('enrolls through the same Discord endpoint and payload as the desktop client', async () => {
+    queue.push(Response.json({ user_id: '123', quest_id: QUEST_ID }));
+
+    await new QuestCompletionClient().enrollQuest(TOKEN, QUEST_ID);
+
+    const { url, init } = callFor(`/quests/${QUEST_ID}/enroll`);
+    expect(url).toBe(`${API}/quests/${QUEST_ID}/enroll`);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ location: 11, is_targeted: false });
+    const headers = init.headers as Record<string, string>;
+    expect(headers.authorization).toBe(TOKEN);
+    expect(headers['x-super-properties']).toBeTruthy();
+    expect(headers['user-agent']).toContain('discord/');
+    expect(headers.origin).toBe('https://discord.com');
+  });
+
+  it('reports video progress as a playback timestamp', async () => {
+    queue.push(Response.json({}));
+
+    await new QuestCompletionClient().reportVideoProgress(TOKEN, QUEST_ID, 42);
+
+    const { url, init } = callFor(`/quests/${QUEST_ID}/video-progress`);
+    expect(url).toBe(`${API}/quests/${QUEST_ID}/video-progress`);
+    expect(JSON.parse(String(init.body))).toEqual({ timestamp: 42 });
+  });
+
+  it('sends play heartbeats with the desktop executable path', async () => {
+    queue.push(Response.json({ quest_id: QUEST_ID, progress: { PLAY_ON_DESKTOP: { value: 12 } } }));
+
+    const status = await new QuestCompletionClient().sendHeartbeat(TOKEN, QUEST_ID, {
+      applicationId: APP_ID,
+      applicationName: 'Test Game',
+    });
+
+    const { url, init } = callFor(`/quests/${QUEST_ID}/heartbeat`);
+    expect(url).toBe(`${API}/quests/${QUEST_ID}/heartbeat`);
+    expect(JSON.parse(String(init.body))).toEqual({
+      application_id: APP_ID,
+      terminal: false,
+      executable_path: 'Game-Win64-Shipping.exe',
+    });
+    expect(status?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(12);
+  });
+
+  it('completes achievement quests through the activity app proxy', async () => {
+    queue.push(
+      Response.json({ location: `https://discord.com/oauth2/authorized?code=abc123` }),
+      Response.json({ ticket: 'proxy-ticket-value' }),
+      Response.json({ token: 'header.payload.signature' }),
+      Response.json({ status: 'ok' }),
+    );
+
+    const client = new QuestCompletionClient();
+    const authCode = await client.requestApplicationAuthCode(TOKEN, APP_ID);
+    const proxyTicket = await client.requestProxyTicket(TOKEN, APP_ID);
+    const completed = await client.completeAchievementQuest({
+      applicationId: APP_ID,
+      authCode: authCode ?? '',
+      progress: 60,
+      questId: QUEST_ID,
+      proxyTicket,
+    });
+
+    expect(completed).toBe(true);
+    expect(callFor('/oauth2/authorize').url).toContain(`client_id=${APP_ID}`);
+    expect(callFor(`/applications/${APP_ID}/proxy-tickets`).url).toBe(
+      `${API}/applications/${APP_ID}/proxy-tickets`,
+    );
+
+    const authorize = callFor('/.proxy/acf/authorize');
+    expect(authorize.url).toBe(`https://${APP_ID}.discordsays.com/.proxy/acf/authorize`);
+    expect(JSON.parse(String(authorize.init.body))).toEqual({ code: 'abc123' });
+    expect((authorize.init.headers as Record<string, string>)['X-Discord-Quest-ID']).toBe(QUEST_ID);
+
+    const progress = callFor('/.proxy/acf/quest/progress');
+    expect(progress.url).toBe(`https://${APP_ID}.discordsays.com/.proxy/acf/quest/progress`);
+    expect(JSON.parse(String(progress.init.body))).toEqual({
+      progress: 60,
+      quest_id: QUEST_ID,
+    });
+    expect((progress.init.headers as Record<string, string>)['X-Auth-Token']).toBe(
+      'header.payload.signature',
+    );
+    expect((progress.init.headers as Record<string, string>).Referer).toContain(
+      'discord_proxy_ticket=proxy-ticket-value',
+    );
+  });
+
+  it('never surfaces the user token in failures', async () => {
+    queue.push(new Response('unauthorized', { status: 401 }));
+    const client = new QuestCompletionClient();
+
+    let caught: unknown = null;
+    try {
+      await client.enrollQuest(TOKEN, QUEST_ID);
+    } catch (error: unknown) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    if (caught instanceof Error) {
+      expect(caught.message).not.toContain(TOKEN);
+    }
+  });
+
+  it('returns a clear message when Discord reports an expired quest', async () => {
+    queue.push(Response.json({ message: 'Quest has expired', code: 260017 }, { status: 404 }));
+
+    await expect(new QuestCompletionClient().enrollQuest(TOKEN, QUEST_ID)).rejects.toThrow(
+      'This quest is no longer available or has expired',
+    );
+  });
+
+  it('rejects non-snowflake identifiers before making a request', async () => {
+    await expect(
+      new QuestCompletionClient().enrollQuest(TOKEN, 'https://evil.example'),
+    ).rejects.toThrow('Invalid Discord quest identifier.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

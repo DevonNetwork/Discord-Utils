@@ -57,6 +57,10 @@ export const DiscordQuestVideoVariantSchema = z.object({
 export const DiscordQuestTaskSchema = z.object({
   type: z.string().min(1),
   target: z.number().positive(),
+  applications: z
+    .array(z.object({ id: z.string().min(1) }))
+    .nullable()
+    .optional(),
   assets: z
     .object({
       video: DiscordQuestVideoVariantSchema.nullable().optional(),
@@ -144,6 +148,7 @@ export const DiscordQuestUserProgressEntrySchema = z.object({
 });
 
 export const DiscordQuestUserStatusSchema = z.object({
+  stream_progress_seconds: z.number().nonnegative().optional(),
   user_id: z.string().optional(),
   quest_id: z.string().optional(),
   enrolled_at: z.string().nullable().optional(),
@@ -177,6 +182,22 @@ export const LiveQuestsResponseSchema = z.object({
   quests: z.array(DiscordQuestSchema),
 });
 export type LiveQuestsResponse = z.infer<typeof LiveQuestsResponseSchema>;
+
+export const QuestCompletionStatusSchema = z.enum([
+  'completed',
+  'already_completed',
+  'unsupported',
+  'failed',
+]);
+export type QuestCompletionStatus = z.infer<typeof QuestCompletionStatusSchema>;
+
+export const QuestCompletionResponseSchema = z.object({
+  questId: z.string().min(1),
+  status: QuestCompletionStatusSchema,
+  taskType: z.string().min(1),
+  message: z.string(),
+});
+export type QuestCompletionResponse = z.infer<typeof QuestCompletionResponseSchema>;
 
 export const QuestRewardCategorySchema = z.enum(['orbs', 'decoration', 'in_game']);
 export type QuestRewardCategory = z.infer<typeof QuestRewardCategorySchema>;
@@ -323,7 +344,7 @@ function formatPrimaryCtaLabel(taskCategory: QuestTaskCategory, targetSeconds: n
   if (taskCategory === 'watch_video') {
     return targetSeconds >= 30 ? 'Watch 30s+' : `Watch ${targetSeconds}s`;
   }
-  return 'Accept Quest';
+  return 'Complete Quests';
 }
 
 function buildQuestDescription(

@@ -17,6 +17,7 @@ export type LocalQuestProgressState = 'available' | 'accepted' | 'completed';
 interface QuestCardProps {
   quest: NormalizedQuest;
   progressState: LocalQuestProgressState;
+  isCompleting?: boolean;
   onPrimaryAction: (quest: NormalizedQuest) => void;
   onSecondaryAction: (quest: NormalizedQuest) => void;
   onOpenPreview: (quest: NormalizedQuest) => void;
@@ -27,6 +28,7 @@ interface QuestCardProps {
 export function QuestCard({
   quest,
   progressState,
+  isCompleting = false,
   onPrimaryAction,
   onSecondaryAction,
   onOpenPreview,
@@ -229,12 +231,16 @@ export function QuestCard({
           <button
             type="button"
             onClick={() => onPrimaryAction(quest)}
-            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#5865f2] px-3 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-[background-color,transform] duration-150 hover:bg-[#4752c4] active:scale-[0.98]"
+            disabled={isCompleting}
+            aria-busy={isCompleting}
+            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#5865f2] px-3 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-[background-color,transform] duration-150 hover:bg-[#4752c4] active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
           >
             {quest.taskCategory === 'launch_activity' ? (
               <GamepadLaunchGlyph className="h-4 w-4 shrink-0" />
             ) : null}
-            <span className="truncate">{quest.primaryCtaLabel}</span>
+            <span className="truncate">
+              {isCompleting ? 'Completing...' : quest.primaryCtaLabel}
+            </span>
           </button>
         )}
       </div>

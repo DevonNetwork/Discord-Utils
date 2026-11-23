@@ -16,6 +16,7 @@ interface QuestDetailModalProps {
   quest: NormalizedQuest | null;
   progressState: LocalQuestProgressState;
   autoStartVideo: boolean;
+  isCompleting?: boolean;
   liveAccountUsername: string | null;
   onClose: () => void;
   onAcceptQuest: (quest: NormalizedQuest) => void;
@@ -41,6 +42,7 @@ function QuestDetailModalDialog({
   quest,
   progressState,
   autoStartVideo,
+  isCompleting = false,
   liveAccountUsername,
   onClose,
   onAcceptQuest,
@@ -295,12 +297,14 @@ function QuestDetailModalDialog({
               <button
                 type="button"
                 onClick={() => onAcceptQuest(quest)}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4]"
+                disabled={isCompleting}
+                aria-busy={isCompleting}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] disabled:cursor-wait disabled:opacity-70"
               >
                 {quest.taskCategory === 'launch_activity' ? (
                   <GamepadLaunchGlyph className="h-4 w-4" />
                 ) : null}
-                <span>{quest.primaryCtaLabel}</span>
+                <span>{isCompleting ? 'Completing...' : quest.primaryCtaLabel}</span>
               </button>
             )}
           </div>

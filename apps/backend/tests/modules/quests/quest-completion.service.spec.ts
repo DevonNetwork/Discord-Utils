@@ -1,0 +1,227 @@
+import { DiscordQuestRewardType, type DiscordQuest } from '@discord-utils/shared';
+import { Types } from 'mongoose';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AccountsService } from '../../../src/modules/accounts/accounts.service';
+import type { DiscordAccountClient } from '../../../src/modules/accounts/discord-account.client';
+import type { QuestCompletionClient } from '../../../src/modules/quests/quest-completion.client';
+import { QuestCompletionService } from '../../../src/modules/quests/quest-completion.service';
+
+const QUEST_ID = '1553154139435835392';
+const APP_ID = '545364944258990091';
+const OWNER_ID = new Types.ObjectId();
+const TOKEN = 'decrypted-discord-token';
+
+function makeQuest(
+  tasks: Record<string, { type: string; target: number; applications?: { id: string }[] }>,
+  overrides: { enrolled?: boolean; completed?: boolean; joinOperator?: 'or' | 'and' } = {},
+): DiscordQuest {
+  return {
+    id: QUEST_ID,
+    config: {
+      id: QUEST_ID,
+      config_version: 2,
+      starts_at: '2026-10-14T17:00:00+00:00',
+      expires_at: '2026-11-29T00:00:00+00:00',
+      features: [],
+      application: { id: APP_ID, name: 'Test App' },
+      assets: {},
+      colors: { primary: '#5865F2', secondary: '#111216' },
+      messages: {
+        quest_name: 'Test Quest',
+        game_title: 'Test Game',
+        game_publisher: 'Test Publisher',
+      },
+      task_config_v2: { tasks, join_operator: overrides.joinOperator ?? 'or' },
+      rewards_config: {
+        assignment_method: 1,
+        rewards: [
+          {
+            type: DiscordQuestRewardType.VIRTUAL_CURRENCY,
+            sku_id: '1287881739531976815',
+            messages: { name: '200 Orbs', name_with_article: '200 Orbs' },
+            orb_quantity: 200,
+          },
+        ],
+        platforms: [],
+      },
+    },
+    user_status: {
+      enrolled_at: overrides.enrolled ? '2026-11-23T19:00:00+00:00' : null,
+      completed_at: overrides.completed ? '2026-11-23T19:05:00+00:00' : null,
+    },
+    targeted_content: [],
+    ad_context: null,
+    preview: false,
+  };
+}
+
+class ImmediateQuestCompletionService extends QuestCompletionService {
+  protected override async wait(_ms: number): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+describe('QuestCompletionService', () => {
+  let accountsService: AccountsService;
+  let discordAccountClient: DiscordAccountClient;
+  let completionClient: QuestCompletionClient;
+  let service: QuestCompletionService;
+
+  beforeEach(() => {
+    accountsService = {
+      resolveDecryptedAccount: vi.fn().mockResolvedValue({
+        account: { id: 'account-1' },
+        token: TOKEN,
+      }),
+    } as unknown as AccountsService;
+    discordAccountClient = {
+      fetchAvailableQuests: vi.fn(),
+    } as unknown as DiscordAccountClient;
+    completionClient = {
+      enrollQuest: vi.fn().mockResolvedValue(undefined),
+      reportVideoProgress: vi.fn().mockResolvedValue(undefined),
+      sendHeartbeat: vi.fn().mockResolvedValue(null),
+      requestApplicationAuthCode: vi.fn().mockResolvedValue('auth-code'),
+      requestProxyTicket: vi.fn().mockResolvedValue('proxy-ticket'),
+      completeAchievementQuest: vi.fn().mockResolvedValue(true),
+    } as unknown as QuestCompletionClient;
+    service = new ImmediateQuestCompletionService(
+      accountsService,
+      discordAccountClient,
+      completionClient,
+    );
+  });
+
+  function setQuest(quest: DiscordQuest): void {
+    vi.mocked(discordAccountClient.fetchAvailableQuests).mockResolvedValue([quest]);
+  }
+
+  it('enrolls and reports incremental video timestamps up to the task target', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    setQuest(makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 12 } }));
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(completionClient.enrollQuest).toHaveBeenCalledWith(TOKEN, QUEST_ID);
+    expect(completionClient.reportVideoProgress).toHaveBeenCalledTimes(2);
+    expect(completionClient.reportVideoProgress).toHaveBeenNthCalledWith(1, TOKEN, QUEST_ID, 6);
+    expect(completionClient.reportVideoProgress).toHaveBeenNthCalledWith(2, TOKEN, QUEST_ID, 12);
+    expect(result).toEqual({
+      questId: QUEST_ID,
+      status: 'completed',
+      taskType: 'WATCH_VIDEO',
+      message: 'Completed the watch video quest.',
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('sends heartbeats until the play target is reached and finishes with a terminal heartbeat', async () => {
+    setQuest(
+      makeQuest(
+        {
+          PLAY_ON_DESKTOP: {
+            type: 'PLAY_ON_DESKTOP',
+            target: 8,
+            applications: [{ id: APP_ID }],
+          },
+        },
+        { enrolled: true },
+      ),
+    );
+    vi.mocked(completionClient.sendHeartbeat)
+      .mockResolvedValueOnce({
+        quest_id: QUEST_ID,
+        progress: { PLAY_ON_DESKTOP: { value: 8 } },
+      })
+      .mockResolvedValueOnce({ quest_id: QUEST_ID });
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(completionClient.enrollQuest).not.toHaveBeenCalled();
+    expect(completionClient.sendHeartbeat).toHaveBeenCalledTimes(2);
+    expect(completionClient.sendHeartbeat).toHaveBeenNthCalledWith(1, TOKEN, QUEST_ID, {
+      applicationId: APP_ID,
+      applicationName: 'Test App',
+      terminal: false,
+    });
+    expect(completionClient.sendHeartbeat).toHaveBeenNthCalledWith(2, TOKEN, QUEST_ID, {
+      applicationId: APP_ID,
+      applicationName: 'Test App',
+      terminal: true,
+    });
+    expect(result.status).toBe('completed');
+  });
+
+  it('completes achievement quests through the application proxy', async () => {
+    setQuest(
+      makeQuest({
+        ACHIEVEMENT_IN_ACTIVITY: {
+          type: 'ACHIEVEMENT_IN_ACTIVITY',
+          target: 60,
+          applications: [{ id: APP_ID }],
+        },
+      }),
+    );
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(completionClient.requestApplicationAuthCode).toHaveBeenCalledWith(TOKEN, APP_ID);
+    expect(completionClient.requestProxyTicket).toHaveBeenCalledWith(TOKEN, APP_ID);
+    expect(completionClient.completeAchievementQuest).toHaveBeenCalledWith({
+      applicationId: APP_ID,
+      authCode: 'auth-code',
+      progress: 60,
+      questId: QUEST_ID,
+      proxyTicket: 'proxy-ticket',
+    });
+    expect(result.status).toBe('completed');
+  });
+
+  it('does not try to enroll in an expired quest', async () => {
+    const expired = makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 30 } });
+    expired.config.expires_at = '2020-01-01T00:00:00+00:00';
+    setQuest(expired);
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(result.status).toBe('failed');
+    expect(result.message).toContain('expired');
+    expect(completionClient.enrollQuest).not.toHaveBeenCalled();
+  });
+
+  it('skips quests that are already completed or cannot be auto-completed', async () => {
+    setQuest(makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 30 } }, { completed: true }));
+    const completed = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+    expect(completed.status).toBe('already_completed');
+
+    setQuest(makeQuest({ STREAM_ON_DESKTOP: { type: 'STREAM_ON_DESKTOP', target: 30 } }));
+    const unsupported = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+    expect(unsupported.status).toBe('unsupported');
+    expect(completionClient.enrollQuest).not.toHaveBeenCalled();
+  });
+
+  it('reports failure when the activity proxy rejects the progress', async () => {
+    setQuest(
+      makeQuest({
+        ACHIEVEMENT_IN_ACTIVITY: {
+          type: 'ACHIEVEMENT_IN_ACTIVITY',
+          target: 60,
+          applications: [{ id: APP_ID }],
+        },
+      }),
+    );
+    vi.mocked(completionClient.completeAchievementQuest).mockResolvedValue(false);
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+    expect(result.status).toBe('failed');
+  });
+
+  it('requires a connected token account', async () => {
+    vi.mocked(accountsService.resolveDecryptedAccount).mockResolvedValue(null);
+
+    await expect(service.completeQuestForOwner(OWNER_ID, QUEST_ID)).rejects.toThrow(
+      'Connect a Discord account token before completing quests.',
+    );
+    expect(discordAccountClient.fetchAvailableQuests).not.toHaveBeenCalled();
+  });
+});

@@ -13,7 +13,7 @@ import {
   type QuestTaskCategory,
 } from '@discord-utils/shared';
 import { AddAccountGlyph, CloseCrossGlyph } from '@/components/icons/nav-icons';
-import { ApiClientError, fetchLiveQuests } from '@/lib/api-client';
+import { ApiClientError, completeQuest, fetchLiveQuests } from '@/lib/api-client';
 import { useDashboardAuth } from '../dashboard-auth-context';
 import { UserAvatar } from '../user-avatar';
 import { QuestCard, type LocalQuestProgressState } from './quest-card';
@@ -62,6 +62,7 @@ export function QuestsWorkspace() {
   const [taskFilters, setTaskFilters] = useState<QuestTaskCategory[]>([]);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
   const [progressById, setProgressById] = useState<Record<string, LocalQuestProgressState>>({});
+  const [completingIds, setCompletingIds] = useState<Set<string>>(() => new Set());
   const [selectedQuest, setSelectedQuest] = useState<{
     quest: NormalizedQuest;
     autoStartVideo: boolean;
@@ -235,7 +236,7 @@ export function QuestsWorkspace() {
     setToast(null);
   }, []);
 
-  const handleAcceptQuest = useCallback(
+  const handleAcceptPreviewQuest = useCallback(
     (quest: NormalizedQuest) => {
       setProgressById((current) => ({ ...current, [quest.id]: 'accepted' }));
       showToast({ message: `Accepted ${quest.questName}.` });
@@ -243,7 +244,7 @@ export function QuestsWorkspace() {
     [showToast],
   );
 
-  const handleCompleteQuest = useCallback(
+  const handleClaimPreviewReward = useCallback(
     (quest: NormalizedQuest) => {
       setProgressById((current) => ({ ...current, [quest.id]: 'completed' }));
       showToast({ message: `Claimed ${quest.rewardName} preview reward.` });
@@ -251,22 +252,61 @@ export function QuestsWorkspace() {
     [showToast],
   );
 
+  const handleCompleteQuest = useCallback(
+    (quest: NormalizedQuest) => {
+      if (loadState.status !== 'live' || previewStaticFallback || completingIds.has(quest.id)) {
+        return;
+      }
+
+      setCompletingIds((current) => new Set(current).add(quest.id));
+      showToast({ message: `Completing ${quest.questName}...` });
+
+      void completeQuest(quest.id, loadState.account.id)
+        .then((result) => {
+          if (result.status === 'completed' || result.status === 'already_completed') {
+            setProgressById((current) => ({ ...current, [quest.id]: 'completed' }));
+            setRefreshCounter((current) => current + 1);
+          }
+          showToast({ message: result.message });
+        })
+        .catch((caught: unknown) => {
+          showToast({
+            message:
+              caught instanceof ApiClientError
+                ? caught.message
+                : 'Could not complete the quest. Try again.',
+          });
+        })
+        .finally(() => {
+          setCompletingIds((current) => {
+            const next = new Set(current);
+            next.delete(quest.id);
+            return next;
+          });
+        });
+    },
+    [completingIds, loadState, previewStaticFallback, showToast],
+  );
+
   const handlePrimaryAction = useCallback(
     (quest: NormalizedQuest) => {
-      if (quest.taskCategory === 'watch_video') {
-        setSelectedQuest({ quest, autoStartVideo: true });
+      if (loadState.status !== 'live' || previewStaticFallback) {
+        if (quest.taskCategory === 'watch_video') {
+          setSelectedQuest({ quest, autoStartVideo: true });
+          return;
+        }
+        if (quest.taskCategory === 'launch_activity') {
+          handleAcceptPreviewQuest(quest);
+          setSelectedQuest({ quest, autoStartVideo: false });
+          return;
+        }
+        handleAcceptPreviewQuest(quest);
         return;
       }
 
-      if (quest.taskCategory === 'launch_activity') {
-        handleAcceptQuest(quest);
-        setSelectedQuest({ quest, autoStartVideo: false });
-        return;
-      }
-
-      handleAcceptQuest(quest);
+      handleCompleteQuest(quest);
     },
-    [handleAcceptQuest],
+    [handleAcceptPreviewQuest, handleCompleteQuest, loadState.status, previewStaticFallback],
   );
 
   const handleOpenPreview = useCallback((quest: NormalizedQuest) => {
@@ -478,6 +518,7 @@ export function QuestsWorkspace() {
               key={quest.id}
               quest={quest}
               progressState={resolveQuestProgress(quest)}
+              isCompleting={completingIds.has(quest.id)}
               onPrimaryAction={handlePrimaryAction}
               onSecondaryAction={handleOpenPreview}
               onOpenPreview={handleOpenPreview}
@@ -577,10 +618,11 @@ export function QuestsWorkspace() {
         quest={selectedQuest?.quest ?? null}
         progressState={selectedQuest ? resolveQuestProgress(selectedQuest.quest) : 'available'}
         autoStartVideo={selectedQuest?.autoStartVideo ?? false}
+        isCompleting={selectedQuest ? completingIds.has(selectedQuest.quest.id) : false}
         liveAccountUsername={liveAccountUsername}
         onClose={() => setSelectedQuest(null)}
-        onAcceptQuest={handleAcceptQuest}
-        onCompleteQuest={handleCompleteQuest}
+        onAcceptQuest={handlePrimaryAction}
+        onCompleteQuest={handleClaimPreviewReward}
         onCopyQuestId={handleCopyQuestId}
       />
     </div>

@@ -107,7 +107,7 @@ describe('QuestsService', () => {
     } as unknown as DiscordAccountClient;
 
     const service = new QuestsService(accountsService, discordClient);
-    const now = new Date('2026-11-23T20:05:00.000Z');
+    const now = new Date('2026-10-20T20:05:00.000Z');
     const result = await service.fetchQuestsForOwner(ownerUserId, undefined, now);
 
     expect(discordClient.fetchAvailableQuests).toHaveBeenCalledWith('decrypted-discord-token');
@@ -115,5 +115,27 @@ describe('QuestsService', () => {
     expect(result.account).toEqual(accountSummary);
     expect(result.quests).toHaveLength(1);
     expect(result.quests[0]?.id).toBe(SAMPLE_LIVE_QUEST.id);
+  });
+
+  it('filters out expired quests returned by Discord', async () => {
+    const accountsService = {
+      resolveDecryptedAccount: vi.fn().mockResolvedValue({
+        account: { id: '660000000000000000000001' },
+        token: 'decrypted-discord-token',
+      }),
+    } as unknown as AccountsService;
+    const discordClient = {
+      fetchAvailableQuests: vi.fn().mockResolvedValue([SAMPLE_LIVE_QUEST]),
+    } as unknown as DiscordAccountClient;
+
+    const service = new QuestsService(accountsService, discordClient);
+    const result = await service.fetchQuestsForOwner(
+      new Types.ObjectId(),
+      undefined,
+      new Date('2026-11-23T20:05:00.000Z'),
+    );
+
+    expect(result.source).toBe('discord');
+    expect(result.quests).toEqual([]);
   });
 });

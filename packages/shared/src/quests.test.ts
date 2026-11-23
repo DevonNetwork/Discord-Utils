@@ -243,7 +243,7 @@ describe('Discord quests schemas and normalization helpers', () => {
     expect(normalizedPlay.taskCategory).toBe('play');
     expect(normalizedPlay.orbTheme).toBe('purple');
     expect(normalizedPlay.highlightText).toBe('Arknights: Endfield');
-    expect(normalizedPlay.primaryCtaLabel).toBe('Accept Quest');
+    expect(normalizedPlay.primaryCtaLabel).toBe('Complete Quests');
   });
 
   it('filters and sorts normalized quests deterministically', () => {

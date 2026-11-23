@@ -6,6 +6,7 @@ import {
   HealthResponseSchema,
   LiveQuestsResponseSchema,
   LogoutResponseSchema,
+  QuestCompletionResponseSchema,
   RemoveConnectedAccountResponseSchema,
   type AddConnectedAccountResponse,
   type AuthMeResponse,
@@ -13,6 +14,7 @@ import {
   type HealthResponse,
   type LiveQuestsResponse,
   type LogoutResponse,
+  type QuestCompletionResponse,
   type RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
 
@@ -265,4 +267,35 @@ export async function fetchLiveQuests(
 
   const json: unknown = await response.json();
   return LiveQuestsResponseSchema.parse(json);
+}
+
+/**
+ * Asks the backend to complete a live quest with the user's connected account.
+ */
+export async function completeQuest(
+  questId: string,
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<QuestCompletionResponse> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const response = await fetch(
+    `${getApiBaseUrl()}/quests/${encodeURIComponent(questId)}/complete${query}`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to complete quest (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return QuestCompletionResponseSchema.parse(json);
 }
