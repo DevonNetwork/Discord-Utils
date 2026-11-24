@@ -1,4 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   resolveQuestTaskType,
   type DiscordQuest,
@@ -6,6 +14,8 @@ import {
   type QuestCompletionResponse,
 } from '@discord-utils/shared';
 import type { Types } from 'mongoose';
+import { isDevLogMode } from '../../common/logging/log-utils';
+import type { AppEnv } from '../../config/env.validation';
 import { AccountsService } from '../accounts/accounts.service';
 import { DiscordAccountClient } from '../accounts/discord-account.client';
 import { getDiscordServerNowMs } from '../accounts/discord-desktop-headers';
@@ -163,11 +173,17 @@ function responseFor(
  */
 @Injectable()
 export class QuestCompletionService {
+  private readonly logger = new Logger(QuestCompletionService.name);
+  private readonly isDevLogging: boolean;
+
   constructor(
     private readonly accountsService: AccountsService,
     private readonly discordAccountClient: DiscordAccountClient,
     private readonly completionClient: QuestCompletionClient,
-  ) {}
+    @Optional() @Inject(ConfigService) config?: ConfigService<AppEnv, true>,
+  ) {
+    this.isDevLogging = isDevLogMode(config);
+  }
 
   protected async wait(ms: number): Promise<void> {
     if (ms <= 0) {
@@ -224,6 +240,12 @@ export class QuestCompletionService {
       );
     }
 
+    if (this.isDevLogging) {
+      this.logger.debug(
+        `Starting quest=${questId} task=${task.type} (${task.kind}) target=${task.target} enrolled=${Boolean(quest.user_status?.enrolled_at)}`,
+      );
+    }
+
     let currentStatus = quest.user_status;
     if (!currentStatus?.enrolled_at) {
       const enrollOptions: EnrollQuestOptions = {
@@ -238,6 +260,11 @@ export class QuestCompletionService {
           error instanceof NotFoundException ? resolveFallbackEnrollOptions(quest, task) : null;
         if (!fallbackOptions) {
           throw error;
+        }
+        if (this.isDevLogging) {
+          this.logger.debug(
+            `Retrying enrollment for quest=${questId} with fallback location=${fallbackOptions.location} isTargeted=${Boolean(fallbackOptions.isTargeted)}`,
+          );
         }
         currentStatus =
           (await this.completionClient.enrollQuest(resolved.token, questId, fallbackOptions)) ??

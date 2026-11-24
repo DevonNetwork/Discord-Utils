@@ -4,10 +4,15 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Inject,
   Logger,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { ApiError } from '@discord-utils/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { AppEnv } from '../../config/env.validation';
+import { formatLogPayload, isDevLogMode } from '../logging/log-utils';
 
 /**
  * Normalizes all thrown exceptions into a consistent, safe API error envelope.
@@ -16,6 +21,11 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
+  private readonly isDevLogging: boolean;
+
+  constructor(@Optional() @Inject(ConfigService) config?: ConfigService<AppEnv, true>) {
+    this.isDevLogging = isDevLogMode(config);
+  }
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -41,13 +51,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
           message = record.message as string | string[];
         }
       }
+
+      if (this.isDevLogging) {
+        this.logger.debug(
+          `[req:${request.id}] ${request.method} ${request.url} -> ${statusCode} ${error}: ${formatLogPayload(message)}`,
+        );
+      }
     } else if (exception instanceof Error) {
       this.logger.error(
-        `Unhandled exception on ${request.method} ${request.url}: ${exception.message}`,
+        `Unhandled exception on ${request.method} ${request.url} [req:${request.id}]: ${exception.message}`,
         exception.stack,
       );
     } else {
-      this.logger.error(`Unhandled non-Error exception on ${request.method} ${request.url}`);
+      this.logger.error(
+        `Unhandled non-Error exception on ${request.method} ${request.url} [req:${request.id}]`,
+      );
     }
 
     const payload: ApiError = {

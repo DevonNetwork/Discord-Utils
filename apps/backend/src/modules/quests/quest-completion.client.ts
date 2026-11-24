@@ -1,15 +1,26 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   DiscordQuestUserStatusSchema,
   SnowflakeIdSchema,
   type DiscordQuestUserStatus,
 } from '@discord-utils/shared';
+import {
+  extractDiscordDebugHeaders,
+  formatLogPayload,
+  isDevLogMode,
+  readResponseTextSafe,
+} from '../../common/logging/log-utils';
+import type { AppEnv } from '../../config/env.validation';
 import {
   buildDiscordDesktopHeaders,
   DISCORD_API_BASE,
@@ -42,7 +53,13 @@ export interface EnrollQuestOptions {
  */
 @Injectable()
 export class QuestCompletionClient {
+  private readonly logger = new Logger(QuestCompletionClient.name);
+  private readonly isDevLogging: boolean;
   private readonly executablePaths = new Map<string, string>();
+
+  constructor(@Optional() @Inject(ConfigService) config?: ConfigService<AppEnv, true>) {
+    this.isDevLogging = isDevLogMode(config);
+  }
 
   async enrollQuest(
     token: string,
@@ -297,15 +314,28 @@ export class QuestCompletionClient {
     action: string,
     isDiscord: boolean,
   ): Promise<unknown> {
+    const method = body === undefined ? 'GET' : 'POST';
+    const startedAt = process.hrtime.bigint();
+
+    if (this.isDevLogging) {
+      this.logger.debug(
+        `Discord -> ${method} ${url}${body !== undefined ? ` body=${formatLogPayload(body)}` : ''}`,
+      );
+    }
+
     let response: Response;
     try {
       response = await fetch(url, {
-        method: body === undefined ? 'GET' : 'POST',
+        method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-    } catch {
+    } catch (error: unknown) {
+      if (this.isDevLogging) {
+        const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+        this.logger.warn(`Discord <- ${method} ${url} NETWORK_ERROR (${action}): ${detail}`);
+      }
       throw new ServiceUnavailableException(`Could not ${action}: Discord was unreachable.`);
     }
 
@@ -314,17 +344,43 @@ export class QuestCompletionClient {
     }
 
     if (isDiscord && (response.status === 401 || response.status === 403)) {
+      if (this.isDevLogging) {
+        const rawBody = await readResponseTextSafe(response);
+        const debugHeaders = extractDiscordDebugHeaders(response.headers);
+        this.logger.warn(
+          `Discord <- ${method} ${url} ${response.status} (${action}) headers=${formatLogPayload(debugHeaders)} body=${rawBody}`,
+        );
+      }
       throw new UnauthorizedException(
         'The saved token for this account is no longer valid. Re-add the account with a fresh token.',
       );
     }
     if (response.status === 429) {
+      const retryAfter = response.headers.get('retry-after');
+      if (this.isDevLogging) {
+        const rawBody = await readResponseTextSafe(response);
+        const debugHeaders = extractDiscordDebugHeaders(response.headers);
+        this.logger.warn(
+          `Discord <- ${method} ${url} 429 RATE_LIMITED (${action}) headers=${formatLogPayload(debugHeaders)} body=${rawBody}`,
+        );
+      } else {
+        this.logger.warn(
+          `Discord <- ${method} ${url} 429 RATE_LIMITED (${action})${retryAfter ? ` retry-after=${retryAfter}` : ''}`,
+        );
+      }
       throw new ServiceUnavailableException(
         `Could not ${action}: Discord rate-limited the request. Wait a few seconds and try again.`,
       );
     }
     if (!response.ok) {
-      const errorDetail = await parseDiscordErrorDetail(response);
+      const rawBody = await readResponseTextSafe(response);
+      if (this.isDevLogging) {
+        const debugHeaders = extractDiscordDebugHeaders(response.headers);
+        this.logger.warn(
+          `Discord <- ${method} ${url} ${response.status} (${action}) headers=${formatLogPayload(debugHeaders)} body=${rawBody}`,
+        );
+      }
+      const errorDetail = parseDiscordErrorDetail(rawBody);
       if (isDiscord && response.status === 400) {
         if (errorDetail.message) {
           throw new BadRequestException(
@@ -360,8 +416,18 @@ export class QuestCompletionClient {
     }
 
     try {
-      return (await response.json()) as unknown;
+      const payload = (await response.json()) as unknown;
+      if (this.isDevLogging) {
+        const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+        this.logger.debug(
+          `Discord <- ${method} ${url} ${response.status} (${durationMs.toFixed(1)}ms) body=${formatLogPayload(payload)}`,
+        );
+      }
+      return payload;
     } catch {
+      if (this.isDevLogging) {
+        this.logger.warn(`Discord <- ${method} ${url} ${response.status} INVALID_JSON (${action})`);
+      }
       throw new ServiceUnavailableException(
         `Could not ${action}: Discord returned an invalid response.`,
       );
@@ -382,11 +448,9 @@ function extractUserStatus(payload: unknown): DiscordQuestUserStatus | null {
   return DiscordQuestUserStatusSchema.safeParse(status).data ?? null;
 }
 
-async function parseDiscordErrorDetail(
-  response: Response,
-): Promise<{ code?: number; message?: string }> {
+function parseDiscordErrorDetail(rawBody: string): { code?: number; message?: string } {
   try {
-    const payload: unknown = await response.json();
+    const payload: unknown = JSON.parse(rawBody);
     if (!isRecord(payload)) {
       return {};
     }

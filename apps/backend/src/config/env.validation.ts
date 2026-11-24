@@ -13,6 +13,20 @@ const optionalNonEmptyString = z
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    LOG_MODE: z
+      .string()
+      .optional()
+      .transform((value) => {
+        const normalized = value?.trim().toLowerCase();
+        if (!normalized || normalized === 'normal') {
+          return 'normal' as const;
+        }
+        if (normalized === 'dev' || normalized === 'development' || normalized === 'debug') {
+          return 'dev' as const;
+        }
+        return normalized;
+      })
+      .pipe(z.enum(['normal', 'dev'])),
     HOST: z.string().min(1).default('0.0.0.0'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     CORS_ORIGINS: z

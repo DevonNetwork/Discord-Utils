@@ -26,6 +26,7 @@ async function bootstrap(): Promise<void> {
 
   const config = app.get<ConfigService<AppEnv, true>>(ConfigService);
   const nodeEnv = config.get('NODE_ENV', { infer: true });
+  const logMode = config.get('LOG_MODE', { infer: true });
   const host = config.get('HOST', { infer: true });
   const port = config.get('PORT', { infer: true });
   const corsOrigins = config.get('CORS_ORIGINS', { infer: true });
@@ -94,7 +95,7 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   await app.listen(port, host);
-  logger.log(`Backend listening on http://${host}:${port}/api/v1 (${nodeEnv})`);
+  logger.log(`Backend listening on http://${host}:${port}/api/v1 (${nodeEnv}, logMode=${logMode})`);
   if (swaggerEnabled) {
     logger.log(`OpenAPI docs available at http://${host}:${port}/api/docs`);
   }

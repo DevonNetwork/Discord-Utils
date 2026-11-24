@@ -46,25 +46,26 @@ Run these from the repo root.
 
 ### Backend (`apps/backend/.env`)
 
-| Variable                     | Default                                              | Notes                                       |
-| ---------------------------- | ---------------------------------------------------- | ------------------------------------------- |
-| `NODE_ENV`                   | `development`                                        |                                             |
-| `HOST` / `PORT`              | `0.0.0.0` / `4000`                                   |                                             |
-| `CORS_ORIGINS`               | `http://localhost:3000`                              | Comma-separated allow-list                  |
-| `FRONTEND_URL`               | `http://localhost:3000`                              | Where the OAuth callback redirects          |
-| `THROTTLE_TTL_MS`            | `60000`                                              | Rate-limit window                           |
-| `THROTTLE_LIMIT`             | `100`                                                | Requests per window                         |
-| `SWAGGER_ENABLED`            | `true`                                               | Ignored in production                       |
-| `MONGODB_URI`                | `mongodb://127.0.0.1:27017/discord-utils`            |                                             |
-| `MONGODB_DB_NAME`            | from the URI                                         | Optional override                           |
-| `SESSION_COOKIE_NAME`        | `du_session`                                         |                                             |
-| `SESSION_TTL_MS`             | `604800000` (7 days)                                 |                                             |
-| `SESSION_SECRET`             | placeholder                                          | 32+ random characters                       |
-| `OAUTH_TOKEN_ENCRYPTION_KEY` | placeholder                                          | 32+ random characters                       |
-| `DISCORD_CLIENT_ID`          | empty                                                | From the Discord developer portal           |
-| `DISCORD_CLIENT_SECRET`      | empty                                                | From the Discord developer portal           |
-| `DISCORD_REDIRECT_URI`       | `http://localhost:4000/api/v1/auth/discord/callback` | Must match what you registered with Discord |
-| `DISCORD_OAUTH_SCOPES`       | `identify email`                                     |                                             |
+| Variable                     | Default                                              | Notes                                                |
+| ---------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| `NODE_ENV`                   | `development`                                        |                                                      |
+| `LOG_MODE`                   | `normal`                                             | Set to `dev` for verbose HTTP and Discord debug logs |
+| `HOST` / `PORT`              | `0.0.0.0` / `4000`                                   |                                                      |
+| `CORS_ORIGINS`               | `http://localhost:3000`                              | Comma-separated allow-list                           |
+| `FRONTEND_URL`               | `http://localhost:3000`                              | Where the OAuth callback redirects                   |
+| `THROTTLE_TTL_MS`            | `60000`                                              | Rate-limit window                                    |
+| `THROTTLE_LIMIT`             | `100`                                                | Requests per window                                  |
+| `SWAGGER_ENABLED`            | `true`                                               | Ignored in production                                |
+| `MONGODB_URI`                | `mongodb://127.0.0.1:27017/discord-utils`            |                                                      |
+| `MONGODB_DB_NAME`            | from the URI                                         | Optional override                                    |
+| `SESSION_COOKIE_NAME`        | `du_session`                                         |                                                      |
+| `SESSION_TTL_MS`             | `604800000` (7 days)                                 |                                                      |
+| `SESSION_SECRET`             | placeholder                                          | 32+ random characters                                |
+| `OAUTH_TOKEN_ENCRYPTION_KEY` | placeholder                                          | 32+ random characters                                |
+| `DISCORD_CLIENT_ID`          | empty                                                | From the Discord developer portal                    |
+| `DISCORD_CLIENT_SECRET`      | empty                                                | From the Discord developer portal                    |
+| `DISCORD_REDIRECT_URI`       | `http://localhost:4000/api/v1/auth/discord/callback` | Must match what you registered with Discord          |
+| `DISCORD_OAUTH_SCOPES`       | `identify email`                                     |                                                      |
 
 The backend validates all of these on startup and refuses to boot if one is wrong. If you add a variable, register it in `src/config/env.validation.ts` and in `.env.example`.
 

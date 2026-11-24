@@ -6,6 +6,7 @@ describe('validateEnv', () => {
     const env = validateEnv({});
 
     expect(env.NODE_ENV).toBe('development');
+    expect(env.LOG_MODE).toBe('normal');
     expect(env.MONGODB_URI).toBe('mongodb://127.0.0.1:27017/discord-utils');
     expect(env.FRONTEND_URL).toBe('http://localhost:3000');
     expect(env.SESSION_COOKIE_NAME).toBe('du_session');
@@ -34,5 +35,15 @@ describe('validateEnv', () => {
 
     expect(prodEnv.FRONTEND_URL).toBe('https://discord-utils.example.com');
     expect(prodEnv.DISCORD_OAUTH_SCOPES).toEqual(['identify', 'email']);
+  });
+
+  it('normalizes LOG_MODE aliases and rejects invalid values', () => {
+    expect(validateEnv({ LOG_MODE: 'dev' }).LOG_MODE).toBe('dev');
+    expect(validateEnv({ LOG_MODE: 'DEV' }).LOG_MODE).toBe('dev');
+    expect(validateEnv({ LOG_MODE: 'development' }).LOG_MODE).toBe('dev');
+    expect(validateEnv({ LOG_MODE: 'debug' }).LOG_MODE).toBe('dev');
+    expect(validateEnv({ LOG_MODE: 'normal' }).LOG_MODE).toBe('normal');
+
+    expect(() => validateEnv({ LOG_MODE: 'verbose' })).toThrow(/LOG_MODE/);
   });
 });

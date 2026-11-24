@@ -1,5 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import type { AppEnv } from '../../../src/config/env.validation';
 import { QuestCompletionClient } from '../../../src/modules/quests/quest-completion.client';
 
 const QUEST_ID = '1553154139435835392';
@@ -191,5 +193,35 @@ describe('QuestCompletionClient', () => {
       new QuestCompletionClient().enrollQuest(TOKEN, 'https://evil.example'),
     ).rejects.toThrow('Invalid Discord quest identifier.');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('logs Discord 429 headers and body in dev log mode without leaking the user token', async () => {
+    const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+    queue.push(
+      Response.json(
+        { message: 'You are being rate limited.', retry_after: 4.2, global: false },
+        {
+          status: 429,
+          headers: {
+            'retry-after': '4.2',
+            'x-ratelimit-bucket': 'quest-enroll-bucket',
+          },
+        },
+      ),
+    );
+    const devConfig = { get: () => 'dev' } as unknown as ConfigService<AppEnv, true>;
+    const client = new QuestCompletionClient(devConfig);
+
+    await expect(client.enrollQuest(TOKEN, QUEST_ID)).rejects.toThrow(
+      'Could not enroll in the quest: Discord rate-limited the request. Wait a few seconds and try again.',
+    );
+
+    const warnOutput = warnSpy.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(warnOutput).toContain('429 RATE_LIMITED');
+    expect(warnOutput).toContain('quest-enroll-bucket');
+    expect(warnOutput).toContain('You are being rate limited.');
+    expect(warnOutput).not.toContain(TOKEN);
+    vi.restoreAllMocks();
   });
 });
