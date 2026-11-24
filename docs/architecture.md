@@ -35,7 +35,7 @@ Discord-Utils/
 │       │   ├── config/           # Zod env validation at startup
 │       │   ├── database/         # Mongoose connection
 │       │   ├── common/           # exception filter, logging interceptor
-│       │   └── modules/          # auth, users, sessions, oauth, health, snowflake
+│       │   └── modules/          # auth, accounts, remote-auth, quests, users, sessions, oauth, health, snowflake
 │       └── tests/                # unit specs mirroring src/
 ├── packages/
 │   └── shared/                   # Zod schemas, DTOs, pure helpers

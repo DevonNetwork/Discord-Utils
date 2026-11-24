@@ -2,19 +2,23 @@ import {
   AddConnectedAccountResponseSchema,
   ApiErrorSchema,
   AuthMeResponseSchema,
+  CancelRemoteAuthResponseSchema,
   ConnectedAccountsListResponseSchema,
   HealthResponseSchema,
   LiveQuestsResponseSchema,
   LogoutResponseSchema,
   QuestCompletionResponseSchema,
+  RemoteAuthSessionResponseSchema,
   RemoveConnectedAccountResponseSchema,
   type AddConnectedAccountResponse,
   type AuthMeResponse,
+  type CancelRemoteAuthResponse,
   type ConnectedAccountsListResponse,
   type HealthResponse,
   type LiveQuestsResponse,
   type LogoutResponse,
   type QuestCompletionResponse,
+  type RemoteAuthSessionResponse,
   type RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
 
@@ -185,6 +189,93 @@ export async function addConnectedAccount(
 
   const json: unknown = await response.json();
   return AddConnectedAccountResponseSchema.parse(json);
+}
+
+/**
+ * Starts a Discord Remote Auth v2 QR code session on the backend to link a Discord account.
+ */
+export async function startAccountQrSession(
+  signal?: AbortSignal,
+): Promise<RemoteAuthSessionResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/accounts/qr`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to start QR login session (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return RemoteAuthSessionResponseSchema.parse(json);
+}
+
+/**
+ * Polls the current state of an active QR code account-linking session.
+ */
+export async function fetchAccountQrSession(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<RemoteAuthSessionResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/accounts/qr/${encodeURIComponent(sessionId)}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to check QR login status (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return RemoteAuthSessionResponseSchema.parse(json);
+}
+
+/**
+ * Cancels an active QR code account-linking session and closes its upstream gateway connection.
+ */
+export async function cancelAccountQrSession(
+  sessionId: string,
+  options: { signal?: AbortSignal; keepalive?: boolean } = {},
+): Promise<CancelRemoteAuthResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/accounts/qr/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    keepalive: options.keepalive,
+    signal: options.signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to cancel QR login session (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return CancelRemoteAuthResponseSchema.parse(json);
 }
 
 /**

@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import type {
+  AddConnectedAccountResponse,
   AuthMeResponse,
   AuthSessionSummary,
   AuthUser,
@@ -47,6 +48,7 @@ interface DashboardAuthContextValue {
   openAddAccountModal: () => void;
   closeAddAccountModal: () => void;
   addAccountByToken: (token: string) => Promise<ConnectedAccount>;
+  applyConnectedAccountResult: (result: AddConnectedAccountResponse) => void;
   switchConnectedAccount: (accountId: string) => Promise<void>;
   clearActiveConnectedAccount: () => Promise<void>;
   disconnectAccount: (accountId: string) => Promise<void>;
@@ -189,6 +191,11 @@ export function DashboardAuthProvider({
     }
   }, []);
 
+  const applyConnectedAccountResult = useCallback((result: AddConnectedAccountResponse) => {
+    setConnectedAccounts(result.accounts);
+    setActiveAccountId(result.activeAccountId);
+  }, []);
+
   const switchConnectedAccount = useCallback(async (accountId: string): Promise<void> => {
     setIsMutatingAccount(true);
     try {
@@ -246,6 +253,7 @@ export function DashboardAuthProvider({
       openAddAccountModal,
       closeAddAccountModal,
       addAccountByToken,
+      applyConnectedAccountResult,
       switchConnectedAccount,
       clearActiveConnectedAccount,
       disconnectAccount,
@@ -265,6 +273,7 @@ export function DashboardAuthProvider({
       openAddAccountModal,
       closeAddAccountModal,
       addAccountByToken,
+      applyConnectedAccountResult,
       switchConnectedAccount,
       clearActiveConnectedAccount,
       disconnectAccount,

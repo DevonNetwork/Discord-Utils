@@ -56,10 +56,13 @@ Discord-Utils/
 │       │   │   ├── filters/         # all-exceptions.filter.ts (unified ApiError envelope)
 │       │   │   └── interceptors/    # logging.interceptor.ts (timing + requestId logs)
 │       │   └── modules/
+│       │       ├── accounts/        # Connected Discord token accounts (/api/v1/accounts/*)
 │       │       ├── auth/            # Discord OAuth2 (/api/v1/auth/*)
+│       │       ├── remote-auth/     # Discord Remote Auth v2 QR account linking (/api/v1/accounts/qr/*)
 │       │       ├── users/           # Mongoose `users` schema and UsersService
 │       │       ├── sessions/        # Mongoose `sessions` schema (soft-logout history)
 │       │       ├── oauth/           # Mongoose `oauth` schema + AES-256-GCM token encryption
+│       │       ├── quests/          # Live Discord Quests & completion (/api/v1/quests/*)
 │       │       ├── health/          # GET /api/v1/health
 │       │       └── snowflake/       # GET /api/v1/snowflake/:id
 │       └── tests/                   # Backend unit tests mirroring src/ structure

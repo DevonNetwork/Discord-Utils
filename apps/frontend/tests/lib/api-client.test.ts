@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { ApiClientError, completeQuest, deactivateConnectedAccount } from '@/lib/api-client';
+import {
+  ApiClientError,
+  cancelAccountQrSession,
+  completeQuest,
+  deactivateConnectedAccount,
+  fetchAccountQrSession,
+  startAccountQrSession,
+} from '@/lib/api-client';
 
 const QUEST_ID = '1553154139435835392';
 
@@ -82,5 +89,59 @@ describe('completeQuest', () => {
     expect(init?.credentials).toBe('include');
     expect(result.activeAccountId).toBeNull();
     expect(result.accounts).toHaveLength(1);
+  });
+
+  it('starts, polls, and cancels an account QR remote-auth session', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            sessionId: 'qr-session-1',
+            status: 'ready',
+            qrUrl: 'https://discord.com/ra/abc123fingerprint',
+            expiresAt: '2026-11-24T20:00:00.000Z',
+            scannedUser: null,
+            errorCode: null,
+            errorMessage: null,
+            accountResult: null,
+          },
+          { status: 201 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          sessionId: 'qr-session-1',
+          status: 'scanned',
+          qrUrl: 'https://discord.com/ra/abc123fingerprint',
+          expiresAt: '2026-11-24T20:00:00.000Z',
+          scannedUser: {
+            discordId: '175928847299117063',
+            username: 'qr_tester',
+            avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+          },
+          errorCode: null,
+          errorMessage: null,
+          accountResult: null,
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ cancelled: true }));
+
+    const started = await startAccountQrSession();
+    expect(started.status).toBe('ready');
+    expect(started.qrUrl).toBe('https://discord.com/ra/abc123fingerprint');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/accounts/qr');
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe('include');
+
+    const polled = await fetchAccountQrSession('qr-session-1');
+    expect(polled.status).toBe('scanned');
+    expect(polled.scannedUser?.username).toBe('qr_tester');
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/accounts/qr/qr-session-1');
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe('GET');
+
+    const cancelled = await cancelAccountQrSession('qr-session-1', { keepalive: true });
+    expect(cancelled.cancelled).toBe(true);
+    expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('DELETE');
+    expect(fetchMock.mock.calls[2]?.[1]?.keepalive).toBe(true);
   });
 });

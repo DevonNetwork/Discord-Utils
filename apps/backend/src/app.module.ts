@@ -11,6 +11,7 @@ import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 import { QuestsModule } from './modules/quests/quests.module';
+import { RemoteAuthModule } from './modules/remote-auth/remote-auth.module';
 import { SnowflakeModule } from './modules/snowflake/snowflake.module';
 
 @Module({
@@ -33,6 +34,7 @@ import { SnowflakeModule } from './modules/snowflake/snowflake.module';
     DatabaseModule,
     AuthModule,
     AccountsModule,
+    RemoteAuthModule,
     QuestsModule,
     HealthModule,
     SnowflakeModule,

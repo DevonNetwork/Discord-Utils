@@ -9,7 +9,7 @@ const CLIENT_VERSION = '1.0.1281';
 const CHROME_VERSION = '152.0.7977.167';
 const ELECTRON_VERSION = '44.9.3';
 const CHROME_MAJOR_VERSION = CHROME_VERSION.split('.')[0];
-const USER_AGENT =
+export const DISCORD_DESKTOP_USER_AGENT =
   `Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) ` +
   `discord/${CLIENT_VERSION} Chrome/${CHROME_VERSION} Electron/${ELECTRON_VERSION} Safari/537.36`;
 const CLIENT_SESSION_ID = randomUUID();
@@ -71,6 +71,32 @@ async function resolveBuildNumber(): Promise<number> {
   return cachedBuildNumber;
 }
 
+async function buildSuperPropertiesHeader(referrerCurrent: string): Promise<string> {
+  const buildNumber = await resolveBuildNumber();
+  return Buffer.from(
+    JSON.stringify({
+      os: 'Windows',
+      browser: 'Discord Client',
+      device: '',
+      system_locale: 'en-US',
+      has_client_mods: false,
+      browser_user_agent: DISCORD_DESKTOP_USER_AGENT,
+      browser_version: CHROME_VERSION,
+      os_version: '10',
+      referrer: 'https://discord.com/',
+      referring_domain: 'discord.com',
+      referrer_current: referrerCurrent,
+      referring_domain_current: 'discord.com',
+      release_channel: 'stable',
+      client_build_number: buildNumber,
+      client_event_source: null,
+      client_launch_id: CLIENT_SESSION_ID,
+      client_app_state: 'focused',
+      client_heartbeat_session_id: CLIENT_SESSION_ID,
+    }),
+  ).toString('base64');
+}
+
 /**
  * Builds the desktop-client headers Discord expects on quest requests.
  * Never logs or mutates the caller's token.
@@ -79,41 +105,20 @@ export async function buildDiscordDesktopHeaders(
   token: string,
   options: { includeContentType?: boolean } = {},
 ): Promise<DiscordRequestHeaders> {
-  const buildNumber = await resolveBuildNumber();
+  const superProperties = await buildSuperPropertiesHeader('https://discord.com/quests');
   const headers: DiscordRequestHeaders = {
     accept: '*/*',
     'accept-language': 'en-US;q=0.9',
     authorization: token,
     origin: 'https://discord.com',
     referer: 'https://discord.com/quests',
-    'user-agent': USER_AGENT,
+    'user-agent': DISCORD_DESKTOP_USER_AGENT,
     'sec-ch-ua': `"Chromium";v="${CHROME_MAJOR_VERSION}", "Google Chrome";v="${CHROME_MAJOR_VERSION}", "Not-A.Brand";v="99"`,
     'sec-ch-ua-mobile': '?0',
     'sec-ch-ua-platform': '"Windows"',
     'x-discord-locale': 'en-US',
     'x-discord-timezone': 'UTC',
-    'x-super-properties': Buffer.from(
-      JSON.stringify({
-        os: 'Windows',
-        browser: 'Discord Client',
-        device: '',
-        system_locale: 'en-US',
-        has_client_mods: false,
-        browser_user_agent: USER_AGENT,
-        browser_version: CHROME_VERSION,
-        os_version: '10',
-        referrer: 'https://discord.com/',
-        referring_domain: 'discord.com',
-        referrer_current: 'https://discord.com/quests',
-        referring_domain_current: 'discord.com',
-        release_channel: 'stable',
-        client_build_number: buildNumber,
-        client_event_source: null,
-        client_launch_id: CLIENT_SESSION_ID,
-        client_app_state: 'focused',
-        client_heartbeat_session_id: CLIENT_SESSION_ID,
-      }),
-    ).toString('base64'),
+    'x-super-properties': superProperties,
   };
 
   if (options.includeContentType !== false) {
@@ -121,4 +126,30 @@ export async function buildDiscordDesktopHeaders(
   }
 
   return headers;
+}
+
+/**
+ * Builds unauthenticated desktop-client headers for Discord Remote Auth v2
+ * ticket exchanges (`POST /users/@me/remote-auth/login`).
+ */
+export async function buildDiscordRemoteAuthHeaders(): Promise<DiscordRequestHeaders> {
+  const superProperties = await buildSuperPropertiesHeader('https://discord.com/channels/@me');
+  return {
+    accept: '*/*',
+    'accept-language': 'en-US',
+    'content-type': 'application/json',
+    origin: 'https://discord.com',
+    referer: 'https://discord.com/channels/@me',
+    'sec-fetch-dest': 'empty',
+    'sec-fetch-mode': 'cors',
+    'sec-fetch-site': 'same-origin',
+    'sec-ch-ua': `"Chromium";v="${CHROME_MAJOR_VERSION}", "Google Chrome";v="${CHROME_MAJOR_VERSION}", "Not-A.Brand";v="99"`,
+    'sec-ch-ua-mobile': '?0',
+    'sec-ch-ua-platform': '"Windows"',
+    'user-agent': DISCORD_DESKTOP_USER_AGENT,
+    'x-debug-options': 'bugReporterEnabled',
+    'x-discord-locale': 'en-US',
+    'x-discord-timezone': 'UTC',
+    'x-super-properties': superProperties,
+  };
 }
