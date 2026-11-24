@@ -28,12 +28,14 @@ export interface PersistedQuestPreferences {
   readonly sortBy: QuestSortOption;
   readonly rewardFilters: readonly QuestRewardCategory[];
   readonly taskFilters: readonly QuestTaskCategory[];
+  readonly hideActivityQuests: boolean;
 }
 
 export const DEFAULT_QUEST_PREFERENCES: PersistedQuestPreferences = {
-  sortBy: 'suggested',
+  sortBy: 'newest',
   rewardFilters: [],
   taskFilters: [],
+  hideActivityQuests: true,
 };
 
 const EMPTY_QUESTS_CACHE: CachedQuestsStore = {};
@@ -313,10 +315,16 @@ export function parseQuestPreferences(raw: string | null): PersistedQuestPrefere
       }
     }
 
+    const hideActivityQuests =
+      typeof parsedJson.hideActivityQuests === 'boolean'
+        ? parsedJson.hideActivityQuests
+        : DEFAULT_QUEST_PREFERENCES.hideActivityQuests;
+
     return {
       sortBy,
       rewardFilters: dedupeArray(rewardFilters),
       taskFilters: dedupeArray(taskFilters),
+      hideActivityQuests,
     };
   } catch {
     return DEFAULT_QUEST_PREFERENCES;
@@ -350,6 +358,7 @@ export function writeQuestPreferences(next: PersistedQuestPreferences): Persiste
     sortBy: next.sortBy,
     rewardFilters: dedupeArray(next.rewardFilters),
     taskFilters: dedupeArray(next.taskFilters),
+    hideActivityQuests: next.hideActivityQuests,
   };
 
   const serialized = JSON.stringify(normalized);

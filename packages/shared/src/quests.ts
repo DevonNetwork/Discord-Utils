@@ -271,6 +271,7 @@ export interface NormalizedQuest {
 export interface QuestFilterCriteria {
   rewardCategories: readonly QuestRewardCategory[];
   taskCategories: readonly QuestTaskCategory[];
+  hideActivityQuests?: boolean;
   hiddenIds?: ReadonlySet<string>;
 }
 
@@ -636,7 +637,11 @@ export function getQuestRewardSortValue(quest: NormalizedQuest): number {
 }
 
 export function countActiveQuestFilters(criteria: QuestFilterCriteria): number {
-  return criteria.rewardCategories.length + criteria.taskCategories.length;
+  return (
+    criteria.rewardCategories.length +
+    criteria.taskCategories.length +
+    (criteria.hideActivityQuests ? 1 : 0)
+  );
 }
 
 export function filterAndSortQuests(
@@ -646,6 +651,10 @@ export function filterAndSortQuests(
 ): NormalizedQuest[] {
   const filtered = quests.filter((quest) => {
     if (criteria.hiddenIds?.has(quest.id)) {
+      return false;
+    }
+
+    if (criteria.hideActivityQuests && quest.taskCategory === 'launch_activity') {
       return false;
     }
 

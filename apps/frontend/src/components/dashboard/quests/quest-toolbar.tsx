@@ -22,6 +22,7 @@ interface QuestToolbarProps {
   filters: QuestFilterCriteria;
   onToggleRewardFilter: (reward: QuestRewardCategory) => void;
   onToggleTaskFilter: (task: QuestTaskCategory) => void;
+  onToggleHideActivityQuests: () => void;
   onResetFilters: () => void;
   hiddenCount: number;
   onRestoreHidden: () => void;
@@ -38,6 +39,7 @@ export function QuestToolbar({
   filters,
   onToggleRewardFilter,
   onToggleTaskFilter,
+  onToggleHideActivityQuests,
   onResetFilters,
   hiddenCount,
   onRestoreHidden,
@@ -76,7 +78,7 @@ export function QuestToolbar({
   }, [openMenu]);
 
   const activeSortLabel =
-    QUEST_SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? 'Suggested';
+    QUEST_SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? 'Newest';
   const activeFilterCount = countActiveQuestFilters(filters);
 
   return (
@@ -253,6 +255,14 @@ export function QuestToolbar({
                       );
                     })}
                   </div>
+                </div>
+
+                <div className="border-t border-white/[0.07] pt-2.5">
+                  <FilterCheckboxRow
+                    label="Hide activity quests"
+                    checked={Boolean(filters.hideActivityQuests)}
+                    onToggle={onToggleHideActivityQuests}
+                  />
                 </div>
 
                 {hiddenCount > 0 ? (

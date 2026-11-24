@@ -284,6 +284,48 @@ describe('Discord quests schemas and normalization helpers', () => {
         taskCategories: ['play', 'watch_video'],
       }),
     ).toBe(3);
+
+    expect(
+      countActiveQuestFilters({
+        rewardCategories: [],
+        taskCategories: [],
+        hideActivityQuests: true,
+      }),
+    ).toBe(1);
+
+    const activityQuest: DiscordQuest = {
+      ...PLAY_QUEST,
+      id: '1559001000000000004',
+      config: {
+        ...PLAY_QUEST.config,
+        id: '1559001000000000004',
+        task_config_v2: {
+          tasks: {
+            PLAY_ACTIVITY: { type: 'PLAY_ACTIVITY', target: 300 },
+          },
+          join_operator: 'or',
+        },
+      },
+    };
+    const withActivity = [...normalized, normalizeDiscordQuest(activityQuest, normalized.length)];
+
+    const withoutActivity = filterAndSortQuests(
+      withActivity,
+      { rewardCategories: [], taskCategories: [], hideActivityQuests: true },
+      'suggested',
+    );
+    expect(withoutActivity.map((q) => q.id)).toEqual([
+      FIREFOX_QUEST.id,
+      PLAY_QUEST.id,
+      DECORATION_QUEST.id,
+    ]);
+
+    const includingActivity = filterAndSortQuests(
+      withActivity,
+      { rewardCategories: [], taskCategories: [], hideActivityQuests: false },
+      'suggested',
+    );
+    expect(includingActivity.map((q) => q.id)).toContain(activityQuest.id);
   });
 
   it('parses real Discord watch video quests with nullable video_hls metadata and empty game labels', () => {

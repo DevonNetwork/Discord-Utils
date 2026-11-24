@@ -183,10 +183,18 @@ describe('quests-storage', () => {
   });
 
   it('persists, deduplicates, and validates quest filter and sort preferences', () => {
+    expect(DEFAULT_QUEST_PREFERENCES).toEqual({
+      sortBy: 'newest',
+      rewardFilters: [],
+      taskFilters: [],
+      hideActivityQuests: true,
+    });
+
     writeQuestPreferences({
       sortBy: 'ending_soon',
       rewardFilters: ['orbs', 'orbs', 'decoration'],
       taskFilters: ['watch_video'],
+      hideActivityQuests: false,
     });
 
     const snapshot = getClientQuestPreferencesSnapshot();
@@ -194,6 +202,7 @@ describe('quests-storage', () => {
       sortBy: 'ending_soon',
       rewardFilters: ['orbs', 'decoration'],
       taskFilters: ['watch_video'],
+      hideActivityQuests: false,
     });
 
     const storedRaw = window.localStorage.getItem(QUESTS_PREFERENCES_STORAGE_KEY);
@@ -209,9 +218,10 @@ describe('quests-storage', () => {
         }),
       ),
     ).toEqual({
-      sortBy: 'suggested',
+      sortBy: 'newest',
       rewardFilters: [],
       taskFilters: ['play'],
+      hideActivityQuests: true,
     });
   });
 });

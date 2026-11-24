@@ -296,9 +296,10 @@ export function QuestsWorkspace() {
     () => ({
       rewardCategories: preferences.rewardFilters,
       taskCategories: preferences.taskFilters,
+      hideActivityQuests: preferences.hideActivityQuests,
       hiddenIds,
     }),
-    [preferences.rewardFilters, preferences.taskFilters, hiddenIds],
+    [preferences.rewardFilters, preferences.taskFilters, preferences.hideActivityQuests, hiddenIds],
   );
 
   const visibleQuests = useMemo(
@@ -392,11 +393,19 @@ export function QuestsWorkspace() {
     [preferences],
   );
 
+  const toggleHideActivityQuests = useCallback(() => {
+    writeQuestPreferences({
+      ...preferences,
+      hideActivityQuests: !preferences.hideActivityQuests,
+    });
+  }, [preferences]);
+
   const resetFilters = useCallback(() => {
     writeQuestPreferences({
       ...preferences,
       rewardFilters: [],
       taskFilters: [],
+      hideActivityQuests: false,
     });
   }, [preferences]);
 
@@ -483,6 +492,7 @@ export function QuestsWorkspace() {
         filters={filterCriteria}
         onToggleRewardFilter={toggleRewardFilter}
         onToggleTaskFilter={toggleTaskFilter}
+        onToggleHideActivityQuests={toggleHideActivityQuests}
         onResetFilters={resetFilters}
         hiddenCount={hiddenIds.size}
         onRestoreHidden={restoreHiddenQuests}
