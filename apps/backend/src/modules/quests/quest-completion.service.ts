@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   resolveQuestTaskType,
   type DiscordQuest,
@@ -8,6 +8,7 @@ import {
 import type { Types } from 'mongoose';
 import { AccountsService } from '../accounts/accounts.service';
 import { DiscordAccountClient } from '../accounts/discord-account.client';
+import { getDiscordServerNowMs } from '../accounts/discord-desktop-headers';
 import { QuestCompletionClient, type EnrollQuestOptions } from './quest-completion.client';
 
 type CompletionKind = 'watch' | 'play' | 'achievement';
@@ -23,6 +24,11 @@ interface CompletionTask {
 const VIDEO_STEP_MIN_SECONDS = 6;
 const VIDEO_STEP_MAX_SECONDS = 8;
 const VIDEO_STEP_DELAY_MS = 250;
+// Discord rejects video-progress timestamps that exceed elapsed time since
+// enrollment by more than ~10 seconds. Keep a 1s safety buffer below that cap.
+const VIDEO_MAX_FUTURE_SECONDS = 9;
+const VIDEO_BAD_REQUEST_BACKOFF_MS = 2_000;
+const MAX_CONSECUTIVE_VIDEO_BAD_REQUESTS = 10;
 // Matching the working Discord-Quests-Bot: heartbeats every 30s, with an 8
 // minute no-progress stall timeout and a bounded number of consecutive errors.
 const HEARTBEAT_INTERVAL_MS = 30_000;
@@ -170,6 +176,10 @@ export class QuestCompletionService {
     await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  protected getServerNowMs(): number {
+    return getDiscordServerNowMs();
+  }
+
   async completeQuestForOwner(
     ownerUserId: Types.ObjectId,
     questId: string,
@@ -245,7 +255,19 @@ export class QuestCompletionService {
     }
 
     const initialProgress = resolveExistingProgress(currentStatus, task.type);
-    const completed = await this.runTask(resolved.token, questId, task, initialProgress);
+    const parsedEnrolledAtMs = currentStatus?.enrolled_at
+      ? Date.parse(currentStatus.enrolled_at)
+      : Number.NaN;
+    const enrolledAtMs = Number.isFinite(parsedEnrolledAtMs)
+      ? parsedEnrolledAtMs
+      : this.getServerNowMs();
+    const completed = await this.runTask(
+      resolved.token,
+      questId,
+      task,
+      initialProgress,
+      enrolledAtMs,
+    );
     if (!completed) {
       return responseFor(
         questId,
@@ -268,10 +290,11 @@ export class QuestCompletionService {
     questId: string,
     task: CompletionTask,
     initialProgress: number,
+    enrolledAtMs: number,
   ): Promise<boolean> {
     switch (task.kind) {
       case 'watch':
-        return this.runWatchTask(token, questId, task, initialProgress);
+        return this.runWatchTask(token, questId, task, initialProgress, enrolledAtMs);
       case 'play':
         return this.runPlayTask(token, questId, task, initialProgress);
       case 'achievement':
@@ -281,25 +304,28 @@ export class QuestCompletionService {
 
   /**
    * Reports increasing playback timestamps to the quest's video-progress
-   * endpoint, using the same 6-8s randomized report steps as Questify.
+   * endpoint in 6-8s steps while pacing against `enrolled_at` so timestamps
+   * stay within Discord's allowed real-time lookahead window.
    */
   private async runWatchTask(
     token: string,
     questId: string,
     task: CompletionTask,
     initialProgress: number,
+    enrolledAtMs: number,
   ): Promise<boolean> {
     let reported = Math.min(task.target, Math.max(0, initialProgress));
     if (reported >= task.target) {
-      await this.completionClient.reportVideoProgress(token, questId, task.target);
+      await this.reportPacedVideoProgress(token, questId, task.target, enrolledAtMs);
       return true;
     }
 
     while (reported < task.target) {
       const step =
         VIDEO_STEP_MIN_SECONDS + Math.random() * (VIDEO_STEP_MAX_SECONDS - VIDEO_STEP_MIN_SECONDS);
-      const timestamp = Math.min(task.target, reported + step);
-      const status = await this.completionClient.reportVideoProgress(token, questId, timestamp);
+      const rawTimestamp = Math.min(task.target, reported + step);
+      const timestamp = Math.min(task.target, Math.round(rawTimestamp * 100) / 100);
+      const status = await this.reportPacedVideoProgress(token, questId, timestamp, enrolledAtMs);
       reported = timestamp;
       if (status?.completed_at) {
         return true;
@@ -309,6 +335,41 @@ export class QuestCompletionService {
       }
     }
     return true;
+  }
+
+  private async reportPacedVideoProgress(
+    token: string,
+    questId: string,
+    timestamp: number,
+    enrolledAtMs: number,
+  ): Promise<DiscordQuestUserStatus | null> {
+    let attempts = 0;
+
+    for (;;) {
+      const elapsedSeconds = Math.max(0, (this.getServerNowMs() - enrolledAtMs) / 1000);
+      const maxAllowed = elapsedSeconds + VIDEO_MAX_FUTURE_SECONDS;
+      if (timestamp > maxAllowed) {
+        await this.wait(Math.ceil((timestamp - maxAllowed) * 1000));
+      }
+
+      try {
+        return await this.completionClient.reportVideoProgress(token, questId, timestamp);
+      } catch (error: unknown) {
+        if (!(error instanceof BadRequestException)) {
+          throw error;
+        }
+        attempts++;
+        if (attempts > MAX_CONSECUTIVE_VIDEO_BAD_REQUESTS) {
+          const refreshedQuests = await this.discordAccountClient.fetchAvailableQuests(token);
+          const refreshed = refreshedQuests.find((candidate) => candidate.id === questId);
+          if (refreshed?.user_status?.completed_at) {
+            return refreshed.user_status;
+          }
+          throw error;
+        }
+        await this.wait(VIDEO_BAD_REQUEST_BACKOFF_MS);
+      }
+    }
   }
 
   /**

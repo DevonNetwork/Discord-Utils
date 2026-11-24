@@ -18,9 +18,30 @@ const BUILD_NUMBER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 let cachedBuildNumber = FALLBACK_BUILD_NUMBER;
 let buildNumberCheckedAt = 0;
+let serverClockOffsetMs = 0;
 
 export interface DiscordRequestHeaders {
   [header: string]: string;
+}
+
+/**
+ * Records the offset between Discord's authoritative UTC `Date` HTTP header
+ * and local wall-clock time so time-paced requests stay aligned even if the
+ * host machine's clock is skewed.
+ */
+export function recordDiscordServerDate(dateHeader: string | null): void {
+  if (!dateHeader) {
+    return;
+  }
+  const serverMs = Date.parse(dateHeader);
+  if (Number.isFinite(serverMs)) {
+    serverClockOffsetMs = serverMs - Date.now();
+  }
+}
+
+/** Returns the current timestamp adjusted to Discord's last observed server clock. */
+export function getDiscordServerNowMs(): number {
+  return Date.now() + serverClockOffsetMs;
 }
 
 /** Reads Discord's current client build number from its app shell. */

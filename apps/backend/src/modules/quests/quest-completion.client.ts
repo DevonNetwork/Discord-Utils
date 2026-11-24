@@ -13,6 +13,7 @@ import {
 import {
   buildDiscordDesktopHeaders,
   DISCORD_API_BASE,
+  recordDiscordServerDate,
   type DiscordRequestHeaders,
 } from '../accounts/discord-desktop-headers';
 
@@ -308,6 +309,10 @@ export class QuestCompletionClient {
       throw new ServiceUnavailableException(`Could not ${action}: Discord was unreachable.`);
     }
 
+    if (isDiscord) {
+      recordDiscordServerDate(response.headers.get('date'));
+    }
+
     if (isDiscord && (response.status === 401 || response.status === 403)) {
       throw new UnauthorizedException(
         'The saved token for this account is no longer valid. Re-add the account with a fresh token.',
@@ -320,6 +325,14 @@ export class QuestCompletionClient {
     }
     if (!response.ok) {
       const errorDetail = await parseDiscordErrorDetail(response);
+      if (isDiscord && response.status === 400) {
+        if (errorDetail.message) {
+          throw new BadRequestException(
+            `Could not ${action}: ${errorDetail.message} (status 400).`,
+          );
+        }
+        throw new BadRequestException(`Could not ${action}: Discord returned status 400.`);
+      }
       if (isDiscord && response.status === 404) {
         if (errorDetail.code === DISCORD_ERROR_QUEST_EXPIRED) {
           throw new NotFoundException(

@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { QuestCompletionClient } from '../../../src/modules/quests/quest-completion.client';
 
@@ -82,6 +83,19 @@ describe('QuestCompletionClient', () => {
     await expect(client.enrollQuest(TOKEN, QUEST_ID)).rejects.toThrow(
       'Could not enroll in the quest: Discord reported this quest is unavailable or no longer active (status 404).',
     );
+  });
+
+  it('throws BadRequestException when Discord rejects video progress with 400', async () => {
+    queue.push(
+      Response.json(
+        { message: '400: Bad Request', code: 0 },
+        { status: 400, headers: { Date: new Date().toUTCString() } },
+      ),
+    );
+
+    await expect(
+      new QuestCompletionClient().reportVideoProgress(TOKEN, QUEST_ID, 30),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('reports video progress as a playback timestamp', async () => {

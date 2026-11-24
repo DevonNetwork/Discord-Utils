@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DiscordQuestRewardType, type DiscordQuest } from '@discord-utils/shared';
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,8 +57,19 @@ function makeQuest(
 }
 
 class ImmediateQuestCompletionService extends QuestCompletionService {
-  protected override async wait(_ms: number): Promise<void> {
+  readonly waits: number[] = [];
+  serverNowMs = Date.parse('2026-11-24T00:00:00.000Z');
+
+  protected override async wait(ms: number): Promise<void> {
+    if (ms > 0) {
+      this.waits.push(ms);
+      this.serverNowMs += ms;
+    }
     return Promise.resolve();
+  }
+
+  protected override getServerNowMs(): number {
+    return this.serverNowMs;
   }
 }
 
@@ -275,6 +286,63 @@ describe('QuestCompletionService', () => {
     expect(completionClient.enrollQuest).not.toHaveBeenCalled();
     expect(completionClient.reportVideoProgress).toHaveBeenCalledTimes(1);
     expect(completionClient.reportVideoProgress).toHaveBeenCalledWith(TOKEN, QUEST_ID, 30);
+    expect(result.status).toBe('completed');
+    vi.restoreAllMocks();
+  });
+
+  it('paces freshly enrolled watch quests so timestamps stay within Discord lookahead limits', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const immediateService = service as ImmediateQuestCompletionService;
+    setQuest(makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 18 } }));
+    vi.mocked(completionClient.enrollQuest).mockResolvedValue({
+      quest_id: QUEST_ID,
+      enrolled_at: new Date(immediateService.serverNowMs).toISOString(),
+    });
+
+    const result = await immediateService.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(result.status).toBe('completed');
+    expect(completionClient.reportVideoProgress).toHaveBeenNthCalledWith(1, TOKEN, QUEST_ID, 6);
+    expect(completionClient.reportVideoProgress).toHaveBeenNthCalledWith(2, TOKEN, QUEST_ID, 12);
+    expect(completionClient.reportVideoProgress).toHaveBeenNthCalledWith(3, TOKEN, QUEST_ID, 18);
+    // Step 1 (6s) fits within the 9s lookahead immediately; steps 2 (12s) and 3 (18s) wait for pacing.
+    expect(immediateService.waits.some((ms) => ms >= 2_500)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('backs off and retries when Discord returns 400 Bad Request during video progress', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    setQuest(makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 6 } }));
+    vi.mocked(completionClient.reportVideoProgress)
+      .mockRejectedValueOnce(new BadRequestException('400: Bad Request'))
+      .mockResolvedValueOnce({
+        quest_id: QUEST_ID,
+        completed_at: '2026-11-24T00:00:10.000Z',
+      });
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(completionClient.reportVideoProgress).toHaveBeenCalledTimes(2);
+    expect(result.status).toBe('completed');
+    vi.restoreAllMocks();
+  });
+
+  it('treats exhausted 400 retries as completed if Discord already recorded completed_at', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const initialQuest = makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 6 } });
+    const completedQuest = makeQuest(
+      { WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 6 } },
+      { enrolled: true, completed: true },
+    );
+    vi.mocked(discordAccountClient.fetchAvailableQuests)
+      .mockResolvedValueOnce([initialQuest])
+      .mockResolvedValueOnce([completedQuest]);
+    vi.mocked(completionClient.reportVideoProgress).mockRejectedValue(
+      new BadRequestException('400: Bad Request'),
+    );
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
     expect(result.status).toBe('completed');
     vi.restoreAllMocks();
   });

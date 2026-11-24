@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { DiscordQuestSchema, SnowflakeIdSchema, type DiscordQuest } from '@discord-utils/shared';
 import { z } from 'zod';
-import { buildDiscordDesktopHeaders, DISCORD_API_BASE } from './discord-desktop-headers';
+import {
+  buildDiscordDesktopHeaders,
+  DISCORD_API_BASE,
+  recordDiscordServerDate,
+} from './discord-desktop-headers';
 
 const DISCORD_USER_ME_URL = `${DISCORD_API_BASE}/users/@me`;
 const DISCORD_QUESTS_ME_URL = `${DISCORD_API_BASE}/quests/@me`;
@@ -96,6 +100,8 @@ export class DiscordAccountClient {
         'Could not reach Discord to fetch available quests. Please try again.',
       );
     }
+
+    recordDiscordServerDate(response.headers.get('date'));
 
     if (response.status === 401 || response.status === 403) {
       throw new UnauthorizedException(
