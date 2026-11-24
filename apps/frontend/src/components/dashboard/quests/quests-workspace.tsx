@@ -329,6 +329,22 @@ export function QuestsWorkspace() {
     [completionState.completedKeys, loadState, previewStaticFallback],
   );
 
+  const { activeQuests, completedQuests } = useMemo(() => {
+    const active: NormalizedQuest[] = [];
+    const completed: NormalizedQuest[] = [];
+
+    for (const quest of visibleQuests) {
+      const progressState = resolveQuestProgress(quest);
+      if (progressState === 'completed' || progressState === 'claimed') {
+        completed.push(quest);
+      } else {
+        active.push(quest);
+      }
+    }
+
+    return { activeQuests: active, completedQuests: completed };
+  }, [resolveQuestProgress, visibleQuests]);
+
   const isQuestCompleting = useCallback(
     (questId: string): boolean => {
       if (loadState.status !== 'live' || previewStaticFallback) {
@@ -575,24 +591,67 @@ export function QuestsWorkspace() {
           </div>
         </section>
       ) : visibleQuests.length > 0 ? (
-        <section
-          aria-label="Available quests grid"
-          className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
-        >
-          {visibleQuests.map((quest) => (
-            <QuestCard
-              key={quest.id}
-              quest={quest}
-              progressState={resolveQuestProgress(quest)}
-              isCompleting={isQuestCompleting(quest.id)}
-              onPrimaryAction={handlePrimaryAction}
-              onSecondaryAction={handleOpenPreview}
-              onOpenPreview={handleOpenPreview}
-              onCopyQuestId={handleCopyQuestId}
-              onHideQuest={handleHideQuest}
-            />
-          ))}
-        </section>
+        <div className="space-y-6">
+          {activeQuests.length > 0 ? (
+            <section
+              aria-label="Available quests grid"
+              className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+            >
+              {activeQuests.map((quest) => (
+                <QuestCard
+                  key={quest.id}
+                  quest={quest}
+                  progressState={resolveQuestProgress(quest)}
+                  isCompleting={isQuestCompleting(quest.id)}
+                  onPrimaryAction={handlePrimaryAction}
+                  onSecondaryAction={handleOpenPreview}
+                  onOpenPreview={handleOpenPreview}
+                  onCopyQuestId={handleCopyQuestId}
+                  onHideQuest={handleHideQuest}
+                />
+              ))}
+            </section>
+          ) : null}
+
+          {completedQuests.length > 0 ? (
+            <section aria-labelledby="completed-quests-heading" className="space-y-4">
+              <div
+                className={`flex items-center gap-2.5 ${
+                  activeQuests.length > 0 ? 'border-t border-white/[0.07] pt-5' : ''
+                }`}
+              >
+                <h2
+                  id="completed-quests-heading"
+                  className="text-[18px] font-semibold tracking-[-0.02em] text-[#f2f3f5] sm:text-[20px]"
+                >
+                  Completed Quests
+                </h2>
+                <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[12px] font-medium text-[#b5bac1] tabular-nums">
+                  {completedQuests.length}
+                </span>
+              </div>
+
+              <div
+                aria-label="Completed quests grid"
+                className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+              >
+                {completedQuests.map((quest) => (
+                  <QuestCard
+                    key={quest.id}
+                    quest={quest}
+                    progressState={resolveQuestProgress(quest)}
+                    isCompleting={isQuestCompleting(quest.id)}
+                    onPrimaryAction={handlePrimaryAction}
+                    onSecondaryAction={handleOpenPreview}
+                    onOpenPreview={handleOpenPreview}
+                    onCopyQuestId={handleCopyQuestId}
+                    onHideQuest={handleHideQuest}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
       ) : loadState.status === 'live' && loadState.quests.length === 0 && !previewStaticFallback ? (
         <section className="flex flex-col items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#111216] px-6 py-16 text-center">
           <p className="text-base font-semibold text-[#f2f3f5]">
