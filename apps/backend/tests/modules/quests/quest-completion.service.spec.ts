@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { DiscordQuestRewardType, type DiscordQuest } from '@discord-utils/shared';
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -102,7 +103,9 @@ describe('QuestCompletionService', () => {
 
     const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
 
-    expect(completionClient.enrollQuest).toHaveBeenCalledWith(TOKEN, QUEST_ID);
+    expect(completionClient.enrollQuest).toHaveBeenCalledWith(TOKEN, QUEST_ID, {
+      trafficMetadataSealed: null,
+    });
     expect(completionClient.reportVideoProgress).toHaveBeenCalledTimes(2);
     expect(completionClient.reportVideoProgress).toHaveBeenNthCalledWith(1, TOKEN, QUEST_ID, 6);
     expect(completionClient.reportVideoProgress).toHaveBeenNthCalledWith(2, TOKEN, QUEST_ID, 12);
@@ -211,5 +214,68 @@ describe('QuestCompletionService', () => {
       'Connect a Discord account token before completing quests.',
     );
     expect(discordAccountClient.fetchAvailableQuests).not.toHaveBeenCalled();
+  });
+
+  it('retries enrollment with a targeted surface fallback when initial enroll returns 404', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const targetedQuest = makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 6 } });
+    targetedQuest.targeted_content = [24];
+    targetedQuest.traffic_metadata_sealed = 'sealed-token';
+    setQuest(targetedQuest);
+    vi.mocked(completionClient.enrollQuest)
+      .mockRejectedValueOnce(
+        new NotFoundException('Could not enroll in the quest: Discord returned status 404.'),
+      )
+      .mockResolvedValueOnce({ quest_id: QUEST_ID, enrolled_at: '2026-11-24T00:00:00+00:00' });
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(completionClient.enrollQuest).toHaveBeenCalledTimes(2);
+    expect(completionClient.enrollQuest).toHaveBeenNthCalledWith(1, TOKEN, QUEST_ID, {
+      trafficMetadataSealed: 'sealed-token',
+    });
+    expect(completionClient.enrollQuest).toHaveBeenNthCalledWith(2, TOKEN, QUEST_ID, {
+      location: 24,
+      isTargeted: true,
+      trafficMetadataSealed: 'sealed-token',
+    });
+    expect(result.status).toBe('completed');
+    vi.restoreAllMocks();
+  });
+
+  it('skips enrollment for preview-only quests', async () => {
+    const previewQuest = makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 30 } });
+    previewQuest.preview = true;
+    setQuest(previewQuest);
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(result.status).toBe('failed');
+    expect(result.message).toContain('preview');
+    expect(completionClient.enrollQuest).not.toHaveBeenCalled();
+  });
+
+  it('resumes already-enrolled video quests from their existing Discord progress', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const inProgressQuest = makeQuest(
+      { WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 30 } },
+      { enrolled: true },
+    );
+    inProgressQuest.user_status = {
+      enrolled_at: '2026-11-23T19:00:00+00:00',
+      completed_at: null,
+      progress: {
+        WATCH_VIDEO: { value: 24 },
+      },
+    };
+    setQuest(inProgressQuest);
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(completionClient.enrollQuest).not.toHaveBeenCalled();
+    expect(completionClient.reportVideoProgress).toHaveBeenCalledTimes(1);
+    expect(completionClient.reportVideoProgress).toHaveBeenCalledWith(TOKEN, QUEST_ID, 30);
+    expect(result.status).toBe('completed');
+    vi.restoreAllMocks();
   });
 });

@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Injectable,
+  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -10,106 +10,25 @@ import {
   SnowflakeIdSchema,
   type DiscordQuestUserStatus,
 } from '@discord-utils/shared';
+import {
+  buildDiscordDesktopHeaders,
+  DISCORD_API_BASE,
+  type DiscordRequestHeaders,
+} from '../accounts/discord-desktop-headers';
 
-const DISCORD_API_BASE = 'https://discord.com/api/v9';
 const REQUEST_TIMEOUT_MS = 30_000;
 // QuestTargetedContent.QUEST_HOME_DESKTOP from Discord's quest enums. The API
 // expects the numeric location, not the string analytics "surface" value.
 const QUEST_ENROLL_LOCATION = 11;
 const AUTH_CODE_PATTERN = /^[A-Za-z0-9]+$/;
 const APP_AUTH_TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const DISCORD_ERROR_UNKNOWN_QUEST = 260008;
+const DISCORD_ERROR_QUEST_EXPIRED = 260017;
 
-// Desktop client identity from the working Discord-Quests-Bot. Discord only
-// accepts play heartbeats when the request looks like it came from a desktop
-// session, so these headers and super properties are all required together.
-const CLIENT_VERSION = '1.0.1281';
-const CHROME_VERSION = '152.0.7977.167';
-const ELECTRON_VERSION = '44.9.3';
-const CHROME_MAJOR_VERSION = CHROME_VERSION.split('.')[0];
-const USER_AGENT =
-  `Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) ` +
-  `discord/${CLIENT_VERSION} Chrome/${CHROME_VERSION} Electron/${ELECTRON_VERSION} Safari/537.36`;
-const CLIENT_SESSION_ID = randomUUID();
-const FALLBACK_BUILD_NUMBER = 650200;
-const BUILD_NUMBER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-
-let cachedBuildNumber = FALLBACK_BUILD_NUMBER;
-let buildNumberCheckedAt = 0;
-
-interface CompletionHeaders {
-  [header: string]: string;
-}
-
-/** Reads Discord's current client build number from its app shell. */
-async function resolveBuildNumber(): Promise<number> {
-  if (Date.now() - buildNumberCheckedAt < BUILD_NUMBER_CACHE_TTL_MS) {
-    return cachedBuildNumber;
-  }
-  buildNumberCheckedAt = Date.now();
-
-  try {
-    const response = await fetch('https://discord.com/app', {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (response.ok) {
-      const html = await response.text();
-      const match = html.match(/BUILD_NUMBER["']?\s*:\s*["']?(\d+)/i);
-      const parsed = match?.[1] ? Number.parseInt(match[1], 10) : Number.NaN;
-      if (Number.isSafeInteger(parsed) && parsed > 0) {
-        cachedBuildNumber = parsed;
-      }
-    }
-  } catch {
-    // Keep the last known build number; it only affects fingerprinting.
-  }
-
-  return cachedBuildNumber;
-}
-
-/**
- * Builds the desktop-client headers Discord expects on quest requests. The
- * user-agent, origin/referer, sec-ch-* hints and x-super-properties blob must
- * be sent together; play heartbeats are rejected with 401 otherwise.
- */
-async function buildDiscordHeaders(token: string): Promise<CompletionHeaders> {
-  const buildNumber = await resolveBuildNumber();
-  return {
-    accept: '*/*',
-    'accept-language': 'en-US;q=0.9',
-    authorization: token,
-    'content-type': 'application/json',
-    origin: 'https://discord.com',
-    referer: 'https://discord.com/quests',
-    'user-agent': USER_AGENT,
-    'sec-ch-ua': `"Chromium";v="${CHROME_MAJOR_VERSION}", "Google Chrome";v="${CHROME_MAJOR_VERSION}", "Not-A.Brand";v="99"`,
-    'sec-ch-ua-mobile': '?0',
-    'sec-ch-ua-platform': '"Windows"',
-    'x-discord-locale': 'en-US',
-    'x-discord-timezone': 'UTC',
-    'x-super-properties': Buffer.from(
-      JSON.stringify({
-        os: 'Windows',
-        browser: 'Discord Client',
-        device: '',
-        system_locale: 'en-US',
-        has_client_mods: false,
-        browser_user_agent: USER_AGENT,
-        browser_version: CHROME_VERSION,
-        os_version: '10',
-        referrer: 'https://discord.com/',
-        referring_domain: 'discord.com',
-        referrer_current: 'https://discord.com/quests',
-        referring_domain_current: 'discord.com',
-        release_channel: 'stable',
-        client_build_number: buildNumber,
-        client_event_source: null,
-        client_launch_id: CLIENT_SESSION_ID,
-        client_app_state: 'focused',
-        client_heartbeat_session_id: CLIENT_SESSION_ID,
-      }),
-    ).toString('base64'),
-  };
+export interface EnrollQuestOptions {
+  location?: number;
+  isTargeted?: boolean;
+  trafficMetadataSealed?: string | null;
 }
 
 /**
@@ -124,27 +43,41 @@ async function buildDiscordHeaders(token: string): Promise<CompletionHeaders> {
 export class QuestCompletionClient {
   private readonly executablePaths = new Map<string, string>();
 
-  async enrollQuest(token: string, questId: string): Promise<void> {
+  async enrollQuest(
+    token: string,
+    questId: string,
+    options: EnrollQuestOptions = {},
+  ): Promise<DiscordQuestUserStatus | null> {
     const id = this.parseSnowflake(questId, 'quest');
-    await this.postDiscord(
+    const payload = await this.postDiscord(
       `${DISCORD_API_BASE}/quests/${id}/enroll`,
       token,
       {
-        location: QUEST_ENROLL_LOCATION,
-        is_targeted: false,
+        location: options.location ?? QUEST_ENROLL_LOCATION,
+        is_targeted: options.isTargeted ?? false,
+        metadata_raw: null,
+        metadata_sealed: null,
+        traffic_metadata_raw: null,
+        traffic_metadata_sealed: options.trafficMetadataSealed ?? null,
       },
       'enroll in the quest',
     );
+    return extractUserStatus(payload);
   }
 
-  async reportVideoProgress(token: string, questId: string, timestamp: number): Promise<void> {
+  async reportVideoProgress(
+    token: string,
+    questId: string,
+    timestamp: number,
+  ): Promise<DiscordQuestUserStatus | null> {
     const id = this.parseSnowflake(questId, 'quest');
-    await this.postDiscord(
+    const payload = await this.postDiscord(
       `${DISCORD_API_BASE}/quests/${id}/video-progress`,
       token,
       { timestamp },
       'report video quest progress',
     );
+    return extractUserStatus(payload);
   }
 
   async sendHeartbeat(
@@ -153,10 +86,6 @@ export class QuestCompletionClient {
     options: { applicationId?: string; applicationName?: string; terminal?: boolean } = {},
   ): Promise<DiscordQuestUserStatus | null> {
     const id = this.parseSnowflake(questId, 'quest');
-    if (options.applicationId) {
-      this.parseSnowflake(options.applicationId, 'application');
-    }
-
     const applicationId = options.applicationId
       ? this.parseSnowflake(options.applicationId, 'application')
       : undefined;
@@ -175,9 +104,7 @@ export class QuestCompletionClient {
       'send a quest heartbeat',
     );
 
-    const status =
-      isRecord(payload) && isRecord(payload.user_status) ? payload.user_status : payload;
-    return DiscordQuestUserStatusSchema.safeParse(status).data ?? null;
+    return extractUserStatus(payload);
   }
 
   async requestApplicationAuthCode(token: string, applicationId: string): Promise<string | null> {
@@ -269,7 +196,7 @@ export class QuestCompletionClient {
       return false;
     }
 
-    const headers: CompletionHeaders = {
+    const headers: DiscordRequestHeaders = {
       'Content-Type': 'application/json',
       'X-Auth-Token': authPayload.token,
       'X-Discord-Quest-ID': questId,
@@ -335,7 +262,13 @@ export class QuestCompletionClient {
   }
 
   private async getDiscord(url: string, token: string, action: string): Promise<unknown> {
-    return this.request(url, undefined, await buildDiscordHeaders(token), action, true);
+    return this.request(
+      url,
+      undefined,
+      await buildDiscordDesktopHeaders(token, { includeContentType: false }),
+      action,
+      true,
+    );
   }
 
   private async postDiscord(
@@ -344,13 +277,13 @@ export class QuestCompletionClient {
     body: Record<string, unknown>,
     action: string,
   ): Promise<unknown> {
-    return this.request(url, body, await buildDiscordHeaders(token), action, true);
+    return this.request(url, body, await buildDiscordDesktopHeaders(token), action, true);
   }
 
   private async postExternal(
     url: URL,
     body: Record<string, unknown>,
-    headers: CompletionHeaders,
+    headers: DiscordRequestHeaders,
     action: string,
   ): Promise<unknown> {
     return this.request(url.toString(), body, headers, action, false);
@@ -359,7 +292,7 @@ export class QuestCompletionClient {
   private async request(
     url: string,
     body: Record<string, unknown> | undefined,
-    headers: CompletionHeaders,
+    headers: DiscordRequestHeaders,
     action: string,
     isDiscord: boolean,
   ): Promise<unknown> {
@@ -386,6 +319,28 @@ export class QuestCompletionClient {
       );
     }
     if (!response.ok) {
+      const errorDetail = await parseDiscordErrorDetail(response);
+      if (isDiscord && response.status === 404) {
+        if (errorDetail.code === DISCORD_ERROR_QUEST_EXPIRED) {
+          throw new NotFoundException(
+            `Could not ${action}: This quest has expired on Discord (status 404).`,
+          );
+        }
+        if (errorDetail.code === DISCORD_ERROR_UNKNOWN_QUEST) {
+          throw new NotFoundException(
+            `Could not ${action}: Discord reported this quest is unavailable or no longer active (status 404).`,
+          );
+        }
+        if (errorDetail.message) {
+          throw new NotFoundException(`Could not ${action}: ${errorDetail.message} (status 404).`);
+        }
+        throw new NotFoundException(`Could not ${action}: Discord returned status 404.`);
+      }
+      if (errorDetail.message) {
+        throw new ServiceUnavailableException(
+          `Could not ${action}: ${errorDetail.message} (status ${response.status}).`,
+        );
+      }
       throw new ServiceUnavailableException(
         `Could not ${action}: Discord returned status ${response.status}.`,
       );
@@ -406,6 +361,29 @@ export class QuestCompletionClient {
       throw new BadRequestException(`Invalid Discord ${label} identifier.`);
     }
     return parsed.data;
+  }
+}
+
+function extractUserStatus(payload: unknown): DiscordQuestUserStatus | null {
+  const status = isRecord(payload) && isRecord(payload.user_status) ? payload.user_status : payload;
+  return DiscordQuestUserStatusSchema.safeParse(status).data ?? null;
+}
+
+async function parseDiscordErrorDetail(
+  response: Response,
+): Promise<{ code?: number; message?: string }> {
+  try {
+    const payload: unknown = await response.json();
+    if (!isRecord(payload)) {
+      return {};
+    }
+    const code =
+      typeof payload.code === 'number' && Number.isInteger(payload.code) ? payload.code : undefined;
+    const rawMessage = typeof payload.message === 'string' ? payload.message.trim() : '';
+    const message = rawMessage.length > 0 && rawMessage.length <= 200 ? rawMessage : undefined;
+    return { code, message };
+  } catch {
+    return {};
   }
 }
 

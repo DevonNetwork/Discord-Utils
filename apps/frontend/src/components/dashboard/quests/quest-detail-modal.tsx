@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { NormalizedQuest } from '@discord-utils/shared';
+import { formatQuestDuration, type NormalizedQuest } from '@discord-utils/shared';
 import { CheckGlyph, CloseCrossGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
-import type { LocalQuestProgressState } from './quest-card';
+import type { QuestProgressState } from './quest-card';
 import {
   DiscordOrbInlineGlyph,
   GamepadLaunchGlyph,
@@ -14,13 +14,12 @@ import {
 
 interface QuestDetailModalProps {
   quest: NormalizedQuest | null;
-  progressState: LocalQuestProgressState;
-  autoStartVideo: boolean;
+  progressState: QuestProgressState;
   isCompleting?: boolean;
   liveAccountUsername: string | null;
   onClose: () => void;
-  onAcceptQuest: (quest: NormalizedQuest) => void;
   onCompleteQuest: (quest: NormalizedQuest) => void;
+  onConnectAccount: () => void;
   onCopyQuestId: (quest: NormalizedQuest) => void;
 }
 
@@ -29,9 +28,7 @@ export function QuestDetailModal({ quest, ...rest }: QuestDetailModalProps) {
     return null;
   }
 
-  return (
-    <QuestDetailModalDialog key={`${quest.id}-${rest.autoStartVideo}`} quest={quest} {...rest} />
-  );
+  return <QuestDetailModalDialog key={quest.id} quest={quest} {...rest} />;
 }
 
 interface QuestDetailModalDialogProps extends Omit<QuestDetailModalProps, 'quest'> {
@@ -41,18 +38,13 @@ interface QuestDetailModalDialogProps extends Omit<QuestDetailModalProps, 'quest
 function QuestDetailModalDialog({
   quest,
   progressState,
-  autoStartVideo,
   isCompleting = false,
   liveAccountUsername,
   onClose,
-  onAcceptQuest,
   onCompleteQuest,
+  onConnectAccount,
   onCopyQuestId,
 }: QuestDetailModalDialogProps) {
-  const shouldAutoStart =
-    autoStartVideo && quest.taskCategory === 'watch_video' && progressState !== 'completed';
-  const [watching, setWatching] = useState(shouldAutoStart);
-  const [watchProgress, setWatchProgress] = useState(progressState === 'completed' ? 100 : 0);
   const [copiedId, setCopiedId] = useState(false);
 
   useEffect(() => {
@@ -68,38 +60,37 @@ function QuestDetailModalDialog({
     };
   }, [onClose]);
 
-  useEffect(() => {
-    if (!watching) {
-      return;
-    }
-
-    const interval = window.setInterval(() => {
-      setWatchProgress((current) => {
-        const next = Math.min(100, current + 4);
-        if (next >= 100) {
-          window.clearInterval(interval);
-          setWatching(false);
-          onCompleteQuest(quest);
-        }
-        return next;
-      });
-    }, 160);
-
-    return () => {
-      window.clearInterval(interval);
-    };
-  }, [watching, quest, onCompleteQuest]);
-
+  const isClaimed = progressState === 'claimed';
   const isCompleted = progressState === 'completed';
-  const isAccepted = progressState === 'accepted';
-  const displayedProgress = isCompleted ? 100 : watchProgress;
+  const isDone = isClaimed || isCompleted;
+  const isInProgress = progressState === 'in_progress';
+  const displayedPercent = isDone ? 100 : quest.progressPercent;
+  const displayedProgressSeconds = isDone ? quest.taskTargetSeconds : quest.progressSeconds;
+
+  const progressHeading = isClaimed
+    ? 'Reward claimed'
+    : isCompleted
+      ? 'Quest completed'
+      : isCompleting
+        ? 'Completing quest...'
+        : isInProgress
+          ? quest.progressSeconds > 0
+            ? 'In progress'
+            : 'Enrolled'
+          : 'Not started';
+
+  const primaryButtonLabel = isCompleting
+    ? 'Completing...'
+    : isInProgress
+      ? 'Continue Quest'
+      : quest.primaryCtaLabel;
 
   const taskSummary =
     quest.taskCategory === 'watch_video'
-      ? `Watch ${quest.taskTargetSeconds}s video${quest.mobileOnlyVideo ? ' (mobile)' : ''}`
+      ? `Watch ${formatQuestDuration(quest.taskTargetSeconds)} video${quest.mobileOnlyVideo ? ' (mobile)' : ''}`
       : quest.taskCategory === 'launch_activity'
-        ? `Launch Discord Activity (${Math.max(1, Math.round(quest.taskTargetSeconds / 60))} min)`
-        : `Play ${quest.gameTitle} for ${Math.max(1, Math.round(quest.taskTargetSeconds / 60))} min`;
+        ? `Launch Discord Activity (${formatQuestDuration(quest.taskTargetSeconds)})`
+        : `Play ${quest.gameTitle} for ${formatQuestDuration(quest.taskTargetSeconds)}`;
 
   return (
     <div
@@ -176,43 +167,35 @@ function QuestDetailModalDialog({
             </div>
           </div>
 
-          {quest.taskCategory === 'watch_video' ? (
-            <div className="rounded-[10px] border border-white/[0.08] bg-[#181920] p-3.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-[#dbdee1]">
-                  {isCompleted
-                    ? 'Preview video completed'
-                    : watching
-                      ? 'Simulating video quest progress...'
-                      : 'Video quest preview'}
-                </span>
-                <span className="font-mono text-[#949ba4] tabular-nums">{displayedProgress}%</span>
-              </div>
-
-              <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/[0.08]">
-                <div
-                  className={`h-full rounded-full transition-[width] duration-150 ${
-                    isCompleted ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
-                  }`}
-                  style={{ width: `${displayedProgress}%` }}
-                />
-              </div>
-
-              {!isCompleted && !watching ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWatchProgress(0);
-                    setWatching(true);
-                  }}
-                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] bg-[#5865f2] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98]"
-                >
-                  <PlayTriangleGlyph className="h-3 w-3" />
-                  <span>Start preview</span>
-                </button>
-              ) : null}
+          <div className="rounded-[10px] border border-white/[0.08] bg-[#181920] p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span
+                className={isDone ? 'font-medium text-[#46d984]' : 'font-medium text-[#dbdee1]'}
+              >
+                {progressHeading}
+              </span>
+              <span className="font-mono text-[#949ba4] tabular-nums">
+                {formatQuestDuration(displayedProgressSeconds)} /{' '}
+                {formatQuestDuration(quest.taskTargetSeconds)} ({displayedPercent}%)
+              </span>
             </div>
-          ) : null}
+
+            <div
+              role="progressbar"
+              aria-label={`${quest.questName} progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={displayedPercent}
+              className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/[0.08]"
+            >
+              <div
+                className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  isDone ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
+                }`}
+                style={{ transform: `scaleX(${displayedPercent / 100})` }}
+              />
+            </div>
+          </div>
 
           <dl className="grid grid-cols-2 gap-3 rounded-[10px] border border-white/[0.07] bg-[#181920] p-3.5 text-xs">
             <div>
@@ -262,49 +245,40 @@ function QuestDetailModalDialog({
               </a>
             ) : null}
 
-            {isCompleted ? (
+            {isDone ? (
               <button
                 type="button"
                 onClick={onClose}
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#23a55a] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#1d8b4b]"
               >
                 <CheckGlyph className="h-3.5 w-3.5" />
-                <span>Reward Claimed</span>
+                <span>{isClaimed ? 'Reward Claimed' : 'Quest Completed'}</span>
               </button>
-            ) : quest.taskCategory === 'watch_video' ? (
-              <button
-                type="button"
-                disabled={watching}
-                onClick={() => {
-                  setWatchProgress(0);
-                  setWatching(true);
-                }}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] disabled:cursor-wait disabled:opacity-70"
-              >
-                <PlayTriangleGlyph className="h-3.5 w-3.5" />
-                <span>{watching ? 'Watching...' : quest.primaryCtaLabel}</span>
-              </button>
-            ) : isAccepted ? (
+            ) : liveAccountUsername ? (
               <button
                 type="button"
                 onClick={() => onCompleteQuest(quest)}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#23a55a] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#1d8b4b]"
+                disabled={isCompleting}
+                aria-busy={isCompleting}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
               >
-                <CheckGlyph className="h-3.5 w-3.5" />
-                <span>Claim Preview Reward</span>
+                {quest.taskCategory === 'launch_activity' ? (
+                  <GamepadLaunchGlyph className="h-4 w-4" />
+                ) : quest.taskCategory === 'watch_video' ? (
+                  <PlayTriangleGlyph className="h-3.5 w-3.5" />
+                ) : null}
+                <span>{primaryButtonLabel}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => onAcceptQuest(quest)}
-                disabled={isCompleting}
-                aria-busy={isCompleting}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] disabled:cursor-wait disabled:opacity-70"
+                onClick={() => {
+                  onClose();
+                  onConnectAccount();
+                }}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98]"
               >
-                {quest.taskCategory === 'launch_activity' ? (
-                  <GamepadLaunchGlyph className="h-4 w-4" />
-                ) : null}
-                <span>{isCompleting ? 'Completing...' : quest.primaryCtaLabel}</span>
+                <span>Add account to complete</span>
               </button>
             )}
           </div>

@@ -38,19 +38,50 @@ describe('QuestCompletionClient', () => {
   }
 
   it('enrolls through the same Discord endpoint and payload as the desktop client', async () => {
-    queue.push(Response.json({ user_id: '123', quest_id: QUEST_ID }));
+    queue.push(
+      Response.json({
+        user_id: '123',
+        quest_id: QUEST_ID,
+        enrolled_at: '2026-11-24T00:00:00+00:00',
+      }),
+    );
 
-    await new QuestCompletionClient().enrollQuest(TOKEN, QUEST_ID);
+    const status = await new QuestCompletionClient().enrollQuest(TOKEN, QUEST_ID, {
+      trafficMetadataSealed: 'sealed-blob',
+    });
 
     const { url, init } = callFor(`/quests/${QUEST_ID}/enroll`);
     expect(url).toBe(`${API}/quests/${QUEST_ID}/enroll`);
     expect(init.method).toBe('POST');
-    expect(JSON.parse(String(init.body))).toEqual({ location: 11, is_targeted: false });
+    expect(JSON.parse(String(init.body))).toEqual({
+      location: 11,
+      is_targeted: false,
+      metadata_raw: null,
+      metadata_sealed: null,
+      traffic_metadata_raw: null,
+      traffic_metadata_sealed: 'sealed-blob',
+    });
+    expect(status?.enrolled_at).toBe('2026-11-24T00:00:00+00:00');
     const headers = init.headers as Record<string, string>;
     expect(headers.authorization).toBe(TOKEN);
     expect(headers['x-super-properties']).toBeTruthy();
     expect(headers['user-agent']).toContain('discord/');
     expect(headers.origin).toBe('https://discord.com');
+  });
+
+  it('surfaces Discord 404 quest error reasons clearly without leaking tokens', async () => {
+    queue.push(
+      Response.json({ message: 'Quest has expired', code: 260017 }, { status: 404 }),
+      Response.json({ message: 'Unknown Quest', code: 260008 }, { status: 404 }),
+    );
+    const client = new QuestCompletionClient();
+
+    await expect(client.enrollQuest(TOKEN, QUEST_ID)).rejects.toThrow(
+      'Could not enroll in the quest: This quest has expired on Discord (status 404).',
+    );
+    await expect(client.enrollQuest(TOKEN, QUEST_ID)).rejects.toThrow(
+      'Could not enroll in the quest: Discord reported this quest is unavailable or no longer active (status 404).',
+    );
   });
 
   it('reports video progress as a playback timestamp', async () => {

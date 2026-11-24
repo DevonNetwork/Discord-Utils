@@ -6,9 +6,10 @@ import {
 } from '@nestjs/common';
 import { DiscordQuestSchema, SnowflakeIdSchema, type DiscordQuest } from '@discord-utils/shared';
 import { z } from 'zod';
+import { buildDiscordDesktopHeaders, DISCORD_API_BASE } from './discord-desktop-headers';
 
-const DISCORD_USER_ME_URL = 'https://discord.com/api/v9/users/@me';
-const DISCORD_QUESTS_ME_URL = 'https://canary.discord.com/api/v9/quests/@me';
+const DISCORD_USER_ME_URL = `${DISCORD_API_BASE}/users/@me`;
+const DISCORD_QUESTS_ME_URL = `${DISCORD_API_BASE}/quests/@me`;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 const DiscordAccountProfileSchema = z.object({
@@ -82,14 +83,12 @@ export class DiscordAccountClient {
   }
 
   async fetchAvailableQuests(token: string): Promise<DiscordQuest[]> {
+    const headers = await buildDiscordDesktopHeaders(token, { includeContentType: false });
     let response: Response;
     try {
       response = await fetch(DISCORD_QUESTS_ME_URL, {
         method: 'GET',
-        headers: {
-          Authorization: token,
-          Accept: 'application/json',
-        },
+        headers,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
@@ -128,7 +127,13 @@ export class DiscordAccountClient {
       if (parsed.success) {
         parsedQuests.push(parsed.data);
       } else {
-        this.logger.warn(`Skipped unrecognized quest entry at index ${index} from Discord API`);
+        const issueSummary = parsed.error.issues
+          .slice(0, 5)
+          .map((issue) => `${issue.path.join('.') || '<root>'}:${issue.code}`)
+          .join(', ');
+        this.logger.warn(
+          `Skipped unrecognized quest entry at index ${index} from Discord API (${issueSummary})`,
+        );
       }
     }
 

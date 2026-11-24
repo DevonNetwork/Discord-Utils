@@ -3,8 +3,10 @@ import {
   buildDiscordQuestAssetUrl,
   countActiveQuestFilters,
   DiscordQuestRewardType,
+  DiscordQuestSchema,
   DiscordQuestsResponseSchema,
   filterAndSortQuests,
+  formatQuestDuration,
   formatQuestEndsLabel,
   normalizeDiscordQuest,
   type DiscordQuest,
@@ -282,5 +284,144 @@ describe('Discord quests schemas and normalization helpers', () => {
         taskCategories: ['play', 'watch_video'],
       }),
     ).toBe(3);
+  });
+
+  it('parses real Discord watch video quests with nullable video_hls metadata and empty game labels', () => {
+    const rawWatchQuest = {
+      id: '1561000000000000001',
+      config: {
+        id: '1561000000000000001',
+        config_version: 2,
+        starts_at: '2026-11-15T17:00:00+00:00',
+        expires_at: '2026-11-30T00:00:00+00:00',
+        features: [15],
+        application: {
+          id: '545364944258990091',
+          name: 'Discord',
+          link: null,
+        },
+        assets: {
+          hero: 'quests/1561000000000000001/hero.jpg',
+        },
+        colors: null,
+        messages: {
+          quest_name: 'Autumn Trailer',
+          game_title: '',
+          game_publisher: '',
+        },
+        task_config_v2: {
+          tasks: {
+            WATCH_VIDEO: {
+              target: 142,
+              assets: {
+                video_hls: {
+                  url: 'quests/1561000000000000001/master.m3u8',
+                  width: null,
+                  height: null,
+                  thumbnail: null,
+                  caption: null,
+                },
+              },
+            },
+          },
+          join_operator: 'OR',
+        },
+        rewards_config: {
+          assignment_method: 1,
+          rewards: [
+            {
+              type: DiscordQuestRewardType.VIRTUAL_CURRENCY,
+              sku_id: null,
+              orb_quantity: 200,
+              messages: {
+                name: '200 Orbs',
+                name_with_article: null,
+                redemption_instructions_by_platform: { '0': null },
+              },
+            },
+          ],
+          platforms: [0],
+        },
+      },
+      user_status: {
+        stream_progress_seconds: null,
+        enrolled_at: '2026-11-20T12:00:00+00:00',
+        completed_at: null,
+        claimed_at: null,
+        progress: {
+          WATCH_VIDEO: {
+            event_name: 'WATCH_VIDEO',
+            value: 71,
+          },
+        },
+      },
+      targeted_content: null,
+      preview: null,
+    };
+
+    const parsed = DiscordQuestSchema.safeParse(rawWatchQuest);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) {
+      return;
+    }
+
+    const normalized = normalizeDiscordQuest(parsed.data, 0);
+    expect(normalized.taskCategory).toBe('watch_video');
+    expect(normalized.questName).toBe('Autumn Trailer');
+    expect(normalized.gameTitle).toBe('Autumn Trailer');
+    expect(normalized.sponsor).toBe('Discord');
+    expect(normalized.isEnrolled).toBe(true);
+    expect(normalized.isCompleted).toBe(false);
+    expect(normalized.progressSeconds).toBe(71);
+    expect(normalized.progressPercent).toBe(50);
+  });
+
+  it('extracts real progress seconds and percentages for enrolled, stream fallback, and completed quests', () => {
+    const enrolledPlay: DiscordQuest = {
+      ...PLAY_QUEST,
+      user_status: {
+        enrolled_at: '2026-11-23T19:00:00+00:00',
+        completed_at: null,
+        claimed_at: null,
+        progress: {
+          PLAY_ON_DESKTOP: { value: 300 },
+        },
+      },
+    };
+    const normalizedEnrolled = normalizeDiscordQuest(enrolledPlay, 0);
+    expect(normalizedEnrolled.progressSeconds).toBe(300);
+    expect(normalizedEnrolled.progressPercent).toBe(33);
+
+    const streamFallback: DiscordQuest = {
+      ...PLAY_QUEST,
+      user_status: {
+        enrolled_at: '2026-11-23T19:00:00+00:00',
+        stream_progress_seconds: 450,
+        progress: null,
+      },
+    };
+    const normalizedStream = normalizeDiscordQuest(streamFallback, 0);
+    expect(normalizedStream.progressSeconds).toBe(450);
+    expect(normalizedStream.progressPercent).toBe(50);
+
+    const completedQuest: DiscordQuest = {
+      ...PLAY_QUEST,
+      user_status: {
+        enrolled_at: '2026-11-23T19:00:00+00:00',
+        completed_at: '2026-11-23T19:15:00+00:00',
+        claimed_at: null,
+      },
+    };
+    const normalizedCompleted = normalizeDiscordQuest(completedQuest, 0);
+    expect(normalizedCompleted.progressSeconds).toBe(900);
+    expect(normalizedCompleted.progressPercent).toBe(100);
+  });
+
+  it('formats quest durations into compact readable labels', () => {
+    expect(formatQuestDuration(0)).toBe('0s');
+    expect(formatQuestDuration(45)).toBe('45s');
+    expect(formatQuestDuration(60)).toBe('1m');
+    expect(formatQuestDuration(142)).toBe('2m 22s');
+    expect(formatQuestDuration(900)).toBe('15m');
   });
 });

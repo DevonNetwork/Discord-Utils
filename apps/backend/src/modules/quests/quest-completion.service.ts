@@ -1,9 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { DiscordQuest, QuestCompletionResponse } from '@discord-utils/shared';
+import {
+  resolveQuestTaskType,
+  type DiscordQuest,
+  type DiscordQuestUserStatus,
+  type QuestCompletionResponse,
+} from '@discord-utils/shared';
 import type { Types } from 'mongoose';
 import { AccountsService } from '../accounts/accounts.service';
 import { DiscordAccountClient } from '../accounts/discord-account.client';
-import { QuestCompletionClient } from './quest-completion.client';
+import { QuestCompletionClient, type EnrollQuestOptions } from './quest-completion.client';
 
 type CompletionKind = 'watch' | 'play' | 'achievement';
 
@@ -23,6 +28,18 @@ const VIDEO_STEP_DELAY_MS = 250;
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const HEARTBEAT_STALL_TIMEOUT_MS = 8 * 60_000;
 const MAX_CONSECUTIVE_HEARTBEAT_ERRORS = 5;
+const QUEST_HOME_DESKTOP_LOCATION = 11;
+const QUEST_HOME_MOBILE_LOCATION = 24;
+
+const TASK_PRIORITY: Record<string, number> = {
+  WATCH_VIDEO: 1,
+  WATCH_VIDEO_ON_MOBILE: 2,
+  PLAY_ON_DESKTOP: 3,
+  PLAY_ACTIVITY: 4,
+  PLAY_ON_XBOX: 5,
+  PLAY_ON_PLAYSTATION: 6,
+  ACHIEVEMENT_IN_ACTIVITY: 7,
+};
 
 function getCompletionKind(type: string): CompletionKind | null {
   if (type === 'WATCH_VIDEO' || type === 'WATCH_VIDEO_ON_MOBILE') {
@@ -48,25 +65,79 @@ function resolveCompletionTask(quest: DiscordQuest): CompletionTask | null {
     return null;
   }
 
-  const tasks = Object.values(config.tasks);
+  const entries = Object.entries(config.tasks);
   // Questify skips multi-task "and" quests because completing one task cannot satisfy them.
-  if (config.join_operator === 'and' && tasks.length > 1) {
+  if (config.join_operator === 'and' && entries.length > 1) {
     return null;
   }
 
-  for (const task of tasks) {
-    const kind = getCompletionKind(task.type);
+  const candidates: Array<{ priority: number; task: CompletionTask }> = [];
+  for (const [key, task] of entries) {
+    const resolvedType = resolveQuestTaskType(key, task);
+    const kind = getCompletionKind(resolvedType);
     if (kind) {
-      return {
-        type: task.type,
-        kind,
-        target: task.target,
-        applicationId: task.applications?.[0]?.id ?? quest.config.application.id ?? null,
-        applicationName: quest.config.application.name,
-      };
+      candidates.push({
+        priority: TASK_PRIORITY[resolvedType] ?? 99,
+        task: {
+          type: resolvedType,
+          kind,
+          target: task.target,
+          applicationId: task.applications?.[0]?.id ?? quest.config.application?.id ?? null,
+          applicationName: quest.config.application?.name ?? null,
+        },
+      });
     }
   }
 
+  candidates.sort((left, right) => left.priority - right.priority);
+  return candidates[0]?.task ?? null;
+}
+
+function resolveExistingProgress(
+  userStatus: DiscordQuestUserStatus | null | undefined,
+  taskType: string,
+): number {
+  const taskValue = userStatus?.progress?.[taskType]?.value;
+  if (typeof taskValue === 'number' && Number.isFinite(taskValue) && taskValue > 0) {
+    return taskValue;
+  }
+  const streamSeconds = userStatus?.stream_progress_seconds;
+  if (typeof streamSeconds === 'number' && Number.isFinite(streamSeconds) && streamSeconds > 0) {
+    return streamSeconds;
+  }
+  return 0;
+}
+
+function resolveFallbackEnrollOptions(
+  quest: DiscordQuest,
+  task: CompletionTask,
+): EnrollQuestOptions | null {
+  const numericSurface = (quest.targeted_content ?? []).find(
+    (entry): entry is number => typeof entry === 'number' && Number.isInteger(entry) && entry > 0,
+  );
+  const trafficMetadataSealed = quest.traffic_metadata_sealed ?? null;
+
+  if (numericSurface !== undefined) {
+    return {
+      location: numericSurface,
+      isTargeted: true,
+      trafficMetadataSealed,
+    };
+  }
+  if (task.type === 'WATCH_VIDEO_ON_MOBILE') {
+    return {
+      location: QUEST_HOME_MOBILE_LOCATION,
+      isTargeted: false,
+      trafficMetadataSealed,
+    };
+  }
+  if (trafficMetadataSealed) {
+    return {
+      location: QUEST_HOME_DESKTOP_LOCATION,
+      isTargeted: true,
+      trafficMetadataSealed,
+    };
+  }
   return null;
 }
 
@@ -125,6 +196,15 @@ export class QuestCompletionService {
       );
     }
 
+    if (quest.preview) {
+      return responseFor(
+        questId,
+        'failed',
+        task.type,
+        'This quest is still in preview and cannot be enrolled in yet.',
+      );
+    }
+
     if (quest.user_status?.completed_at) {
       return responseFor(
         questId,
@@ -134,11 +214,38 @@ export class QuestCompletionService {
       );
     }
 
-    if (!quest.user_status?.enrolled_at) {
-      await this.completionClient.enrollQuest(resolved.token, questId);
+    let currentStatus = quest.user_status;
+    if (!currentStatus?.enrolled_at) {
+      const enrollOptions: EnrollQuestOptions = {
+        trafficMetadataSealed: quest.traffic_metadata_sealed ?? null,
+      };
+      try {
+        currentStatus =
+          (await this.completionClient.enrollQuest(resolved.token, questId, enrollOptions)) ??
+          currentStatus;
+      } catch (error: unknown) {
+        const fallbackOptions =
+          error instanceof NotFoundException ? resolveFallbackEnrollOptions(quest, task) : null;
+        if (!fallbackOptions) {
+          throw error;
+        }
+        currentStatus =
+          (await this.completionClient.enrollQuest(resolved.token, questId, fallbackOptions)) ??
+          currentStatus;
+      }
+
+      if (currentStatus?.completed_at) {
+        return responseFor(
+          questId,
+          'already_completed',
+          task.type,
+          'This quest is already completed.',
+        );
+      }
     }
 
-    const completed = await this.runTask(resolved.token, questId, task);
+    const initialProgress = resolveExistingProgress(currentStatus, task.type);
+    const completed = await this.runTask(resolved.token, questId, task, initialProgress);
     if (!completed) {
       return responseFor(
         questId,
@@ -156,12 +263,17 @@ export class QuestCompletionService {
     );
   }
 
-  private async runTask(token: string, questId: string, task: CompletionTask): Promise<boolean> {
+  private async runTask(
+    token: string,
+    questId: string,
+    task: CompletionTask,
+    initialProgress: number,
+  ): Promise<boolean> {
     switch (task.kind) {
       case 'watch':
-        return this.runWatchTask(token, questId, task);
+        return this.runWatchTask(token, questId, task, initialProgress);
       case 'play':
-        return this.runPlayTask(token, questId, task);
+        return this.runPlayTask(token, questId, task, initialProgress);
       case 'achievement':
         return this.runAchievementTask(token, questId, task);
     }
@@ -175,14 +287,23 @@ export class QuestCompletionService {
     token: string,
     questId: string,
     task: CompletionTask,
+    initialProgress: number,
   ): Promise<boolean> {
-    let reported = 0;
+    let reported = Math.min(task.target, Math.max(0, initialProgress));
+    if (reported >= task.target) {
+      await this.completionClient.reportVideoProgress(token, questId, task.target);
+      return true;
+    }
+
     while (reported < task.target) {
       const step =
         VIDEO_STEP_MIN_SECONDS + Math.random() * (VIDEO_STEP_MAX_SECONDS - VIDEO_STEP_MIN_SECONDS);
       const timestamp = Math.min(task.target, reported + step);
-      await this.completionClient.reportVideoProgress(token, questId, timestamp);
+      const status = await this.completionClient.reportVideoProgress(token, questId, timestamp);
       reported = timestamp;
+      if (status?.completed_at) {
+        return true;
+      }
       if (reported < task.target) {
         await this.wait(VIDEO_STEP_DELAY_MS);
       }
@@ -198,8 +319,9 @@ export class QuestCompletionService {
     token: string,
     questId: string,
     task: CompletionTask,
+    initialProgress: number,
   ): Promise<boolean> {
-    let progress = 0;
+    let progress = Math.max(0, initialProgress);
     let completed = false;
     let consecutiveErrors = 0;
     let lastAdvanceAt = Date.now();

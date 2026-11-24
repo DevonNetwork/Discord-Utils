@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { NormalizedQuest } from '@discord-utils/shared';
+import { formatQuestDuration, type NormalizedQuest } from '@discord-utils/shared';
 import { CheckGlyph } from '@/components/icons/nav-icons';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
 import {
@@ -12,11 +12,11 @@ import {
   VerifiedPartnerBadge,
 } from './quest-glyphs';
 
-export type LocalQuestProgressState = 'available' | 'accepted' | 'completed';
+export type QuestProgressState = 'available' | 'in_progress' | 'completed' | 'claimed';
 
 interface QuestCardProps {
   quest: NormalizedQuest;
-  progressState: LocalQuestProgressState;
+  progressState: QuestProgressState;
   isCompleting?: boolean;
   onPrimaryAction: (quest: NormalizedQuest) => void;
   onSecondaryAction: (quest: NormalizedQuest) => void;
@@ -63,8 +63,29 @@ export function QuestCard({
     };
   }, [menuOpen]);
 
-  const isAccepted = progressState === 'accepted';
+  const isClaimed = progressState === 'claimed';
   const isCompleted = progressState === 'completed';
+  const isDone = isClaimed || isCompleted;
+  const isInProgress = progressState === 'in_progress';
+  const showProgressBar = isDone || isInProgress || isCompleting || quest.progressSeconds > 0;
+  const displayedPercent = isDone ? 100 : quest.progressPercent;
+  const displayedProgressSeconds = isDone ? quest.taskTargetSeconds : quest.progressSeconds;
+
+  const progressStatusLabel = isClaimed
+    ? 'Reward claimed'
+    : isCompleted
+      ? 'Completed'
+      : isCompleting
+        ? 'Completing...'
+        : quest.progressSeconds > 0
+          ? 'In progress'
+          : 'Enrolled';
+
+  const actionButtonLabel = isCompleting
+    ? 'Completing...'
+    : isInProgress
+      ? 'Continue Quest'
+      : quest.primaryCtaLabel;
 
   return (
     <article className="group flex flex-col rounded-[12px] border border-white/[0.08] bg-[#111216] transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-white/[0.16] hover:shadow-[0_14px_34px_rgba(0,0,0,0.42)]">
@@ -92,8 +113,8 @@ export function QuestCard({
             <button
               type="button"
               onClick={() => onOpenPreview(quest)}
-              aria-label={`Preview ${quest.questName} video`}
-              title="Preview quest video"
+              aria-label={`View ${quest.questName} details`}
+              title="Quest details"
               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/[0.14] bg-black/55 text-white/95 backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/80 active:scale-95"
             >
               <PlayTriangleGlyph className="h-3.5 w-3.5 translate-x-[0.5px]" />
@@ -170,7 +191,7 @@ export function QuestCard({
         </div>
       </div>
 
-      <div className="flex flex-1 items-start gap-3.5 px-4 pt-3.5 pb-4">
+      <div className="flex flex-1 items-start gap-3.5 px-4 pt-3.5 pb-3.5">
         <QuestRewardArtwork quest={quest} />
 
         <div className="min-w-0 flex-1">
@@ -200,6 +221,35 @@ export function QuestCard({
         </div>
       </div>
 
+      {showProgressBar ? (
+        <div className="px-4 pb-3">
+          <div className="flex items-center justify-between gap-2 text-[11.5px]">
+            <span className={isDone ? 'font-medium text-[#46d984]' : 'font-medium text-[#dbdee1]'}>
+              {progressStatusLabel}
+            </span>
+            <span className="font-mono text-[#949ba4] tabular-nums">
+              {formatQuestDuration(displayedProgressSeconds)} /{' '}
+              {formatQuestDuration(quest.taskTargetSeconds)} · {displayedPercent}%
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={`${quest.questName} progress`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={displayedPercent}
+            className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]"
+          >
+            <div
+              className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                isDone ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
+              }`}
+              style={{ transform: `scaleX(${displayedPercent / 100})` }}
+            />
+          </div>
+        </div>
+      ) : null}
+
       <div className="mt-auto grid grid-cols-2 gap-2.5 px-4 pb-4 pt-0.5">
         <button
           type="button"
@@ -209,23 +259,14 @@ export function QuestCard({
           <span className="truncate">{quest.secondaryCtaLabel}</span>
         </button>
 
-        {isCompleted ? (
+        {isDone ? (
           <button
             type="button"
             onClick={() => onOpenPreview(quest)}
             className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#23a55a]/40 bg-[#23a55a]/20 px-3 text-[13px] font-medium text-[#46d984] transition-[background-color,transform] duration-150 hover:bg-[#23a55a]/30 active:scale-[0.98]"
           >
             <CheckGlyph className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Claimed</span>
-          </button>
-        ) : isAccepted ? (
-          <button
-            type="button"
-            onClick={() => onOpenPreview(quest)}
-            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#5865f2]/55 bg-[#5865f2]/20 px-3 text-[13px] font-medium text-[#c9cdfb] transition-[background-color,transform] duration-150 hover:bg-[#5865f2]/30 active:scale-[0.98]"
-          >
-            <CheckGlyph className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Accepted</span>
+            <span className="truncate">{isClaimed ? 'Claimed' : 'Completed'}</span>
           </button>
         ) : (
           <button
@@ -237,10 +278,10 @@ export function QuestCard({
           >
             {quest.taskCategory === 'launch_activity' ? (
               <GamepadLaunchGlyph className="h-4 w-4 shrink-0" />
+            ) : quest.taskCategory === 'watch_video' ? (
+              <PlayTriangleGlyph className="h-3.5 w-3.5 shrink-0" />
             ) : null}
-            <span className="truncate">
-              {isCompleting ? 'Completing...' : quest.primaryCtaLabel}
-            </span>
+            <span className="truncate">{actionButtonLabel}</span>
           </button>
         )}
       </div>
