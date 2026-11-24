@@ -38,9 +38,10 @@ export function QuestBannerMedia({ quest, className = '' }: QuestBannerMediaProp
         alt={`${quest.questName} promotional banner`}
         fill
         unoptimized
+        draggable={false}
         sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
         onError={() => setFailedUrl(quest.heroUrl)}
-        className={`object-cover object-center ${className}`}
+        className={`pointer-events-none select-none object-cover object-center ${className}`}
       />
     );
   }
@@ -51,7 +52,7 @@ export function QuestBannerMedia({ quest, className = '' }: QuestBannerMediaProp
       <div
         role="img"
         aria-label={`${quest.questName} promotional banner`}
-        className={`h-full w-full ${className}`}
+        className={`pointer-events-none h-full w-full select-none ${className}`}
         style={{
           background: `radial-gradient(ellipse 80% 70% at 72% 24%, ${quest.primaryColor}cc, transparent 62%), linear-gradient(135deg, ${quest.primaryColor}99 0%, ${quest.secondaryColor} 78%, #111216 100%)`,
         }}
@@ -63,7 +64,7 @@ export function QuestBannerMedia({ quest, className = '' }: QuestBannerMediaProp
     <div
       role="img"
       aria-label={`${quest.questName} promotional banner`}
-      className={`h-full w-full ${className}`}
+      className={`pointer-events-none h-full w-full select-none ${className}`}
     >
       {renderFallbackBannerArt(key)}
     </div>
