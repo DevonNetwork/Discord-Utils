@@ -166,4 +166,63 @@ describe('AuthController', () => {
     expect(logoutResult.success).toBe(true);
     expect(authServiceMock.logout).toHaveBeenCalledWith('stale-token', '127.0.0.1');
   });
+
+  it('records the real visitor IP instead of Cloudflare IP on Railway requests', async () => {
+    const authServiceMock = {
+      verifyOAuthState: vi.fn().mockReturnValue(true),
+      completeDiscordCallback: vi.fn().mockResolvedValue({
+        rawToken: 'new-session-token',
+        auth: { authenticated: true },
+      }),
+      getAuthenticatedProfile: vi.fn().mockResolvedValue({ authenticated: true }),
+      logout: vi.fn().mockResolvedValue({
+        success: true,
+        loggedOutAt: '2026-11-24T19:00:00.000Z',
+      }),
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AuthController],
+      providers: [
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: ConfigService, useValue: createConfigValueMap() },
+      ],
+    }).compile();
+
+    const controller = moduleRef.get(AuthController);
+    const reply = createReplyStub();
+    const railwayCloudflareRequest = {
+      cookies: {
+        du_oauth_state: 'expected-state',
+        du_session: 'active-token',
+      },
+      ip: '172.70.114.88',
+      headers: {
+        'user-agent': 'Vitest',
+        'x-forwarded-for': '172.70.114.88',
+        'x-real-ip': '172.70.114.88',
+        'cf-connecting-ip': '203.0.113.55',
+      },
+    } as unknown as FastifyRequest;
+
+    await controller.handleDiscordCallback(
+      'valid-code',
+      'expected-state',
+      undefined,
+      railwayCloudflareRequest,
+      reply,
+    );
+    await controller.getCurrentUser(railwayCloudflareRequest, reply);
+    await controller.logout(railwayCloudflareRequest, reply);
+
+    expect(authServiceMock.completeDiscordCallback).toHaveBeenCalledWith('valid-code', {
+      ipAddress: '203.0.113.55',
+      userAgent: 'Vitest',
+    });
+    expect(authServiceMock.getAuthenticatedProfile).toHaveBeenCalledWith(
+      'active-token',
+      '203.0.113.55',
+    );
+    expect(authServiceMock.logout).toHaveBeenCalledWith('active-token', '203.0.113.55');
+  });
 });

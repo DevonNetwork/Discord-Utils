@@ -22,6 +22,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { AuthErrorCode, AuthMeResponse, LogoutResponse } from '@discord-utils/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { extractClientIp } from '../../common/http/client-ip';
 import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from './auth.service';
 
@@ -100,7 +101,7 @@ export class AuthController {
 
     try {
       const result = await this.authService.completeDiscordCallback(code, {
-        ipAddress: this.extractClientIp(request),
+        ipAddress: extractClientIp(request),
         userAgent: this.extractUserAgent(request),
       });
 
@@ -140,10 +141,7 @@ export class AuthController {
     const rawToken = request.cookies?.[sessionCookieName];
 
     try {
-      return await this.authService.getAuthenticatedProfile(
-        rawToken,
-        this.extractClientIp(request),
-      );
+      return await this.authService.getAuthenticatedProfile(rawToken, extractClientIp(request));
     } catch (error: unknown) {
       if (error instanceof UnauthorizedException && rawToken) {
         this.clearSessionCookie(reply);
@@ -167,7 +165,7 @@ export class AuthController {
     const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
     const rawToken = request.cookies?.[sessionCookieName];
 
-    const result = await this.authService.logout(rawToken, this.extractClientIp(request));
+    const result = await this.authService.logout(rawToken, extractClientIp(request));
     this.clearSessionCookie(reply);
 
     return result;
@@ -190,10 +188,6 @@ export class AuthController {
   private buildLoginErrorUrl(errorCode: AuthErrorCode): string {
     const frontendUrl = this.configService.get('FRONTEND_URL', { infer: true });
     return `${frontendUrl}/login?error=${encodeURIComponent(errorCode)}`;
-  }
-
-  private extractClientIp(request: FastifyRequest): string | null {
-    return request.ip?.trim() || null;
   }
 
   private extractUserAgent(request: FastifyRequest): string | null {

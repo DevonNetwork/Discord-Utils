@@ -18,6 +18,7 @@ import {
   type QuestCompletionResponse,
 } from '@discord-utils/shared';
 import type { FastifyRequest } from 'fastify';
+import { extractClientIp } from '../../common/http/client-ip';
 import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from '../auth/auth.service';
 import { QuestCompletionService } from './quest-completion.service';
@@ -54,7 +55,7 @@ export class QuestsController {
   ): Promise<LiveQuestsResponse> {
     const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
     const rawToken = request.cookies?.[sessionCookieName];
-    const clientIp = request.ip?.trim() || null;
+    const clientIp = extractClientIp(request);
 
     const { user } = await this.authService.resolveAuthenticatedContext(rawToken, clientIp);
     return this.questsService.fetchQuestsForOwner(user._id, accountId);
@@ -89,7 +90,7 @@ export class QuestsController {
 
     const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
     const rawToken = request.cookies?.[sessionCookieName];
-    const clientIp = request.ip?.trim() || null;
+    const clientIp = extractClientIp(request);
 
     const { user } = await this.authService.resolveAuthenticatedContext(rawToken, clientIp);
     return this.questCompletionService.completeQuestForOwner(

@@ -27,6 +27,7 @@ import type {
   RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
 import type { FastifyRequest } from 'fastify';
+import { extractClientIp } from '../../common/http/client-ip';
 import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from '../auth/auth.service';
 import { AccountsService } from './accounts.service';
@@ -124,7 +125,7 @@ export class AccountsController {
   private authenticateRequest(request: FastifyRequest) {
     const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
     const rawToken = request.cookies?.[sessionCookieName];
-    const clientIp = request.ip?.trim() || null;
+    const clientIp = extractClientIp(request);
     return this.authService.resolveAuthenticatedContext(rawToken, clientIp);
   }
 }
