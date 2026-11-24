@@ -376,11 +376,11 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     onClick={() => void handleSelectMainAccount()}
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-2 text-left disabled:opacity-60"
                   >
-                    <span className="relative shrink-0">
+                    <span className="relative inline-flex shrink-0">
                       <UserAvatar user={user} size={32} />
                       <span
                         aria-hidden="true"
-                        className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#181920] ${
+                        className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-[#181920] ${
                           switcher.mainConnectedAccount ? 'bg-[#23a55a]' : 'bg-[#80848e]'
                         }`}
                       />
@@ -437,11 +437,11 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                         onClick={() => void handleSelectConnectedAccount(account.id)}
                         className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-2 text-left disabled:opacity-60"
                       >
-                        <span className="relative shrink-0">
+                        <span className="relative inline-flex shrink-0">
                           <UserAvatar user={account} size={32} />
                           <span
                             aria-hidden="true"
-                            className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-[#23a55a] ring-2 ring-[#181920]"
+                            className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-[#23a55a] ring-2 ring-[#181920]"
                           />
                         </span>
 
@@ -517,13 +517,13 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
             : 'border-white/[0.06] bg-[#1a1b22] hover:border-white/[0.1] hover:bg-[#20212a]'
         } py-1.5 pl-1.5 pr-2`}
       >
-        <span className="relative shrink-0">
+        <span className="relative inline-flex shrink-0">
           <UserAvatar user={displayedAccount} size={34} />
           <span
             aria-hidden="true"
-            className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#1a1b22] ${
-              hasLiveToken ? 'bg-[#23a55a]' : 'bg-[#80848e]'
-            }`}
+            className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 transition-colors duration-150 ${
+              isOpen ? 'ring-[#22232c]' : 'ring-[#1a1b22] group-hover:ring-[#20212a]'
+            } ${hasLiveToken ? 'bg-[#23a55a]' : 'bg-[#80848e]'}`}
           />
         </span>
 
