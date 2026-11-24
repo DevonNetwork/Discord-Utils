@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Injectable,
-  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -384,11 +383,6 @@ export class QuestCompletionClient {
     if (response.status === 429) {
       throw new ServiceUnavailableException(
         `Could not ${action}: Discord rate-limited the request. Wait a few seconds and try again.`,
-      );
-    }
-    if (isDiscord && response.status === 404 && action === 'enroll in the quest') {
-      throw new NotFoundException(
-        'This quest is no longer available or has expired. Refresh the quest list.',
       );
     }
     if (!response.ok) {

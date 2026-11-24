@@ -177,18 +177,6 @@ describe('QuestCompletionService', () => {
     expect(result.status).toBe('completed');
   });
 
-  it('does not try to enroll in an expired quest', async () => {
-    const expired = makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 30 } });
-    expired.config.expires_at = '2020-01-01T00:00:00+00:00';
-    setQuest(expired);
-
-    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
-
-    expect(result.status).toBe('failed');
-    expect(result.message).toContain('expired');
-    expect(completionClient.enrollQuest).not.toHaveBeenCalled();
-  });
-
   it('skips quests that are already completed or cannot be auto-completed', async () => {
     setQuest(makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 30 } }, { completed: true }));
     const completed = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);

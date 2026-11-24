@@ -141,14 +141,6 @@ describe('QuestCompletionClient', () => {
     }
   });
 
-  it('returns a clear message when Discord reports an expired quest', async () => {
-    queue.push(Response.json({ message: 'Quest has expired', code: 260017 }, { status: 404 }));
-
-    await expect(new QuestCompletionClient().enrollQuest(TOKEN, QUEST_ID)).rejects.toThrow(
-      'This quest is no longer available or has expired',
-    );
-  });
-
   it('rejects non-snowflake identifiers before making a request', async () => {
     await expect(
       new QuestCompletionClient().enrollQuest(TOKEN, 'https://evil.example'),

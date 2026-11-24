@@ -70,18 +70,6 @@ function resolveCompletionTask(quest: DiscordQuest): CompletionTask | null {
   return null;
 }
 
-function getQuestAvailability(quest: DiscordQuest, now: number): 'active' | 'upcoming' | 'expired' {
-  const startsAt = Date.parse(quest.config.starts_at);
-  const expiresAt = Date.parse(quest.config.expires_at);
-  if (Number.isFinite(expiresAt) && expiresAt <= now) {
-    return 'expired';
-  }
-  if (Number.isFinite(startsAt) && startsAt > now) {
-    return 'upcoming';
-  }
-  return 'active';
-}
-
 function responseFor(
   questId: string,
   status: QuestCompletionResponse['status'],
@@ -135,19 +123,6 @@ export class QuestCompletionService {
         'unknown',
         'Discord did not provide a supported completion task for this quest.',
       );
-    }
-
-    const availability = getQuestAvailability(quest, Date.now());
-    if (availability === 'expired') {
-      return responseFor(
-        questId,
-        'failed',
-        task.type,
-        'This quest has expired and can no longer be completed. Refresh the quest list.',
-      );
-    }
-    if (availability === 'upcoming') {
-      return responseFor(questId, 'failed', task.type, 'This quest has not started yet.');
     }
 
     if (quest.user_status?.completed_at) {

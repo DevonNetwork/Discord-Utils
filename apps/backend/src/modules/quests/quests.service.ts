@@ -31,19 +31,7 @@ export class QuestsService {
       };
     }
 
-    // Discord's /quests/@me response also contains old, expired quests. They
-    // cannot be enrolled in (the API returns 404), so do not surface them.
-    const nowMs = now.getTime();
-    const quests = (await this.discordAccountClient.fetchAvailableQuests(resolved.token)).filter(
-      (quest) => {
-        const startsAt = Date.parse(quest.config.starts_at);
-        const expiresAt = Date.parse(quest.config.expires_at);
-        return (
-          (!Number.isFinite(startsAt) || startsAt <= nowMs) &&
-          (!Number.isFinite(expiresAt) || expiresAt > nowMs)
-        );
-      },
-    );
+    const quests = await this.discordAccountClient.fetchAvailableQuests(resolved.token);
 
     return {
       source: 'discord',
