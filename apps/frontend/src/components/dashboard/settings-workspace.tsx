@@ -150,8 +150,8 @@ export function SettingsWorkspace() {
             <dt className="text-[#867e8e]">How account tokens are handled</dt>
             <dd className="mt-1 text-[#e4e0ed]">
               {isLocalMode
-                ? 'Encrypted in MongoDB, held only in tab memory (never localStorage), and cleared on logout or mode switch'
-                : 'Encrypted in MongoDB and never sent to your browser'}
+                ? 'Encrypted at rest, held only in tab memory (never localStorage), and cleared on logout or mode switch'
+                : 'Encrypted at rest on the backend and never sent to your browser'}
             </dd>
           </div>
         </dl>
