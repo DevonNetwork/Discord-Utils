@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { ApiClientError, completeQuest } from '@/lib/api-client';
+import { ApiClientError, completeQuest, deactivateConnectedAccount } from '@/lib/api-client';
 
 const QUEST_ID = '1553154139435835392';
 
@@ -48,5 +48,39 @@ describe('completeQuest', () => {
     );
 
     await expect(completeQuest(QUEST_ID)).rejects.toBeInstanceOf(ApiClientError);
+  });
+
+  it('posts to /accounts/deactivate and returns activeAccountId null', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        accounts: [
+          {
+            id: 'account-1',
+            discordId: '175928847299117063',
+            username: 'alt_user',
+            globalName: 'Alt User',
+            displayName: 'Alt User',
+            avatar: null,
+            avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+            banner: null,
+            accentColor: null,
+            isActive: false,
+            addedAt: '2026-11-24T00:00:00.000Z',
+            lastUsedAt: null,
+          },
+        ],
+        activeAccountId: null,
+      }),
+    );
+
+    const result = await deactivateConnectedAccount();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toContain('/accounts/deactivate');
+    expect(init?.method).toBe('POST');
+    expect(init?.credentials).toBe('include');
+    expect(result.activeAccountId).toBeNull();
+    expect(result.accounts).toHaveLength(1);
   });
 });

@@ -57,7 +57,8 @@ type LiveQuestsLoadState =
   FetchedQuestsOutcome | { status: 'loading'; account: ConnectedAccountSummary };
 
 export function QuestsWorkspace() {
-  const { activeConnectedAccount, isLoadingAccounts, openAddAccountModal } = useDashboardAuth();
+  const { activeConnectedAccount, connectedAccounts, isLoadingAccounts, openAddAccountModal } =
+    useDashboardAuth();
 
   const [sortBy, setSortBy] = useState<QuestSortOption>('suggested');
   const [rewardFilters, setRewardFilters] = useState<QuestRewardCategory[]>([]);
@@ -429,9 +430,20 @@ export function QuestsWorkspace() {
               <AddAccountGlyph className="h-4 w-4" />
             </span>
             <p className="text-[13px] text-[#b5bac1]">
-              Showing static preview quests. Connect a Discord account token via{' '}
-              <span className="font-medium text-white">Add account</span> to load live quests from
-              Discord.
+              {connectedAccounts.length > 0 ? (
+                <>
+                  Showing static preview quests because no token account is currently active. Select
+                  a connected token account from{' '}
+                  <span className="font-medium text-white">Switch account</span> in the sidebar or{' '}
+                  <span className="font-medium text-white">Add account</span> to load live quests.
+                </>
+              ) : (
+                <>
+                  Showing static preview quests. Connect a Discord account token via{' '}
+                  <span className="font-medium text-white">Add account</span> to load live quests
+                  from Discord.
+                </>
+              )}
             </p>
           </div>
 

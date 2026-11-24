@@ -217,6 +217,34 @@ export async function activateConnectedAccount(
 }
 
 /**
+ * Clears the active connected Discord token account so the workspace returns to the main account.
+ */
+export async function deactivateConnectedAccount(
+  signal?: AbortSignal,
+): Promise<ConnectedAccountsListResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/accounts/deactivate`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to switch to main account (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return ConnectedAccountsListResponseSchema.parse(json);
+}
+
+/**
  * Removes a connected Discord account and its encrypted token from the backend.
  */
 export async function removeConnectedAccount(

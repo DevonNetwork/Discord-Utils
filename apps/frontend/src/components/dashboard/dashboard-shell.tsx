@@ -1,12 +1,20 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MenuLinesGlyph, SidebarPanelGlyph } from '@/components/icons/nav-icons';
 import { AddAccountModal } from './add-account-modal';
 import { DashboardAuthProvider, useDashboardSessionLoader } from './dashboard-auth-context';
 import { resolveDashboardBreadcrumb } from './navigation';
+import {
+  clampSidebarWidth,
+  getClientSidebarWidthSnapshot,
+  getServerSidebarWidthSnapshot,
+  SIDEBAR_DEFAULT_WIDTH,
+  subscribeSidebarWidth,
+  writeStoredSidebarWidth,
+} from './sidebar-layout';
 import { SidebarNav } from './sidebar-nav';
 
 interface DashboardShellProps {
@@ -16,7 +24,29 @@ interface DashboardShellProps {
 export function DashboardShell({ children }: DashboardShellProps) {
   const pathname = usePathname();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [dragSidebarWidth, setDragSidebarWidth] = useState<number | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const storedSidebarWidth = useSyncExternalStore(
+    subscribeSidebarWidth,
+    getClientSidebarWidthSnapshot,
+    getServerSidebarWidthSnapshot,
+  );
+  const sidebarWidth = dragSidebarWidth ?? storedSidebarWidth;
+
+  const handleSidebarResize = useCallback((nextWidth: number) => {
+    setDragSidebarWidth(clampSidebarWidth(nextWidth));
+  }, []);
+
+  const handleSidebarResizeEnd = useCallback((finalWidth: number) => {
+    writeStoredSidebarWidth(finalWidth);
+    setDragSidebarWidth(null);
+  }, []);
+
+  const handleResetSidebarWidth = useCallback(() => {
+    writeStoredSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+    setDragSidebarWidth(null);
+  }, []);
+
   const { state, retry, logout, isLoggingOut, logoutError, clearLogoutError } =
     useDashboardSessionLoader();
 
@@ -41,6 +71,10 @@ export function DashboardShell({ children }: DashboardShellProps) {
       <div className="flex min-h-dvh bg-[#16171d] text-white">
         <SidebarNav
           collapsed={sidebarCollapsed}
+          width={sidebarWidth}
+          onResize={handleSidebarResize}
+          onResizeEnd={handleSidebarResizeEnd}
+          onResetWidth={handleResetSidebarWidth}
           onToggleCollapse={() => setSidebarCollapsed((current) => !current)}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
@@ -105,7 +139,7 @@ function DashboardLoadingSkeleton() {
       aria-label="Loading workspace"
       className="flex min-h-dvh bg-[#16171d] text-white"
     >
-      <div className="hidden h-dvh w-[264px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#121318] p-4 lg:flex">
+      <div className="hidden h-dvh w-[304px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#121318] p-4 lg:flex">
         <div className="space-y-6">
           <div className="flex items-center gap-3 pb-2">
             <div className="h-9 w-9 rounded-full bg-white/[0.08]" />

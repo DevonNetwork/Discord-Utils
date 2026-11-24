@@ -72,6 +72,22 @@ export class AccountsController {
     return this.accountsService.addAccount(user._id, body.token);
   }
 
+  @Post('deactivate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Clear the active connected Discord token account',
+    description:
+      'Deactivates any currently active token account so the user returns to their signed-in website account without removing saved token accounts.',
+  })
+  @ApiOkResponse({
+    description: 'Updated connected accounts list with activeAccountId set to null',
+  })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid session' })
+  async deactivateAccount(@Req() request: FastifyRequest): Promise<ConnectedAccountsListResponse> {
+    const { user } = await this.authenticateRequest(request);
+    return this.accountsService.deactivateActiveAccount(user._id);
+  }
+
   @Post(':id/activate')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

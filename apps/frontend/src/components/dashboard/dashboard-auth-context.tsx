@@ -19,6 +19,7 @@ import type {
 import {
   activateConnectedAccount,
   addConnectedAccount,
+  deactivateConnectedAccount,
   fetchConnectedAccounts,
   fetchCurrentUser,
   logoutCurrentSession,
@@ -46,6 +47,7 @@ interface DashboardAuthContextValue {
   closeAddAccountModal: () => void;
   addAccountByToken: (token: string) => Promise<ConnectedAccount>;
   switchConnectedAccount: (accountId: string) => Promise<void>;
+  clearActiveConnectedAccount: () => Promise<void>;
   disconnectAccount: (accountId: string) => Promise<void>;
 }
 
@@ -197,6 +199,17 @@ export function DashboardAuthProvider({
     }
   }, []);
 
+  const clearActiveConnectedAccount = useCallback(async (): Promise<void> => {
+    setIsMutatingAccount(true);
+    try {
+      const response = await deactivateConnectedAccount();
+      setConnectedAccounts(response.accounts);
+      setActiveAccountId(response.activeAccountId);
+    } finally {
+      setIsMutatingAccount(false);
+    }
+  }, []);
+
   const disconnectAccount = useCallback(async (accountId: string): Promise<void> => {
     setIsMutatingAccount(true);
     try {
@@ -209,15 +222,10 @@ export function DashboardAuthProvider({
   }, []);
 
   const activeConnectedAccount = useMemo<ConnectedAccount | null>(() => {
-    if (connectedAccounts.length === 0) {
+    if (connectedAccounts.length === 0 || !activeAccountId) {
       return null;
     }
-    return (
-      connectedAccounts.find((account) => account.id === activeAccountId) ??
-      connectedAccounts.find((account) => account.isActive) ??
-      connectedAccounts[0] ??
-      null
-    );
+    return connectedAccounts.find((account) => account.id === activeAccountId) ?? null;
   }, [connectedAccounts, activeAccountId]);
 
   const value = useMemo<DashboardAuthContextValue>(
@@ -237,6 +245,7 @@ export function DashboardAuthProvider({
       closeAddAccountModal,
       addAccountByToken,
       switchConnectedAccount,
+      clearActiveConnectedAccount,
       disconnectAccount,
     }),
     [
@@ -255,6 +264,7 @@ export function DashboardAuthProvider({
       closeAddAccountModal,
       addAccountByToken,
       switchConnectedAccount,
+      clearActiveConnectedAccount,
       disconnectAccount,
     ],
   );

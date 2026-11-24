@@ -38,7 +38,7 @@ export class AccountsService {
       .exec();
 
     const accounts = docs.map((doc) => this.toPublicAccount(doc));
-    const active = accounts.find((item) => item.isActive) ?? accounts[0] ?? null;
+    const active = accounts.find((item) => item.isActive) ?? null;
 
     return {
       accounts,
@@ -144,6 +144,16 @@ export class AccountsService {
     return this.listForOwner(ownerUserId);
   }
 
+  async deactivateActiveAccount(
+    ownerUserId: Types.ObjectId,
+  ): Promise<ConnectedAccountsListResponse> {
+    await this.connectedAccountModel
+      .updateMany({ ownerUserId, isActive: true }, { $set: { isActive: false } })
+      .exec();
+
+    return this.listForOwner(ownerUserId);
+  }
+
   async removeAccount(
     ownerUserId: Types.ObjectId,
     accountId: string,
@@ -194,13 +204,6 @@ export class AccountsService {
       }
     } else {
       doc = await this.connectedAccountModel.findOne({ ownerUserId, isActive: true }).exec();
-
-      if (!doc) {
-        doc = await this.connectedAccountModel
-          .findOne({ ownerUserId })
-          .sort({ addedAt: -1 })
-          .exec();
-      }
     }
 
     if (!doc) {

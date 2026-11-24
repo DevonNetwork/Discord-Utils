@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandEmblemGlyph, CloseCrossGlyph, SidebarPanelGlyph } from '@/components/icons/nav-icons';
@@ -11,9 +11,21 @@ import {
   type DashboardNavItem,
 } from './navigation';
 import { ProfileMenu } from './profile-menu';
+import {
+  clampSidebarWidth,
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+  SIDEBAR_RESIZE_STEP,
+  SIDEBAR_RESIZE_STEP_LARGE,
+} from './sidebar-layout';
 
 interface SidebarNavProps {
   collapsed: boolean;
+  width: number;
+  onResize: (nextWidth: number) => void;
+  onResizeEnd: (finalWidth: number) => void;
+  onResetWidth: () => void;
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
@@ -21,18 +33,28 @@ interface SidebarNavProps {
 
 export function SidebarNav({
   collapsed,
+  width,
+  onResize,
+  onResizeEnd,
+  onResetWidth,
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
 }: SidebarNavProps) {
   const pathname = usePathname();
+  const [isResizing, setIsResizing] = useState(false);
+  const dragStateRef = useRef<{
+    startX: number;
+    startWidth: number;
+    latestWidth: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!mobileOpen) {
       return;
     }
 
-    const handleKeyDown = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         onCloseMobile();
       }
@@ -43,6 +65,97 @@ export function SidebarNav({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [mobileOpen, onCloseMobile]);
+
+  useEffect(() => {
+    if (!isResizing) {
+      return;
+    }
+
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const handlePointerMove = (event: globalThis.PointerEvent) => {
+      const drag = dragStateRef.current;
+      if (!drag) {
+        return;
+      }
+      const nextWidth = clampSidebarWidth(drag.startWidth + (event.clientX - drag.startX));
+      drag.latestWidth = nextWidth;
+      onResize(nextWidth);
+    };
+
+    const finishResize = () => {
+      const drag = dragStateRef.current;
+      dragStateRef.current = null;
+      setIsResizing(false);
+      if (drag) {
+        onResizeEnd(drag.latestWidth);
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', finishResize);
+    window.addEventListener('pointercancel', finishResize);
+
+    return () => {
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', finishResize);
+      window.removeEventListener('pointercancel', finishResize);
+    };
+  }, [isResizing, onResize, onResizeEnd]);
+
+  const handleResizePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (collapsed || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    dragStateRef.current = {
+      startX: event.clientX,
+      startWidth: width,
+      latestWidth: width,
+    };
+    setIsResizing(true);
+  };
+
+  const handleResizeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (collapsed) {
+      return;
+    }
+
+    const step = event.shiftKey ? SIDEBAR_RESIZE_STEP_LARGE : SIDEBAR_RESIZE_STEP;
+
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowUp':
+        event.preventDefault();
+        onResizeEnd(clampSidebarWidth(width + step));
+        break;
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        event.preventDefault();
+        onResizeEnd(clampSidebarWidth(width - step));
+        break;
+      case 'Home':
+        event.preventDefault();
+        onResizeEnd(SIDEBAR_MIN_WIDTH);
+        break;
+      case 'End':
+        event.preventDefault();
+        onResizeEnd(SIDEBAR_MAX_WIDTH);
+        break;
+      case 'Enter':
+      case '0':
+        event.preventDefault();
+        onResetWidth();
+        break;
+      default:
+        break;
+    }
+  };
 
   const settingsActive = isNavItemActive(SETTINGS_NAV_ITEM.href, pathname);
 
@@ -169,11 +282,48 @@ export function SidebarNav({
     <>
       <aside
         aria-label="Primary sidebar"
-        className={`sticky top-0 z-30 hidden h-dvh shrink-0 border-r border-white/[0.07] transition-[width] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:block ${
-          collapsed ? 'w-[72px]' : 'w-[264px]'
+        style={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : width }}
+        className={`sticky top-0 z-30 hidden h-dvh shrink-0 border-r border-white/[0.07] lg:block ${
+          isResizing
+            ? ''
+            : 'transition-[width] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
         }`}
       >
         {renderSidebarBody(collapsed, false)}
+
+        {!collapsed ? (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            aria-valuemin={SIDEBAR_MIN_WIDTH}
+            aria-valuemax={SIDEBAR_MAX_WIDTH}
+            aria-valuenow={width}
+            tabIndex={0}
+            title="Drag to resize sidebar · Double-click to reset"
+            onPointerDown={handleResizePointerDown}
+            onDoubleClick={onResetWidth}
+            onKeyDown={handleResizeKeyDown}
+            className="group/resize absolute inset-y-0 -right-[5px] z-40 flex w-[10px] cursor-col-resize touch-none items-center justify-center focus-visible:outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className={`h-full transition-colors duration-150 ${
+                isResizing
+                  ? 'w-[2px] bg-[#b39aff]'
+                  : 'w-[1px] bg-transparent group-hover/resize:w-[2px] group-hover/resize:bg-[#b39aff]/65 group-focus-visible/resize:w-[2px] group-focus-visible/resize:bg-[#b39aff]'
+              }`}
+            />
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1/2 left-1/2 h-9 w-[4px] -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-150 ${
+                isResizing
+                  ? 'bg-[#b39aff] opacity-100'
+                  : 'bg-[#b39aff]/80 opacity-0 group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100'
+              }`}
+            />
+          </div>
+        ) : null}
       </aside>
 
       {mobileOpen ? (
@@ -189,7 +339,7 @@ export function SidebarNav({
             onClick={onCloseMobile}
             className="du-backdrop-in fixed inset-0 bg-black/65 backdrop-blur-[2px]"
           />
-          <aside className="du-drawer-in relative z-10 h-dvh w-[280px] max-w-[85vw] border-r border-white/[0.08] shadow-[16px_0_48px_rgba(0,0,0,0.6)]">
+          <aside className="du-drawer-in relative z-10 h-dvh w-[304px] max-w-[88vw] border-r border-white/[0.08] shadow-[16px_0_48px_rgba(0,0,0,0.6)]">
             {renderSidebarBody(false, true)}
           </aside>
         </div>

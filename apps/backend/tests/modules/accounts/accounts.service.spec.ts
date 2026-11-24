@@ -153,4 +153,58 @@ describe('AccountsService', () => {
       service.resolveDecryptedAccount(ownerUserId, new Types.ObjectId().toString(), now),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('deactivates the active token account and returns null activeAccountId without deleting accounts', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+    const now = new Date('2026-11-24T08:00:00.000Z');
+
+    const inactiveDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      username: 'alt_account',
+      globalName: 'Alt Account',
+      displayName: 'Alt Account',
+      avatar: null,
+      avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      banner: null,
+      accentColor: null,
+      encryptedToken: 'v1:iv:tag:secret',
+      isActive: false,
+      addedAt: now,
+      lastUsedAt: now,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      updateMany: vi
+        .fn()
+        .mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) }),
+      find: vi.fn().mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          exec: vi.fn().mockResolvedValue([inactiveDoc]),
+        }),
+      }),
+      findOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(null) }),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const service = new AccountsService(
+      model,
+      {} as TokenCryptoService,
+      {} as DiscordAccountClient,
+    );
+
+    const result = await service.deactivateActiveAccount(ownerUserId);
+
+    expect(model.updateMany).toHaveBeenCalledWith(
+      { ownerUserId, isActive: true },
+      { $set: { isActive: false } },
+    );
+    expect(result.accounts).toHaveLength(1);
+    expect(result.accounts[0]?.isActive).toBe(false);
+    expect(result.activeAccountId).toBeNull();
+
+    const resolved = await service.resolveDecryptedAccount(ownerUserId, undefined, now);
+    expect(resolved).toBeNull();
+  });
 });

@@ -14,6 +14,7 @@ All routes are served by the backend under `/api/v1`. With the default config th
 | `POST`   | `/auth/logout`              | session | End the current session                                         |
 | `GET`    | `/accounts`                 | session | List connected Discord token accounts (metadata only)           |
 | `POST`   | `/accounts`                 | session | Verify a user-supplied Discord token and connect the account    |
+| `POST`   | `/accounts/deactivate`      | session | Clear the active token account and return to the main account   |
 | `POST`   | `/accounts/:id/activate`    | session | Switch the active connected Discord account                     |
 | `DELETE` | `/accounts/:id`             | session | Remove a connected Discord account and its encrypted token      |
 | `GET`    | `/quests`                   | session | Fetch live Discord quests for the active (or specified) account |
