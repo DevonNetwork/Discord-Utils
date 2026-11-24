@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 
+const backendInternalUrl = process.env.BACKEND_INTERNAL_URL?.trim().replace(/\/+$/, '');
+
 const securityHeaders = [
   { key: 'X-DNS-Prefetch-Control', value: 'on' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -35,6 +37,18 @@ const nextConfig: NextConfig = {
       {
         source: '/(.*)',
         headers: securityHeaders,
+      },
+    ];
+  },
+  async rewrites() {
+    if (!backendInternalUrl) {
+      return [];
+    }
+
+    return [
+      {
+        source: '/api/:path*',
+        destination: `${backendInternalUrl}/api/:path*`,
       },
     ];
   },

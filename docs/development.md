@@ -40,9 +40,10 @@ Run these from the repo root.
 
 ### Frontend (`apps/frontend/.env.local`)
 
-| Variable              | Default                        | Notes                          |
-| --------------------- | ------------------------------ | ------------------------------ |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:4000/api/v1` | Public. Never put secrets here |
+| Variable               | Default                        | Notes                                                                        |
+| ---------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`  | `http://localhost:4000/api/v1` | Public. Never put secrets here                                               |
+| `BACKEND_INTERNAL_URL` | unset                          | Optional build-time origin (e.g. `http://127.0.0.1:4000`) for `/api/*` proxy |
 
 ### Backend (`apps/backend/.env`)
 
@@ -88,3 +89,18 @@ pnpm build
 ```
 
 All five must pass. See [CONTRIBUTING.md](../CONTRIBUTING.md) for branch and commit conventions.
+
+## Docker deployment
+
+The root `Dockerfile` packages both `@discord-utils/frontend` (Next.js standalone) and `@discord-utils/backend` (NestJS + Fastify) into a single container:
+
+- Next.js listens on `PORT` (`0.0.0.0:$PORT`, defaulting to `3000`) and proxies `/api/*` requests to the internal NestJS process (`127.0.0.1:4000`) via `BACKEND_INTERNAL_URL`.
+- `NEXT_PUBLIC_API_URL` defaults to `/api/v1` at image build time so browser requests and OAuth session cookies stay same-origin.
+- Configure these required runtime environment variables in production (`NODE_ENV=production`):
+  - `MONGODB_URI`
+  - `SESSION_SECRET` (32+ random chars)
+  - `OAUTH_TOKEN_ENCRYPTION_KEY` (32+ random chars)
+  - `DISCORD_CLIENT_ID` & `DISCORD_CLIENT_SECRET`
+  - `FRONTEND_URL` (e.g. `https://<your-domain>`)
+  - `CORS_ORIGINS` (e.g. `https://<your-domain>`)
+  - `DISCORD_REDIRECT_URI` (e.g. `https://<your-domain>/api/v1/auth/discord/callback`)
