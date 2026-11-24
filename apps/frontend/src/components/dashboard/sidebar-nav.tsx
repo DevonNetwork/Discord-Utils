@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import discordUtilsIcon from '@/assets/discord-utils-icon.png';
 import { CloseCrossGlyph, SidebarPanelGlyph } from '@/components/icons/nav-icons';
 import {
   DASHBOARD_NAV_GROUPS,
@@ -172,7 +171,14 @@ export function SidebarNav({
             className="flex min-w-0 flex-1 items-center rounded-lg transition-opacity hover:opacity-90"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-              <Image src={discordUtilsIcon} alt="" priority className="h-9 w-9 object-contain" />
+              <Image
+                src="/discord-utils-icon.png"
+                alt=""
+                width={36}
+                height={36}
+                priority
+                className="h-9 w-9 object-contain"
+              />
             </span>
 
             <span
