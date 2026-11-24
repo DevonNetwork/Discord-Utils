@@ -241,3 +241,39 @@ export function CheckGlyph(props: NavIconProps) {
     </svg>
   );
 }
+
+export function ChevronRightGlyph(props: NavIconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      {...props}
+    >
+      <path d="M6 3.75L10.25 8L6 12.25" />
+    </svg>
+  );
+}
+
+export function ChevronLeftGlyph(props: NavIconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      {...props}
+    >
+      <path d="M10 3.75L5.75 8L10 12.25" />
+    </svg>
+  );
+}
