@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   countActiveQuestFilters,
   filterAndSortQuests,
@@ -13,7 +13,14 @@ import {
   type QuestTaskCategory,
 } from '@discord-utils/shared';
 import { AddAccountGlyph, CloseCrossGlyph } from '@/components/icons/nav-icons';
-import { ApiClientError, completeQuest, fetchLiveQuests } from '@/lib/api-client';
+import { ApiClientError, fetchLiveQuests } from '@/lib/api-client';
+import {
+  buildQuestAccountKey,
+  hasCompletingQuestsForAccount,
+  reconcileCompletedQuests,
+  startQuestCompletion,
+  useQuestCompletionStore,
+} from '@/lib/quest-completion-store';
 import {
   getClientQuestPreferencesSnapshot,
   getClientQuestsCacheSnapshot,
@@ -81,9 +88,9 @@ export function QuestsWorkspace() {
     getServerQuestsCacheSnapshot,
   );
 
+  const completionState = useQuestCompletionStore();
+  const lastSeenNotificationIdRef = useRef<number>(completionState.lastNotification?.id ?? 0);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
-  const [locallyCompletedKeys, setLocallyCompletedKeys] = useState<Set<string>>(() => new Set());
-  const [completingIds, setCompletingIds] = useState<Set<string>>(() => new Set());
   const [selectedQuestId, setSelectedQuestId] = useState<string | null>(null);
   const [toast, setToast] = useState<ActiveToast | null>(null);
   const [forceRefresh, setForceRefresh] = useState<ForceRefreshRequest | null>(null);
@@ -150,18 +157,7 @@ export function QuestsWorkspace() {
           const normalized = response.quests.map((quest, index) =>
             normalizeDiscordQuest(quest, index),
           );
-          setLocallyCompletedKeys((current) => {
-            if (current.size === 0) {
-              return current;
-            }
-            const next = new Set(current);
-            for (const quest of normalized) {
-              if (quest.isCompleted || quest.isClaimed) {
-                next.delete(`${accountId}:${quest.id}`);
-              }
-            }
-            return next;
-          });
+          reconcileCompletedQuests(accountId, normalized);
         }
       })
       .catch((caught: unknown) => {
@@ -203,10 +199,14 @@ export function QuestsWorkspace() {
     activeAccountSummary && !previewStaticFallback && cachedEntry && normalizedCachedQuests,
   );
 
+  const hasActiveCompletionForAccount = Boolean(
+    activeAccountSummary && hasCompletingQuestsForAccount(completionState, activeAccountSummary.id),
+  );
+
   // Poll live quest progress while one or more quests are actively completing
   // so long play quests show real Discord progress updating in place.
   useEffect(() => {
-    if (!activeAccountSummary || !isLiveForActiveAccount || completingIds.size === 0) {
+    if (!activeAccountSummary || !isLiveForActiveAccount || !hasActiveCompletionForAccount) {
       return;
     }
 
@@ -238,7 +238,16 @@ export function QuestsWorkspace() {
       window.clearInterval(intervalId);
       activeController?.abort();
     };
-  }, [activeAccountSummary, completingIds.size, isLiveForActiveAccount]);
+  }, [activeAccountSummary, hasActiveCompletionForAccount, isLiveForActiveAccount]);
+
+  useEffect(() => {
+    const notification = completionState.lastNotification;
+    if (!notification || notification.id <= lastSeenNotificationIdRef.current) {
+      return;
+    }
+    lastSeenNotificationIdRef.current = notification.id;
+    setToast({ message: notification.message });
+  }, [completionState.lastNotification]);
 
   const loadState = useMemo<LiveQuestsLoadState>(() => {
     if (isLoadingAccounts || !activeAccountSummary) {
@@ -306,9 +315,9 @@ export function QuestsWorkspace() {
       }
       const accountKey =
         loadState.status === 'live' && !previewStaticFallback
-          ? `${loadState.account.id}:${quest.id}`
+          ? buildQuestAccountKey(loadState.account.id, quest.id)
           : null;
-      if (quest.isCompleted || (accountKey && locallyCompletedKeys.has(accountKey))) {
+      if (quest.isCompleted || (accountKey && completionState.completedKeys.has(accountKey))) {
         return 'completed';
       }
       if (quest.isEnrolled || quest.progressSeconds > 0) {
@@ -316,7 +325,19 @@ export function QuestsWorkspace() {
       }
       return 'available';
     },
-    [loadState, locallyCompletedKeys, previewStaticFallback],
+    [completionState.completedKeys, loadState, previewStaticFallback],
+  );
+
+  const isQuestCompleting = useCallback(
+    (questId: string): boolean => {
+      if (loadState.status !== 'live' || previewStaticFallback) {
+        return false;
+      }
+      return completionState.completingKeys.has(
+        buildQuestAccountKey(loadState.account.id, questId),
+      );
+    },
+    [completionState.completingKeys, loadState, previewStaticFallback],
   );
 
   const showToast = useCallback((nextToast: ActiveToast) => {
@@ -386,46 +407,16 @@ export function QuestsWorkspace() {
 
   const handleCompleteQuest = useCallback(
     (quest: NormalizedQuest) => {
-      if (loadState.status !== 'live' || previewStaticFallback || completingIds.has(quest.id)) {
+      if (loadState.status !== 'live' || previewStaticFallback) {
         return;
       }
 
-      setCompletingIds((current) => new Set(current).add(quest.id));
-      showToast({ message: `Completing ${quest.questName}...` });
-
-      const accountId = loadState.account.id;
-      void completeQuest(quest.id, accountId)
-        .then((result) => {
-          if (result.status === 'completed' || result.status === 'already_completed') {
-            setLocallyCompletedKeys((current) => new Set(current).add(`${accountId}:${quest.id}`));
-          }
-          setForceRefresh((current) => ({
-            accountId,
-            nonce: (current?.nonce ?? 0) + 1,
-          }));
-          showToast({ message: result.message });
-        })
-        .catch((caught: unknown) => {
-          setForceRefresh((current) => ({
-            accountId,
-            nonce: (current?.nonce ?? 0) + 1,
-          }));
-          showToast({
-            message:
-              caught instanceof ApiClientError
-                ? caught.message
-                : 'Could not complete the quest. Try again.',
-          });
-        })
-        .finally(() => {
-          setCompletingIds((current) => {
-            const next = new Set(current);
-            next.delete(quest.id);
-            return next;
-          });
-        });
+      const started = startQuestCompletion(loadState.account.id, quest.id);
+      if (started) {
+        showToast({ message: `Completing ${quest.questName}...` });
+      }
     },
-    [completingIds, loadState, previewStaticFallback, showToast],
+    [loadState, previewStaticFallback, showToast],
   );
 
   const handlePrimaryAction = useCallback(
@@ -583,7 +574,7 @@ export function QuestsWorkspace() {
               key={quest.id}
               quest={quest}
               progressState={resolveQuestProgress(quest)}
-              isCompleting={completingIds.has(quest.id)}
+              isCompleting={isQuestCompleting(quest.id)}
               onPrimaryAction={handlePrimaryAction}
               onSecondaryAction={handleOpenPreview}
               onOpenPreview={handleOpenPreview}
@@ -682,7 +673,7 @@ export function QuestsWorkspace() {
       <QuestDetailModal
         quest={selectedQuest}
         progressState={selectedQuest ? resolveQuestProgress(selectedQuest) : 'available'}
-        isCompleting={selectedQuest ? completingIds.has(selectedQuest.id) : false}
+        isCompleting={selectedQuest ? isQuestCompleting(selectedQuest.id) : false}
         liveAccountUsername={liveAccountUsername}
         onClose={() => setSelectedQuestId(null)}
         onCompleteQuest={handleCompleteQuest}
