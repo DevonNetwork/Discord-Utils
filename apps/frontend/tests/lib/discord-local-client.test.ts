@@ -85,6 +85,7 @@ describe('discord-local-client', () => {
     ) as Record<string, unknown>;
     expect(decoded.browser).toBe('Discord Client');
     expect(decoded.release_channel).toBe('stable');
+    expect(String(decoded.browser_user_agent)).toContain('Electron/');
   });
 
   it('verifies a token directly against Discord /users/@me with credentials omitted', async () => {
@@ -139,6 +140,18 @@ describe('discord-local-client', () => {
       status: 404,
       code: 260017,
       isNotFound: true,
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ code: 50001, message: 'Missing Access' }, { status: 403 }),
+    );
+    await expect(enrollQuestLocally(TOKEN, QUEST_ID)).rejects.toMatchObject({
+      name: 'DiscordLocalError',
+      status: 403,
+      code: 50001,
+      isAuthError: false,
+      isForbidden: true,
+      message: 'Could not enroll in the quest: Missing Access (status 403).',
     });
   });
 

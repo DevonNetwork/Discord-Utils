@@ -1,5 +1,6 @@
 import { DiscordQuestRewardType, type DiscordQuest } from '@discord-utils/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiClientError } from '@/lib/api-client';
 import { DiscordLocalError } from '@/lib/discord-local-client';
 import { completeQuestLocally, type LocalQuestRunnerDeps } from '@/lib/local-quest-runner';
 
@@ -66,6 +67,7 @@ function makeDeps(overrides: Partial<LocalQuestRunnerDeps> = {}): LocalQuestRunn
       progress: { WATCH_VIDEO: { value: 6 } },
     }),
     sendHeartbeat: vi.fn().mockResolvedValue(null),
+    sendHeartbeatProxy: vi.fn().mockResolvedValue({ userStatus: null }),
     requestApplicationAuthCode: vi.fn().mockResolvedValue('Code123'),
     requestProxyTicket: vi.fn().mockResolvedValue('ticket-123'),
     completeAchievementProxy: vi.fn().mockResolvedValue({ completed: true }),
@@ -145,6 +147,91 @@ describe('local-quest-runner', () => {
       { applicationId: APP_ID, applicationName: 'Test Game', terminal: true },
       undefined,
     );
+  });
+
+  it('relays play-quest heartbeats through the backend desktop-header proxy when accountId is provided', async () => {
+    const quest = makeQuest(
+      { PLAY_ON_DESKTOP: { type: 'PLAY_ON_DESKTOP', target: 60 } },
+      { enrolled: false },
+    );
+    const deps = makeDeps({
+      fetchQuests: vi.fn().mockResolvedValue([quest]),
+      sendHeartbeatProxy: vi
+        .fn()
+        .mockResolvedValueOnce({
+          userStatus: {
+            quest_id: QUEST_ID,
+            progress: { PLAY_ON_DESKTOP: { value: 30 } },
+          },
+        })
+        .mockResolvedValueOnce({
+          userStatus: {
+            quest_id: QUEST_ID,
+            completed_at: '2026-11-24T00:01:00.000Z',
+            progress: { PLAY_ON_DESKTOP: { value: 60 } },
+          },
+        })
+        .mockResolvedValueOnce({
+          userStatus: {
+            quest_id: QUEST_ID,
+            completed_at: '2026-11-24T00:01:00.000Z',
+          },
+        }),
+    });
+
+    const onStatusUpdate = vi.fn();
+    const result = await completeQuestLocally(TOKEN, QUEST_ID, {
+      accountId: 'acc-1',
+      deps,
+      onStatusUpdate,
+    });
+
+    expect(result.status).toBe('completed');
+    expect(deps.enrollQuest).toHaveBeenCalledTimes(1);
+    expect(deps.sendHeartbeat).not.toHaveBeenCalled();
+    expect(deps.sendHeartbeatProxy).toHaveBeenCalledTimes(3);
+    expect(deps.sendHeartbeatProxy).toHaveBeenNthCalledWith(
+      1,
+      QUEST_ID,
+      {
+        accountId: 'acc-1',
+        applicationId: APP_ID,
+        applicationName: 'Test Game',
+        terminal: false,
+      },
+      undefined,
+    );
+    expect(deps.sendHeartbeatProxy).toHaveBeenLastCalledWith(
+      QUEST_ID,
+      {
+        accountId: 'acc-1',
+        applicationId: APP_ID,
+        applicationName: 'Test Game',
+        terminal: true,
+      },
+      undefined,
+    );
+    expect(onStatusUpdate).toHaveBeenCalledTimes(4);
+  });
+
+  it('fails fast when the heartbeat proxy rejects with 401 or 403', async () => {
+    const quest = makeQuest(
+      { PLAY_ON_DESKTOP: { type: 'PLAY_ON_DESKTOP', target: 60 } },
+      { enrolled: true },
+    );
+    const deps = makeDeps({
+      fetchQuests: vi.fn().mockResolvedValue([quest]),
+      sendHeartbeatProxy: vi
+        .fn()
+        .mockRejectedValue(
+          new ApiClientError('Could not send a quest heartbeat: Missing Access (status 403).', 403),
+        ),
+    });
+
+    await expect(
+      completeQuestLocally(TOKEN, QUEST_ID, { accountId: 'acc-1', deps }),
+    ).rejects.toThrow('Could not send a quest heartbeat: Missing Access (status 403).');
+    expect(deps.sendHeartbeatProxy).toHaveBeenCalledTimes(1);
   });
 
   it('completes ACHIEVEMENT_IN_ACTIVITY locally for Discord OAuth calls and relays only the proxy step', async () => {

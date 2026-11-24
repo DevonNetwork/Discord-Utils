@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -320,16 +321,32 @@ export class QuestCompletionClient {
       recordDiscordServerDate(response.headers.get('date'));
     }
 
-    if (isDiscord && (response.status === 401 || response.status === 403)) {
+    if (isDiscord && response.status === 401) {
       if (this.isDevLogging) {
         const rawBody = await readResponseTextSafe(response);
         const debugHeaders = extractDiscordDebugHeaders(response.headers);
         this.logger.warn(
-          `Discord <- ${method} ${url} ${response.status} (${action}) headers=${formatLogPayload(debugHeaders)} body=${rawBody}`,
+          `Discord <- ${method} ${url} 401 (${action}) headers=${formatLogPayload(debugHeaders)} body=${rawBody}`,
         );
       }
       throw new UnauthorizedException(
         'The saved token for this account is no longer valid. Re-add the account with a fresh token.',
+      );
+    }
+    if (isDiscord && response.status === 403) {
+      const rawBody = await readResponseTextSafe(response);
+      if (this.isDevLogging) {
+        const debugHeaders = extractDiscordDebugHeaders(response.headers);
+        this.logger.warn(
+          `Discord <- ${method} ${url} 403 (${action}) headers=${formatLogPayload(debugHeaders)} body=${rawBody}`,
+        );
+      }
+      const errorDetail = parseDiscordApiErrorDetail(rawBody);
+      if (errorDetail.message) {
+        throw new ForbiddenException(`Could not ${action}: ${errorDetail.message} (status 403).`);
+      }
+      throw new ForbiddenException(
+        `Could not ${action}: Discord rejected this request (status 403).`,
       );
     }
     if (response.status === 429) {

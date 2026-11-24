@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { AppEnv } from '../../../src/config/env.validation';
@@ -186,6 +186,19 @@ describe('QuestCompletionClient', () => {
     if (caught instanceof Error) {
       expect(caught.message).not.toContain(TOKEN);
     }
+  });
+
+  it('throws ForbiddenException with Discord detail on 403 instead of claiming the token expired', async () => {
+    queue.push(Response.json({ message: 'Missing Access', code: 50001 }, { status: 403 }));
+    const client = new QuestCompletionClient();
+
+    await expect(client.sendHeartbeat(TOKEN, QUEST_ID, { applicationId: APP_ID })).rejects.toThrow(
+      ForbiddenException,
+    );
+    queue.push(Response.json({ message: 'Missing Access', code: 50001 }, { status: 403 }));
+    await expect(client.sendHeartbeat(TOKEN, QUEST_ID, { applicationId: APP_ID })).rejects.toThrow(
+      'Could not send a quest heartbeat: Missing Access (status 403).',
+    );
   });
 
   it('rejects non-snowflake identifiers before making a request', async () => {

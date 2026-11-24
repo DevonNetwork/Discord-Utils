@@ -8,6 +8,7 @@ import {
   deactivateConnectedAccount,
   fetchAccountQrSession,
   fetchLocalAccountToken,
+  sendQuestHeartbeatProxy,
   startAccountQrSession,
 } from '@/lib/api-client';
 
@@ -214,5 +215,35 @@ describe('completeQuest', () => {
     });
     expect(proxy.completed).toBe(true);
     expect(String(fetchMock.mock.calls[2]?.[0])).toContain(`/quests/${QUEST_ID}/achievement-proxy`);
+  });
+
+  it('relays Local Mode play-quest heartbeats via POST /quests/:questId/heartbeat', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        userStatus: {
+          quest_id: QUEST_ID,
+          progress: { PLAY_ON_DESKTOP: { value: 30 } },
+        },
+      }),
+    );
+
+    const response = await sendQuestHeartbeatProxy(QUEST_ID, {
+      accountId: 'account-1',
+      applicationId: '545364944258990091',
+      applicationName: 'Test Game',
+      terminal: false,
+    });
+
+    expect(response.userStatus?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(30);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toContain(`/quests/${QUEST_ID}/heartbeat`);
+    expect(init?.method).toBe('POST');
+    expect(init?.credentials).toBe('include');
+    expect(JSON.parse(String(init?.body ?? '{}'))).toEqual({
+      accountId: 'account-1',
+      applicationId: '545364944258990091',
+      applicationName: 'Test Game',
+      terminal: false,
+    });
   });
 });

@@ -199,6 +199,7 @@ async function runQuestCompletionForMode(
   const resolved = await resolveLocalAccountToken(accountId, signal);
   try {
     return await completeQuestLocally(resolved.token, questId, {
+      accountId,
       signal,
       onStatusUpdate: (userStatus) => {
         patchCachedQuestUserStatus(accountId, questId, userStatus);

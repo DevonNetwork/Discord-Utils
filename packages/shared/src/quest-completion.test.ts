@@ -10,6 +10,8 @@ import {
   QUEST_HOME_DESKTOP_LOCATION,
   QUEST_HOME_MOBILE_LOCATION,
   QuestExecutionModeSchema,
+  QuestHeartbeatProxyRequestSchema,
+  QuestHeartbeatProxyResponseSchema,
   resolveExistingQuestProgress,
   resolveFallbackQuestEnrollOptions,
   resolveQuestCompletionTask,
@@ -188,5 +190,32 @@ describe('shared quest completion helpers', () => {
         progress: 100,
       }).success,
     ).toBe(false);
+  });
+
+  it('validates QuestHeartbeatProxyRequestSchema and QuestHeartbeatProxyResponseSchema', () => {
+    expect(
+      QuestHeartbeatProxyRequestSchema.safeParse({
+        accountId: 'acc-1',
+        applicationId: '545364944258990091',
+        applicationName: 'Test Game',
+        terminal: false,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      QuestHeartbeatProxyRequestSchema.safeParse({
+        applicationId: 'not-a-snowflake',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      QuestHeartbeatProxyResponseSchema.safeParse({
+        userStatus: {
+          quest_id: '1553154139435835392',
+          progress: { PLAY_ON_DESKTOP: { value: 30 } },
+        },
+      }).success,
+    ).toBe(true);
+    expect(QuestHeartbeatProxyResponseSchema.safeParse({ userStatus: null }).success).toBe(true);
   });
 });

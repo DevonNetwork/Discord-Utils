@@ -54,6 +54,19 @@ export type CompleteAchievementProxyResponse = z.infer<
   typeof CompleteAchievementProxyResponseSchema
 >;
 
+export const QuestHeartbeatProxyRequestSchema = z.object({
+  accountId: z.string().trim().min(1).max(64).optional(),
+  applicationId: SnowflakeIdSchema.optional(),
+  applicationName: z.string().trim().min(1).max(200).optional(),
+  terminal: z.boolean().optional(),
+});
+export type QuestHeartbeatProxyRequest = z.infer<typeof QuestHeartbeatProxyRequestSchema>;
+
+export const QuestHeartbeatProxyResponseSchema = z.object({
+  userStatus: DiscordQuestUserStatusSchema.nullable(),
+});
+export type QuestHeartbeatProxyResponse = z.infer<typeof QuestHeartbeatProxyResponseSchema>;
+
 export type QuestCompletionKind = 'watch' | 'play' | 'achievement';
 
 export interface QuestCompletionTask {

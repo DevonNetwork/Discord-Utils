@@ -10,6 +10,7 @@ import {
   LocalAccountTokenResponseSchema,
   LogoutResponseSchema,
   QuestCompletionResponseSchema,
+  QuestHeartbeatProxyResponseSchema,
   RemoteAuthSessionResponseSchema,
   RemoveConnectedAccountResponseSchema,
   type AddConnectedAccountResponse,
@@ -24,6 +25,8 @@ import {
   type LocalAccountTokenResponse,
   type LogoutResponse,
   type QuestCompletionResponse,
+  type QuestHeartbeatProxyRequest,
+  type QuestHeartbeatProxyResponse,
   type RemoteAuthSessionResponse,
   type RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
@@ -510,4 +513,42 @@ export async function completeAchievementProxy(
 
   const json: unknown = await response.json();
   return CompleteAchievementProxyResponseSchema.parse(json);
+}
+
+/**
+ * Relays a single play-quest heartbeat through the backend using desktop Electron
+ * headers that browsers cannot set directly via Fetch.
+ */
+export async function sendQuestHeartbeatProxy(
+  questId: string,
+  payload: QuestHeartbeatProxyRequest,
+  signal?: AbortSignal,
+): Promise<QuestHeartbeatProxyResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/quests/${encodeURIComponent(questId)}/heartbeat`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      credentials: 'include',
+      cache: 'no-store',
+      body: JSON.stringify(payload),
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to send quest heartbeat (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return QuestHeartbeatProxyResponseSchema.parse(json);
 }

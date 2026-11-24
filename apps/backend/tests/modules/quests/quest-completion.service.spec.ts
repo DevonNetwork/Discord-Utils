@@ -366,4 +366,35 @@ describe('QuestCompletionService', () => {
       proxyTicket: 'ticket-abc',
     });
   });
+
+  it('relays Local Mode play-quest heartbeats using the owner account token', async () => {
+    vi.mocked(completionClient.sendHeartbeat).mockResolvedValue({
+      quest_id: QUEST_ID,
+      progress: { PLAY_ON_DESKTOP: { value: 30 } },
+    });
+
+    const userStatus = await service.sendHeartbeatForOwner(OWNER_ID, QUEST_ID, {
+      accountId: 'account-1',
+      applicationId: APP_ID,
+      applicationName: 'Test App',
+      terminal: false,
+    });
+
+    expect(accountsService.resolveDecryptedAccount).toHaveBeenCalledWith(OWNER_ID, 'account-1');
+    expect(completionClient.sendHeartbeat).toHaveBeenCalledWith(TOKEN, QUEST_ID, {
+      applicationId: APP_ID,
+      applicationName: 'Test App',
+      terminal: false,
+    });
+    expect(userStatus?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(30);
+  });
+
+  it('rejects Local Mode heartbeat relay when no connected account exists', async () => {
+    vi.mocked(accountsService.resolveDecryptedAccount).mockResolvedValue(null);
+
+    await expect(service.sendHeartbeatForOwner(OWNER_ID, QUEST_ID, {})).rejects.toThrow(
+      'Connect a Discord account token before completing quests.',
+    );
+    expect(completionClient.sendHeartbeat).not.toHaveBeenCalled();
+  });
 });

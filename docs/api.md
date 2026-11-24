@@ -23,6 +23,7 @@ All routes are served by the backend under `/api/v1`. With the default config th
 | `DELETE` | `/accounts/:id`                      | session | Remove a connected Discord account and its encrypted token                    |
 | `GET`    | `/quests`                            | session | Fetch live Discord quests for the active (or specified) account (Server Mode) |
 | `POST`   | `/quests/:questId/complete`          | session | Complete a live quest using the Questify completion flow (Server Mode)        |
+| `POST`   | `/quests/:questId/heartbeat`         | session | Relay a play-quest heartbeat with desktop Electron headers for Local Mode     |
 | `POST`   | `/quests/:questId/achievement-proxy` | session | Relay activity OAuth code to `discordsays.com` for Local Mode achievements    |
 
 ## Details
@@ -58,6 +59,10 @@ Implements Discord's Remote Auth v2 QR-code linking flow (`wss://remote-auth-gat
 ### `POST /accounts/:id/local-token`
 
 Owner-authenticated, rate-limited endpoint returning `{ account, token }` with `Cache-Control: no-store, no-cache, must-revalidate, private` and `Pragma: no-cache`. Used exclusively when **Local Mode** (the default) is active so the frontend can hold the token strictly in transient JavaScript memory and send Discord Quest requests directly from the user's browser IP.
+
+### `POST /quests/:questId/heartbeat`
+
+Owner-authenticated relay used by Local Mode for play quests (`PLAY_ON_DESKTOP`, `PLAY_ON_XBOX`, `PLAY_ON_PLAYSTATION`, `PLAY_ACTIVITY`). Discord's `/quests/{id}/heartbeat` endpoint requires an `Electron` desktop `User-Agent` header, which browsers cannot set via Fetch (`User-Agent` is a forbidden header name). While Local Mode still fetches quests and enrolls directly from the user's browser IP, each 30-second play heartbeat is relayed through this endpoint using the backend's desktop Electron headers and the account's encrypted token. Returns `{ userStatus }` so the browser updates quest progress in real time.
 
 ### `POST /quests/:questId/achievement-proxy`
 

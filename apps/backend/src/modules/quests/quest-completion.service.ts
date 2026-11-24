@@ -26,6 +26,7 @@ import {
   type QuestCompletionResponse,
   type QuestCompletionTask,
   type QuestEnrollOptions,
+  type QuestHeartbeatProxyRequest,
 } from '@discord-utils/shared';
 import type { Types } from 'mongoose';
 import { isDevLogMode } from '../../common/logging/log-utils';
@@ -193,6 +194,31 @@ export class QuestCompletionService {
       progress: payload.progress,
       questId,
       proxyTicket: payload.proxyTicket,
+    });
+  }
+
+  /**
+   * Relays a single play-quest heartbeat with authentic Discord desktop Electron
+   * headers on behalf of Local Mode, because browsers cannot override the
+   * forbidden `User-Agent` header that Discord requires on `/quests/:id/heartbeat`.
+   */
+  async sendHeartbeatForOwner(
+    ownerUserId: Types.ObjectId,
+    questId: string,
+    payload: QuestHeartbeatProxyRequest,
+  ): Promise<DiscordQuestUserStatus | null> {
+    const resolved = await this.accountsService.resolveDecryptedAccount(
+      ownerUserId,
+      payload.accountId,
+    );
+    if (!resolved) {
+      throw new NotFoundException('Connect a Discord account token before completing quests.');
+    }
+
+    return this.completionClient.sendHeartbeat(resolved.token, questId, {
+      applicationId: payload.applicationId,
+      applicationName: payload.applicationName,
+      terminal: payload.terminal ?? false,
     });
   }
 

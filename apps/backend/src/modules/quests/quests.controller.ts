@@ -25,16 +25,19 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import {
   CompleteAchievementProxyRequestSchema,
+  QuestHeartbeatProxyRequestSchema,
   SnowflakeIdSchema,
   type CompleteAchievementProxyResponse,
   type LiveQuestsResponse,
   type QuestCompletionResponse,
+  type QuestHeartbeatProxyResponse,
 } from '@discord-utils/shared';
 import type { FastifyRequest } from 'fastify';
 import { extractClientIp } from '../../common/http/client-ip';
 import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from '../auth/auth.service';
 import { CompleteAchievementProxyDto } from './dto/complete-achievement-proxy.dto';
+import { QuestHeartbeatProxyDto } from './dto/quest-heartbeat-proxy.dto';
 import { QuestCompletionService } from './quest-completion.service';
 import { QuestsService } from './quests.service';
 
@@ -154,5 +157,49 @@ export class QuestsController {
     );
 
     return { completed };
+  }
+
+  @Post(':questId/heartbeat')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({
+    summary: 'Relay a play-quest heartbeat with desktop Electron headers for Local Mode',
+    description:
+      'Sends a single Discord /quests/:questId/heartbeat request using desktop Electron client headers that browsers cannot set via Fetch.',
+  })
+  @ApiParam({ name: 'questId', description: 'Discord quest snowflake ID' })
+  @ApiOkResponse({ description: 'Updated Discord quest user status returned by the heartbeat' })
+  @ApiBadRequestResponse({ description: 'Invalid quest ID or heartbeat payload' })
+  @ApiNotFoundResponse({ description: 'Connected account was not found' })
+  @ApiUnauthorizedResponse({ description: 'Invalid session or expired Discord account token' })
+  async sendQuestHeartbeat(
+    @Req() request: FastifyRequest,
+    @Param('questId') questId: string,
+    @Body() body: QuestHeartbeatProxyDto,
+  ): Promise<QuestHeartbeatProxyResponse> {
+    const parsedQuestId = SnowflakeIdSchema.safeParse(questId);
+    if (!parsedQuestId.success) {
+      throw new BadRequestException('Invalid quest identifier.');
+    }
+
+    const parsedBody = QuestHeartbeatProxyRequestSchema.safeParse(body);
+    if (!parsedBody.success) {
+      throw new BadRequestException(
+        parsedBody.error.issues[0]?.message ?? 'Invalid quest heartbeat payload.',
+      );
+    }
+
+    const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
+    const rawToken = request.cookies?.[sessionCookieName];
+    const clientIp = extractClientIp(request);
+
+    const { user } = await this.authService.resolveAuthenticatedContext(rawToken, clientIp);
+    const userStatus = await this.questCompletionService.sendHeartbeatForOwner(
+      user._id,
+      parsedQuestId.data,
+      parsedBody.data,
+    );
+
+    return { userStatus };
   }
 }

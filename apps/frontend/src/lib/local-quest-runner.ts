@@ -21,8 +21,15 @@ import {
   type QuestCompletionTask,
   type QuestEnrollOptions,
   type QuestExecutionMode,
+  type QuestHeartbeatProxyRequest,
+  type QuestHeartbeatProxyResponse,
 } from '@discord-utils/shared';
-import { completeAchievementProxy, fetchLiveQuests } from '@/lib/api-client';
+import {
+  ApiClientError,
+  completeAchievementProxy,
+  fetchLiveQuests,
+  sendQuestHeartbeatProxy,
+} from '@/lib/api-client';
 import {
   DiscordLocalError,
   enrollQuestLocally,
@@ -55,6 +62,11 @@ export interface LocalQuestRunnerDeps {
     options?: { applicationId?: string; applicationName?: string; terminal?: boolean },
     signal?: AbortSignal,
   ) => Promise<DiscordQuestUserStatus | null>;
+  sendHeartbeatProxy: (
+    questId: string,
+    payload: QuestHeartbeatProxyRequest,
+    signal?: AbortSignal,
+  ) => Promise<QuestHeartbeatProxyResponse>;
   requestApplicationAuthCode: (
     token: string,
     applicationId: string,
@@ -77,6 +89,7 @@ export interface LocalQuestRunnerDeps {
 }
 
 export interface CompleteQuestLocallyOptions {
+  accountId?: string;
   signal?: AbortSignal;
   onStatusUpdate?: (userStatus: DiscordQuestUserStatus) => void;
   deps?: Partial<LocalQuestRunnerDeps>;
@@ -110,6 +123,7 @@ const DEFAULT_DEPS: LocalQuestRunnerDeps = {
   enrollQuest: enrollQuestLocally,
   reportVideoProgress: reportVideoProgressLocally,
   sendHeartbeat: sendHeartbeatLocally,
+  sendHeartbeatProxy: sendQuestHeartbeatProxy,
   requestApplicationAuthCode: requestApplicationAuthCodeLocally,
   requestProxyTicket: requestProxyTicketLocally,
   completeAchievementProxy,
@@ -159,7 +173,7 @@ export async function completeQuestLocally(
   options: CompleteQuestLocallyOptions = {},
 ): Promise<QuestCompletionResponse> {
   const deps: LocalQuestRunnerDeps = { ...DEFAULT_DEPS, ...options.deps };
-  const { signal, onStatusUpdate } = options;
+  const { accountId, signal, onStatusUpdate } = options;
 
   const quests = await deps.fetchQuests(token, signal);
   const quest = quests.find((candidate) => candidate.id === questId);
@@ -246,6 +260,7 @@ export async function completeQuestLocally(
     initialProgress,
     enrolledAtMs,
     deps,
+    accountId,
     signal,
     onStatusUpdate,
   );
@@ -274,6 +289,7 @@ async function runLocalTask(
   initialProgress: number,
   enrolledAtMs: number,
   deps: LocalQuestRunnerDeps,
+  accountId?: string,
   signal?: AbortSignal,
   onStatusUpdate?: (userStatus: DiscordQuestUserStatus) => void,
 ): Promise<boolean> {
@@ -290,7 +306,16 @@ async function runLocalTask(
         onStatusUpdate,
       );
     case 'play':
-      return runLocalPlayTask(token, questId, task, initialProgress, deps, signal, onStatusUpdate);
+      return runLocalPlayTask(
+        token,
+        questId,
+        task,
+        initialProgress,
+        deps,
+        accountId,
+        signal,
+        onStatusUpdate,
+      );
     case 'achievement':
       return runLocalAchievementTask(token, questId, task, deps, signal);
   }
@@ -393,6 +418,7 @@ async function runLocalPlayTask(
   task: QuestCompletionTask,
   initialProgress: number,
   deps: LocalQuestRunnerDeps,
+  accountId?: string,
   signal?: AbortSignal,
   onStatusUpdate?: (userStatus: DiscordQuestUserStatus) => void,
 ): Promise<boolean> {
@@ -401,8 +427,26 @@ async function runLocalPlayTask(
   let consecutiveErrors = 0;
   let lastAdvanceAt = deps.getLocalNowMs();
 
-  const heartbeat = (terminal: boolean) =>
-    deps.sendHeartbeat(
+  // Discord rejects browser-direct /quests/:id/heartbeat requests with 401
+  // because browsers cannot override the forbidden `User-Agent` header to
+  // include `Electron`. Relay only the heartbeat step via the backend when an
+  // accountId is available while keeping quest discovery and enrollment local.
+  const heartbeat = async (terminal: boolean): Promise<DiscordQuestUserStatus | null> => {
+    if (accountId) {
+      const response = await deps.sendHeartbeatProxy(
+        questId,
+        {
+          accountId,
+          applicationId: task.applicationId ?? undefined,
+          applicationName: task.applicationName ?? undefined,
+          terminal,
+        },
+        signal,
+      );
+      return response.userStatus;
+    }
+
+    return deps.sendHeartbeat(
       token,
       questId,
       {
@@ -412,6 +456,7 @@ async function runLocalPlayTask(
       },
       signal,
     );
+  };
 
   while (progress < task.target) {
     try {
@@ -440,7 +485,10 @@ async function runLocalPlayTask(
       if (caught instanceof DOMException && caught.name === 'AbortError') {
         throw caught;
       }
-      if (caught instanceof DiscordLocalError && caught.isAuthError) {
+      if (
+        (caught instanceof DiscordLocalError && (caught.isAuthError || caught.isForbidden)) ||
+        (caught instanceof ApiClientError && (caught.status === 401 || caught.status === 403))
+      ) {
         throw caught;
       }
       consecutiveErrors++;

@@ -40,7 +40,11 @@ export class DiscordLocalError extends Error {
   }
 
   get isAuthError(): boolean {
-    return this.status === 401 || this.status === 403;
+    return this.status === 401;
+  }
+
+  get isForbidden(): boolean {
+    return this.status === 403;
   }
 
   get isBadRequest(): boolean {
@@ -103,23 +107,36 @@ function encodeBase64Utf8(value: string): string {
   return btoa(value);
 }
 
+function buildDesktopClientUserAgent(platformToken: string): string {
+  return (
+    `Mozilla/5.0 (${platformToken}) AppleWebKit/537.36 (KHTML, like Gecko) ` +
+    `discord/${CLIENT_VERSION} Chrome/${CHROME_VERSION} Electron/${ELECTRON_VERSION} Safari/537.36`
+  );
+}
+
 function detectClientPlatform(): { os: string; osVersion: string; userAgent: string } {
-  const fallbackUa =
-    `Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) ` +
-    `discord/${CLIENT_VERSION} Chrome/${CHROME_VERSION} Electron/${ELECTRON_VERSION} Safari/537.36`;
+  const windowsUa = buildDesktopClientUserAgent('Windows NT 10.0; WOW64');
 
   if (typeof navigator === 'undefined' || typeof navigator.userAgent !== 'string') {
-    return { os: 'Windows', osVersion: '10', userAgent: fallbackUa };
+    return { os: 'Windows', osVersion: '10', userAgent: windowsUa };
   }
 
   const ua = navigator.userAgent;
   if (/Mac OS X|Macintosh/i.test(ua)) {
-    return { os: 'Mac OS X', osVersion: '10.15.7', userAgent: ua || fallbackUa };
+    return {
+      os: 'Mac OS X',
+      osVersion: '10.15.7',
+      userAgent: buildDesktopClientUserAgent('Macintosh; Intel Mac OS X 10_15_7'),
+    };
   }
   if (/Linux/i.test(ua) && !/Android/i.test(ua)) {
-    return { os: 'Linux', osVersion: '', userAgent: ua || fallbackUa };
+    return {
+      os: 'Linux',
+      osVersion: '',
+      userAgent: buildDesktopClientUserAgent('X11; Linux x86_64'),
+    };
   }
-  return { os: 'Windows', osVersion: '10', userAgent: ua || fallbackUa };
+  return { os: 'Windows', osVersion: '10', userAgent: windowsUa };
 }
 
 function resolveBrowserLocale(): string {
@@ -241,6 +258,7 @@ async function requestDiscordJson(
     body?: Record<string, unknown>;
     action: string;
     authErrorMessage?: string;
+    treatForbiddenAsAuthError?: boolean;
     signal?: AbortSignal;
   },
 ): Promise<unknown> {
@@ -274,7 +292,10 @@ async function requestDiscordJson(
 
   recordLocalDiscordServerDate(response.headers.get('date'));
 
-  if (response.status === 401 || response.status === 403) {
+  if (
+    response.status === 401 ||
+    (response.status === 403 && options.treatForbiddenAsAuthError === true)
+  ) {
     throw new DiscordLocalError(
       options.authErrorMessage ??
         'The saved token for this account is no longer valid. Re-add the account with a fresh token.',
@@ -304,6 +325,16 @@ async function requestDiscordJson(
           ? `Could not ${options.action}: ${detail.message} (status 400).`
           : `Could not ${options.action}: Discord returned status 400.`,
         400,
+        detail.code,
+      );
+    }
+
+    if (response.status === 403) {
+      throw new DiscordLocalError(
+        detail.message
+          ? `Could not ${options.action}: ${detail.message} (status 403).`
+          : `Could not ${options.action}: Discord rejected this request (status 403).`,
+        403,
         detail.code,
       );
     }
@@ -368,6 +399,7 @@ export async function verifyTokenLocally(
     action: 'verify that account token',
     authErrorMessage:
       'Discord rejected that account token. Double-check that it is valid and has not expired.',
+    treatForbiddenAsAuthError: true,
     signal,
   });
 
@@ -507,6 +539,8 @@ export async function sendHeartbeatLocally(
       executable_path: executablePath ?? 'win64/game.exe',
     },
     action: 'send a quest heartbeat',
+    authErrorMessage:
+      'Discord rejected the browser quest heartbeat because play quests require desktop Electron headers.',
     signal,
   });
 

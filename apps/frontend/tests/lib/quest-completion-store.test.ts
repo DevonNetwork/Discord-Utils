@@ -1,6 +1,7 @@
 import { DiscordQuestRewardType, type DiscordQuest } from '@discord-utils/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api-client';
+import { DiscordLocalError } from '@/lib/discord-local-client';
 import {
   buildQuestAccountKey,
   cancelAllActiveQuestCompletions,
@@ -313,6 +314,7 @@ describe('quest-completion-store', () => {
       'local-in-memory-token',
       '1553154139435835392',
       expect.objectContaining({
+        accountId: 'acc-1',
         signal: expect.any(AbortSignal),
       }),
     );
@@ -320,6 +322,42 @@ describe('quest-completion-store', () => {
     await vi.waitFor(() => {
       const cached = readCachedLiveQuests('acc-1');
       expect(cached?.quests[0]?.user_status?.completed_at).toBe('2026-11-24T10:00:00.000Z');
+    });
+  });
+
+  it('keeps cached local token on 403 Forbidden and only evicts it on 401 Unauthorized', async () => {
+    mockResolveLocalAccountToken.mockResolvedValue({
+      account: SAMPLE_ACCOUNT,
+      token: 'local-in-memory-token',
+    });
+    mockFetchQuestsLocally.mockResolvedValue([makeSampleQuest(null)]);
+    mockCompleteQuestLocally.mockRejectedValueOnce(
+      new DiscordLocalError('Could not enroll in the quest: Missing Access (status 403).', 403),
+    );
+
+    startQuestCompletion('acc-1', '1553154139435835392', 'local');
+
+    await vi.waitFor(() => {
+      const snapshot = getClientQuestCompletionSnapshot();
+      expect(snapshot.completingKeys.size).toBe(0);
+      expect(snapshot.lastNotification?.message).toBe(
+        'Could not enroll in the quest: Missing Access (status 403).',
+      );
+      expect(snapshot.lastNotification?.isError).toBe(true);
+    });
+    expect(mockClearCachedLocalToken).not.toHaveBeenCalled();
+
+    mockCompleteQuestLocally.mockRejectedValueOnce(
+      new DiscordLocalError(
+        'The saved token for this account is no longer valid. Re-add the account with a fresh token.',
+        401,
+      ),
+    );
+
+    startQuestCompletion('acc-1', '1553154139435835392', 'local');
+
+    await vi.waitFor(() => {
+      expect(mockClearCachedLocalToken).toHaveBeenCalledWith('acc-1');
     });
   });
 
