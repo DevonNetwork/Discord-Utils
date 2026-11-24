@@ -88,10 +88,10 @@ export function QuestCard({
       : quest.primaryCtaLabel;
 
   return (
-    <article className="group flex flex-col rounded-[12px] border border-white/[0.08] bg-[#111216] transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-white/[0.16] hover:shadow-[0_14px_34px_rgba(0,0,0,0.42)]">
+    <article className="flex flex-col rounded-[12px] border border-white/[0.08] bg-[#111216]">
       <div className="relative h-[146px] shrink-0">
         <div className="absolute inset-0 overflow-hidden rounded-t-[11px] bg-[#181920]">
-          <div className="absolute inset-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+          <div className="absolute inset-0">
             <QuestBannerMedia quest={quest} />
           </div>
 
