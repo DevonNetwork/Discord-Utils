@@ -159,8 +159,8 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
         : `${user.displayName} (@${user.username})`;
 
   const popoverPositionClass = collapsed
-    ? 'bottom-0 left-full ml-3 w-80 origin-bottom-left'
-    : 'bottom-full left-0 right-0 mb-2 min-w-[272px] origin-bottom';
+    ? 'bottom-0 left-full ml-3 w-[340px] origin-bottom-left'
+    : 'bottom-full left-0 right-0 mb-2 min-w-[304px] origin-bottom';
 
   return (
     <div ref={containerRef} className="relative">
@@ -171,51 +171,82 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
           aria-label="Account menu"
           className={`du-popover-in absolute z-50 rounded-xl border border-white/[0.1] bg-[#191a22] p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.62)] ${popoverPositionClass}`}
         >
-          <div className="mb-1 space-y-2 border-b border-white/[0.07] px-2.5 py-2">
-            <div className="flex items-center gap-2.5">
-              <UserAvatar user={user} size={32} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <p className="truncate text-[13px] font-medium leading-tight text-white">
-                    {user.displayName}
-                  </p>
-                  <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#c7c2d6]">
-                    Main
-                  </span>
-                  {switcher.isUsingMainAsActiveToken ? (
-                    <span className="shrink-0 rounded bg-[#23a55a]/18 px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#4ade80]">
-                      Live
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-0.5 truncate font-mono text-[11px] leading-tight text-[#867e8e]">
-                  @{user.username} · Website session
-                </p>
-              </div>
-            </div>
-
+          <div className="mb-1 border-b border-white/[0.07] px-2 py-2">
             {switcher.isUsingDifferentTokenAccount && activeConnectedAccount ? (
-              <div className="flex items-center gap-2 rounded-lg border border-[#23a55a]/25 bg-[#121319] px-2 py-1.5">
+              <div className="grid grid-cols-2 divide-x divide-white/[0.08]">
+                <div
+                  title={`Signed in: ${user.displayName} (@${user.username})`}
+                  className="flex min-w-0 items-center gap-2 pr-2.5"
+                >
+                  <UserAvatar user={user} size={28} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-[#8f899d]">
+                      Main
+                    </p>
+                    <p className="truncate text-[12px] font-medium leading-tight text-white">
+                      {user.displayName}
+                    </p>
+                    <p className="truncate font-mono text-[10px] leading-tight text-[#867e8e]">
+                      @{user.username}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  title={`Active token: ${activeConnectedAccount.displayName} (@${activeConnectedAccount.username})`}
+                  className="flex min-w-0 items-center gap-2 pl-2.5"
+                >
+                  <span className="relative shrink-0">
+                    <UserAvatar user={activeConnectedAccount} size={28} />
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full bg-[#23a55a] ring-[1.5px] ring-[#191a22]"
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-[#4ade80]">
+                      Active token
+                    </p>
+                    <p className="truncate text-[12px] font-medium leading-tight text-[#f0eef6]">
+                      {activeConnectedAccount.displayName}
+                    </p>
+                    <p className="truncate font-mono text-[10px] leading-tight text-[#867e8e]">
+                      @{activeConnectedAccount.username}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 px-0.5">
                 <span className="relative shrink-0">
-                  <UserAvatar user={activeConnectedAccount} size={24} />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full bg-[#23a55a] ring-[1.5px] ring-[#121319]"
-                  />
+                  <UserAvatar user={user} size={32} />
+                  {switcher.isUsingMainAsActiveToken ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-[#23a55a] ring-2 ring-[#191a22]"
+                    />
+                  ) : null}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12px] font-medium leading-tight text-[#f0eef6]">
-                    {activeConnectedAccount.displayName}
-                  </p>
-                  <p className="truncate font-mono text-[10.5px] leading-tight text-[#867e8e]">
-                    @{activeConnectedAccount.username}
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-[13px] font-medium leading-tight text-white">
+                      {user.displayName}
+                    </p>
+                    <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#c7c2d6]">
+                      Main
+                    </span>
+                    {switcher.isUsingMainAsActiveToken ? (
+                      <span className="shrink-0 rounded bg-[#23a55a]/18 px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#4ade80]">
+                        Live
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 truncate font-mono text-[11px] leading-tight text-[#867e8e]">
+                    @{user.username} · Website session
                   </p>
                 </div>
-                <span className="shrink-0 rounded bg-[#23a55a]/18 px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#4ade80]">
-                  Active token
-                </span>
               </div>
-            ) : null}
+            )}
           </div>
 
           <div className="space-y-0.5 py-0.5">
@@ -409,106 +440,126 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
         title={collapsed ? collapsedSummaryTitle : undefined}
         onClick={handleToggle}
         onKeyDown={handleTriggerKeyDown}
-        className={`group flex w-full cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition-colors duration-150 active:scale-[0.985] ${
+        className={`group flex w-full cursor-pointer items-center overflow-hidden rounded-xl border text-left transition-colors duration-150 active:scale-[0.985] ${
           isOpen
             ? 'border-white/[0.14] bg-[#21222c]'
             : 'border-white/[0.07] bg-[#1a1b22] hover:border-white/[0.12] hover:bg-[#20212a]'
+        } ${
+          !collapsed && switcher.isUsingDifferentTokenAccount && activeConnectedAccount
+            ? 'gap-2 px-2 py-2'
+            : 'py-2 pl-[5px] pr-2'
         }`}
       >
-        <span className="flex w-full items-center py-2 pl-[5px] pr-2">
-          <span className="relative shrink-0">
-            <UserAvatar user={user} size={36} />
-            {collapsed && switcher.isUsingDifferentTokenAccount && activeConnectedAccount ? (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 -bottom-1 rounded-full bg-[#121318] p-[1.5px] ring-1 ring-[#23a55a]/70"
-              >
-                <UserAvatar user={activeConnectedAccount} size={16} />
-              </span>
-            ) : switcher.isUsingMainAsActiveToken ? (
-              <span
-                aria-hidden="true"
-                className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-[#23a55a] ring-2 ring-[#1a1b22]"
-              />
-            ) : null}
-          </span>
-
-          <span
-            className={`grid min-w-0 flex-1 items-center transition-[grid-template-columns,opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-              collapsed
-                ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0'
-                : 'translate-x-0 grid-cols-[1fr] opacity-100 delay-[35ms]'
-            }`}
-          >
-            <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden pl-2.5">
-              <span className="min-w-0 flex-1 text-left">
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[13.5px] font-medium leading-tight text-white">
-                    {user.displayName}
-                  </span>
-                  <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#b8b3c6]">
-                    Main
-                  </span>
+        {!collapsed && switcher.isUsingDifferentTokenAccount && activeConnectedAccount ? (
+          <>
+            <span
+              title={`Main: ${user.displayName} (@${user.username})`}
+              className="flex min-w-0 flex-1 items-center gap-2"
+            >
+              <UserAvatar user={user} size={28} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-mono text-[9px] font-medium uppercase tracking-[0.06em] text-[#8f899d]">
+                  Main
                 </span>
-                <span className="mt-0.5 block truncate font-mono text-[11px] leading-tight text-[#867e8e]">
+                <span className="block truncate text-[12px] font-medium leading-tight text-white">
+                  {user.displayName}
+                </span>
+                <span className="block truncate font-mono text-[10px] leading-tight text-[#867e8e]">
                   @{user.username}
                 </span>
               </span>
-              <ChevronsVerticalGlyph
-                className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
-                  isOpen ? 'text-white' : 'text-[#736e7e] group-hover:text-[#c7c2d2]'
-                }`}
-              />
             </span>
-          </span>
-        </span>
 
-        {!collapsed && switcher.isUsingDifferentTokenAccount && activeConnectedAccount ? (
-          <span className="flex w-full items-center gap-2 border-t border-white/[0.07] bg-[#14151c]/85 px-2.5 py-2">
+            <span aria-hidden="true" className="h-9 w-px shrink-0 bg-white/[0.08]" />
+
+            <span
+              title={`Using token: ${activeConnectedAccount.displayName} (@${activeConnectedAccount.username})`}
+              className="flex min-w-0 flex-1 items-center gap-2"
+            >
+              <span className="relative shrink-0">
+                <UserAvatar user={activeConnectedAccount} size={28} />
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full bg-[#23a55a] ring-[1.5px] ring-[#1a1b22]"
+                />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-mono text-[9px] font-medium uppercase tracking-[0.06em] text-[#4ade80]">
+                  Using
+                </span>
+                <span className="block truncate text-[12px] font-medium leading-tight text-[#f0eef6]">
+                  {activeConnectedAccount.displayName}
+                </span>
+                <span className="block truncate font-mono text-[10px] leading-tight text-[#867e8e]">
+                  @{activeConnectedAccount.username}
+                </span>
+              </span>
+            </span>
+
+            <ChevronsVerticalGlyph
+              className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
+                isOpen ? 'text-white' : 'text-[#736e7e] group-hover:text-[#c7c2d2]'
+              }`}
+            />
+          </>
+        ) : (
+          <>
             <span className="relative shrink-0">
-              <UserAvatar user={activeConnectedAccount} size={24} />
-              <span
-                aria-hidden="true"
-                className="absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full bg-[#23a55a] ring-[1.5px] ring-[#14151c]"
-              />
+              <UserAvatar user={user} size={36} />
+              {collapsed && switcher.isUsingDifferentTokenAccount && activeConnectedAccount ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1 -bottom-1 rounded-full bg-[#121318] p-[1.5px] ring-1 ring-[#23a55a]/70"
+                >
+                  <UserAvatar user={activeConnectedAccount} size={16} />
+                </span>
+              ) : switcher.isUsingMainAsActiveToken ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-[#23a55a] ring-2 ring-[#1a1b22]"
+                />
+              ) : null}
             </span>
-            <span className="min-w-0 flex-1 text-left">
-              <span className="block truncate text-[12px] font-medium leading-tight text-[#edeaf5]">
-                {activeConnectedAccount.displayName}
+
+            <span
+              className={`grid min-w-0 flex-1 items-center transition-[grid-template-columns,opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                collapsed
+                  ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0'
+                  : 'translate-x-0 grid-cols-[1fr] opacity-100 delay-[35ms]'
+              }`}
+            >
+              <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden pl-2.5">
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-[13.5px] font-medium leading-tight text-white">
+                      {user.displayName}
+                    </span>
+                    <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#b8b3c6]">
+                      Main
+                    </span>
+                    {switcher.isUsingMainAsActiveToken ? (
+                      <span className="shrink-0 rounded bg-[#23a55a]/16 px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#4ade80]">
+                        Live
+                      </span>
+                    ) : connectedAccounts.length > 0 ? (
+                      <span className="shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9.5px] text-[#8f899d] tabular-nums">
+                        {connectedAccounts.length} saved
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-0.5 block truncate font-mono text-[11px] leading-tight text-[#867e8e]">
+                    @{user.username}
+                  </span>
+                </span>
+                <ChevronsVerticalGlyph
+                  className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
+                    isOpen ? 'text-white' : 'text-[#736e7e] group-hover:text-[#c7c2d2]'
+                  }`}
+                />
               </span>
-              <span className="block truncate font-mono text-[10.5px] leading-tight text-[#867e8e]">
-                @{activeConnectedAccount.username}
-              </span>
             </span>
-            <span className="shrink-0 rounded bg-[#23a55a]/16 px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#4ade80]">
-              Using
-            </span>
-          </span>
-        ) : !collapsed && switcher.isUsingMainAsActiveToken ? (
-          <span className="flex w-full items-center justify-between gap-2 border-t border-white/[0.07] bg-[#14151c]/85 px-2.5 py-1.5">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#23a55a]" />
-              <span className="truncate font-mono text-[10.5px] text-[#a7b3ab]">
-                Token active on main
-              </span>
-            </span>
-            <span className="shrink-0 rounded bg-[#23a55a]/16 px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em] text-[#4ade80]">
-              Live
-            </span>
-          </span>
-        ) : !collapsed && connectedAccounts.length > 0 ? (
-          <span className="flex w-full items-center justify-between gap-2 border-t border-white/[0.07] bg-[#14151c]/85 px-2.5 py-1.5">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#6d687a]" />
-              <span className="truncate font-mono text-[10.5px] text-[#867e8e]">
-                No token active
-              </span>
-            </span>
-            <span className="shrink-0 font-mono text-[10px] text-[#9c96aa] tabular-nums">
-              {connectedAccounts.length} saved
-            </span>
-          </span>
-        ) : null}
+          </>
+        )}
       </button>
     </div>
   );

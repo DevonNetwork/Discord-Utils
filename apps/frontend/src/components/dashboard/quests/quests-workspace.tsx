@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   countActiveQuestFilters,
   filterAndSortQuests,
@@ -14,16 +14,23 @@ import {
 } from '@discord-utils/shared';
 import { AddAccountGlyph, CloseCrossGlyph } from '@/components/icons/nav-icons';
 import { ApiClientError, completeQuest, fetchLiveQuests } from '@/lib/api-client';
+import {
+  getClientQuestPreferencesSnapshot,
+  getClientQuestsCacheSnapshot,
+  getServerQuestPreferencesSnapshot,
+  getServerQuestsCacheSnapshot,
+  readCachedLiveQuests,
+  subscribeQuestPreferences,
+  subscribeQuestsCache,
+  writeCachedLiveQuests,
+  writeQuestPreferences,
+} from '@/lib/quests-storage';
 import { useDashboardAuth } from '../dashboard-auth-context';
 import { UserAvatar } from '../user-avatar';
 import { QuestCard, type QuestProgressState } from './quest-card';
 import { QuestDetailModal } from './quest-detail-modal';
 import { QuestToolbar } from './quest-toolbar';
-import {
-  QUEST_REWARD_FILTER_OPTIONS,
-  QUEST_TASK_FILTER_OPTIONS,
-  STATIC_NORMALIZED_QUESTS,
-} from './static-quests';
+import { STATIC_NORMALIZED_QUESTS } from './static-quests';
 
 const LIVE_PROGRESS_POLL_INTERVAL_MS = 15_000;
 
@@ -32,7 +39,18 @@ interface ActiveToast {
   undoHiddenQuestId?: string;
 }
 
-type FetchedQuestsOutcome =
+interface ForceRefreshRequest {
+  accountId: string;
+  nonce: number;
+}
+
+interface QuestsFetchError {
+  accountId: string;
+  message: string;
+  isAuthError: boolean;
+}
+
+type LiveQuestsLoadState =
   | {
       status: 'live';
       account: ConnectedAccountSummary;
@@ -45,32 +63,32 @@ type FetchedQuestsOutcome =
       account: ConnectedAccountSummary;
       message: string;
       isAuthError: boolean;
-    };
-
-interface FetchedQuestsRecord {
-  accountId: string;
-  requestKey: number;
-  outcome: FetchedQuestsOutcome;
-}
-
-type LiveQuestsLoadState =
-  FetchedQuestsOutcome | { status: 'loading'; account: ConnectedAccountSummary };
+    }
+  | { status: 'loading'; account: ConnectedAccountSummary };
 
 export function QuestsWorkspace() {
   const { activeConnectedAccount, connectedAccounts, isLoadingAccounts, openAddAccountModal } =
     useDashboardAuth();
 
-  const [sortBy, setSortBy] = useState<QuestSortOption>('suggested');
-  const [rewardFilters, setRewardFilters] = useState<QuestRewardCategory[]>([]);
-  const [taskFilters, setTaskFilters] = useState<QuestTaskCategory[]>([]);
+  const preferences = useSyncExternalStore(
+    subscribeQuestPreferences,
+    getClientQuestPreferencesSnapshot,
+    getServerQuestPreferencesSnapshot,
+  );
+  const questsCache = useSyncExternalStore(
+    subscribeQuestsCache,
+    getClientQuestsCacheSnapshot,
+    getServerQuestsCacheSnapshot,
+  );
+
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
   const [locallyCompletedKeys, setLocallyCompletedKeys] = useState<Set<string>>(() => new Set());
   const [completingIds, setCompletingIds] = useState<Set<string>>(() => new Set());
   const [selectedQuestId, setSelectedQuestId] = useState<string | null>(null);
   const [toast, setToast] = useState<ActiveToast | null>(null);
-  const [refreshCounter, setRefreshCounter] = useState(0);
-  const [previewStaticForKey, setPreviewStaticForKey] = useState<string | null>(null);
-  const [fetchedRecord, setFetchedRecord] = useState<FetchedQuestsRecord | null>(null);
+  const [forceRefresh, setForceRefresh] = useState<ForceRefreshRequest | null>(null);
+  const [fetchError, setFetchError] = useState<QuestsFetchError | null>(null);
+  const [previewStaticAccountId, setPreviewStaticAccountId] = useState<string | null>(null);
 
   const activeAccountSummary = useMemo<ConnectedAccountSummary | null>(() => {
     if (!activeConnectedAccount) {
@@ -87,36 +105,51 @@ export function QuestsWorkspace() {
     };
   }, [activeConnectedAccount]);
 
-  const activeFetchKey = activeAccountSummary
-    ? `${activeAccountSummary.id}:${refreshCounter}`
-    : null;
-  const previewStaticFallback = Boolean(activeFetchKey && previewStaticForKey === activeFetchKey);
+  const cachedEntry = activeAccountSummary ? (questsCache[activeAccountSummary.id] ?? null) : null;
+
+  const normalizedCachedQuests = useMemo<readonly NormalizedQuest[] | null>(() => {
+    if (!cachedEntry) {
+      return null;
+    }
+    return cachedEntry.quests.map((quest, index) => normalizeDiscordQuest(quest, index));
+  }, [cachedEntry]);
+
+  const previewStaticFallback = Boolean(
+    activeAccountSummary && previewStaticAccountId === activeAccountSummary.id,
+  );
+
+  const isForceRefreshingActive = Boolean(
+    activeAccountSummary && forceRefresh && forceRefresh.accountId === activeAccountSummary.id,
+  );
 
   useEffect(() => {
     if (isLoadingAccounts || !activeAccountSummary) {
       return;
     }
 
-    const controller = new AbortController();
     const accountId = activeAccountSummary.id;
-    const requestKey = refreshCounter;
+    const isForced = forceRefresh !== null && forceRefresh.accountId === accountId;
+    const forceNonce = isForced ? forceRefresh.nonce : null;
+
+    if (!isForced && readCachedLiveQuests(accountId)) {
+      return;
+    }
+
+    const controller = new AbortController();
 
     void fetchLiveQuests(accountId, controller.signal)
       .then((response) => {
         if (response.source === 'discord' && response.account) {
+          writeCachedLiveQuests(accountId, {
+            account: response.account,
+            fetchedAt: response.fetchedAt,
+            quests: response.quests,
+          });
+          setFetchError((current) => (current?.accountId === accountId ? null : current));
+
           const normalized = response.quests.map((quest, index) =>
             normalizeDiscordQuest(quest, index),
           );
-          setFetchedRecord({
-            accountId,
-            requestKey,
-            outcome: {
-              status: 'live',
-              account: response.account,
-              quests: normalized,
-              fetchedAt: response.fetchedAt,
-            },
-          });
           setLocallyCompletedKeys((current) => {
             if (current.size === 0) {
               return current;
@@ -129,13 +162,7 @@ export function QuestsWorkspace() {
             }
             return next;
           });
-          return;
         }
-        setFetchedRecord({
-          accountId,
-          requestKey,
-          outcome: { status: 'static' },
-        });
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') {
@@ -146,36 +173,34 @@ export function QuestsWorkspace() {
             ? caught.message
             : 'Could not reach the backend to fetch quests from Discord. Try again.';
         const isAuthError = caught instanceof ApiClientError && caught.status === 401;
-        setFetchedRecord({
-          accountId,
-          requestKey,
-          outcome: {
-            status: 'error',
-            account: activeAccountSummary,
+
+        if (isForced && readCachedLiveQuests(accountId)) {
+          setToast({ message });
+        } else {
+          setFetchError({
+            accountId,
             message,
             isAuthError,
-          },
-        });
+          });
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted && forceNonce !== null) {
+          setForceRefresh((current) =>
+            current && current.accountId === accountId && current.nonce === forceNonce
+              ? null
+              : current,
+          );
+        }
       });
 
     return () => {
       controller.abort();
     };
-  }, [activeAccountSummary, isLoadingAccounts, refreshCounter]);
-
-  const isRefreshingSameAccount = Boolean(
-    activeAccountSummary &&
-    fetchedRecord &&
-    fetchedRecord.accountId === activeAccountSummary.id &&
-    fetchedRecord.requestKey !== refreshCounter,
-  );
+  }, [activeAccountSummary, forceRefresh, isLoadingAccounts]);
 
   const isLiveForActiveAccount = Boolean(
-    activeAccountSummary &&
-    !previewStaticFallback &&
-    fetchedRecord &&
-    fetchedRecord.accountId === activeAccountSummary.id &&
-    fetchedRecord.outcome.status === 'live',
+    activeAccountSummary && !previewStaticFallback && cachedEntry && normalizedCachedQuests,
   );
 
   // Poll live quest progress while one or more quests are actively completing
@@ -197,19 +222,11 @@ export function QuestsWorkspace() {
         .then((response) => {
           const liveAccount = response.account;
           if (response.source === 'discord' && liveAccount) {
-            const normalized = response.quests.map((quest, index) =>
-              normalizeDiscordQuest(quest, index),
-            );
-            setFetchedRecord((previous) => ({
-              accountId,
-              requestKey: previous?.requestKey ?? refreshCounter,
-              outcome: {
-                status: 'live',
-                account: liveAccount,
-                quests: normalized,
-                fetchedAt: response.fetchedAt,
-              },
-            }));
+            writeCachedLiveQuests(accountId, {
+              account: liveAccount,
+              fetchedAt: response.fetchedAt,
+              quests: response.quests,
+            });
           }
         })
         .catch(() => {
@@ -221,21 +238,33 @@ export function QuestsWorkspace() {
       window.clearInterval(intervalId);
       activeController?.abort();
     };
-  }, [activeAccountSummary, completingIds.size, isLiveForActiveAccount, refreshCounter]);
+  }, [activeAccountSummary, completingIds.size, isLiveForActiveAccount]);
 
   const loadState = useMemo<LiveQuestsLoadState>(() => {
     if (isLoadingAccounts || !activeAccountSummary) {
       return { status: 'static' };
     }
 
-    if (fetchedRecord && fetchedRecord.accountId === activeAccountSummary.id) {
-      if (fetchedRecord.requestKey === refreshCounter || fetchedRecord.outcome.status === 'live') {
-        return fetchedRecord.outcome;
-      }
+    if (cachedEntry && normalizedCachedQuests) {
+      return {
+        status: 'live',
+        account: cachedEntry.account,
+        quests: normalizedCachedQuests,
+        fetchedAt: cachedEntry.fetchedAt,
+      };
+    }
+
+    if (fetchError && fetchError.accountId === activeAccountSummary.id) {
+      return {
+        status: 'error',
+        account: activeAccountSummary,
+        message: fetchError.message,
+        isAuthError: fetchError.isAuthError,
+      };
     }
 
     return { status: 'loading', account: activeAccountSummary };
-  }, [isLoadingAccounts, activeAccountSummary, fetchedRecord, refreshCounter]);
+  }, [isLoadingAccounts, activeAccountSummary, cachedEntry, normalizedCachedQuests, fetchError]);
 
   const sourceQuests = useMemo<readonly NormalizedQuest[]>(() => {
     if (loadState.status === 'live' && !previewStaticFallback) {
@@ -256,16 +285,16 @@ export function QuestsWorkspace() {
 
   const filterCriteria = useMemo<QuestFilterCriteria>(
     () => ({
-      rewardCategories: rewardFilters,
-      taskCategories: taskFilters,
+      rewardCategories: preferences.rewardFilters,
+      taskCategories: preferences.taskFilters,
       hiddenIds,
     }),
-    [rewardFilters, taskFilters, hiddenIds],
+    [preferences.rewardFilters, preferences.taskFilters, hiddenIds],
   );
 
   const visibleQuests = useMemo(
-    () => filterAndSortQuests(sourceQuests, filterCriteria, sortBy),
-    [sourceQuests, filterCriteria, sortBy],
+    () => filterAndSortQuests(sourceQuests, filterCriteria, preferences.sortBy),
+    [sourceQuests, filterCriteria, preferences.sortBy],
   );
 
   const activeFilterCount = countActiveQuestFilters(filterCriteria);
@@ -294,22 +323,61 @@ export function QuestsWorkspace() {
     setToast(nextToast);
   }, []);
 
-  const toggleRewardFilter = useCallback((reward: QuestRewardCategory) => {
-    setRewardFilters((current) =>
-      current.includes(reward) ? current.filter((item) => item !== reward) : [...current, reward],
-    );
-  }, []);
+  const handleForceRefresh = useCallback(() => {
+    if (!activeAccountSummary) {
+      return;
+    }
+    setFetchError(null);
+    setPreviewStaticAccountId(null);
+    setForceRefresh((current) => ({
+      accountId: activeAccountSummary.id,
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
+  }, [activeAccountSummary]);
 
-  const toggleTaskFilter = useCallback((task: QuestTaskCategory) => {
-    setTaskFilters((current) =>
-      current.includes(task) ? current.filter((item) => item !== task) : [...current, task],
-    );
-  }, []);
+  const handleSortChange = useCallback(
+    (nextSort: QuestSortOption) => {
+      writeQuestPreferences({
+        ...preferences,
+        sortBy: nextSort,
+      });
+    },
+    [preferences],
+  );
+
+  const toggleRewardFilter = useCallback(
+    (reward: QuestRewardCategory) => {
+      const nextRewards = preferences.rewardFilters.includes(reward)
+        ? preferences.rewardFilters.filter((item) => item !== reward)
+        : [...preferences.rewardFilters, reward];
+      writeQuestPreferences({
+        ...preferences,
+        rewardFilters: nextRewards,
+      });
+    },
+    [preferences],
+  );
+
+  const toggleTaskFilter = useCallback(
+    (task: QuestTaskCategory) => {
+      const nextTasks = preferences.taskFilters.includes(task)
+        ? preferences.taskFilters.filter((item) => item !== task)
+        : [...preferences.taskFilters, task];
+      writeQuestPreferences({
+        ...preferences,
+        taskFilters: nextTasks,
+      });
+    },
+    [preferences],
+  );
 
   const resetFilters = useCallback(() => {
-    setRewardFilters([]);
-    setTaskFilters([]);
-  }, []);
+    writeQuestPreferences({
+      ...preferences,
+      rewardFilters: [],
+      taskFilters: [],
+    });
+  }, [preferences]);
 
   const restoreHiddenQuests = useCallback(() => {
     setHiddenIds(new Set());
@@ -331,11 +399,17 @@ export function QuestsWorkspace() {
           if (result.status === 'completed' || result.status === 'already_completed') {
             setLocallyCompletedKeys((current) => new Set(current).add(`${accountId}:${quest.id}`));
           }
-          setRefreshCounter((current) => current + 1);
+          setForceRefresh((current) => ({
+            accountId,
+            nonce: (current?.nonce ?? 0) + 1,
+          }));
           showToast({ message: result.message });
         })
         .catch((caught: unknown) => {
-          setRefreshCounter((current) => current + 1);
+          setForceRefresh((current) => ({
+            accountId,
+            nonce: (current?.nonce ?? 0) + 1,
+          }));
           showToast({
             message:
               caught instanceof ApiClientError
@@ -413,14 +487,19 @@ export function QuestsWorkspace() {
   return (
     <div className="w-full space-y-5">
       <QuestToolbar
-        sortBy={sortBy}
-        onSortChange={setSortBy}
+        sortBy={preferences.sortBy}
+        onSortChange={handleSortChange}
         filters={filterCriteria}
         onToggleRewardFilter={toggleRewardFilter}
         onToggleTaskFilter={toggleTaskFilter}
         onResetFilters={resetFilters}
         hiddenCount={hiddenIds.size}
         onRestoreHidden={restoreHiddenQuests}
+        canRefresh={Boolean(activeAccountSummary)}
+        isRefreshing={isForceRefreshingActive || loadState.status === 'loading'}
+        onRefresh={handleForceRefresh}
+        showBackToLive={previewStaticFallback}
+        onBackToLive={() => setPreviewStaticAccountId(null)}
       />
 
       {!isLoadingAccounts && loadState.status === 'static' ? (
@@ -457,90 +536,6 @@ export function QuestsWorkspace() {
         </div>
       ) : null}
 
-      {loadState.status === 'live' ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-white/[0.08] bg-[#111216] px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <UserAvatar user={loadState.account} size={24} />
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-white">
-              <span className="h-2 w-2 rounded-full bg-[#23a55a]" aria-hidden="true" />
-              <span className="truncate">
-                {previewStaticFallback
-                  ? 'Previewing static quests'
-                  : `Live quests for @${loadState.account.username}`}
-              </span>
-            </span>
-            <span className="rounded-md bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] text-[#b5bac1] tabular-nums">
-              {previewStaticFallback ? STATIC_NORMALIZED_QUESTS.length : loadState.quests.length}{' '}
-              total
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {previewStaticFallback ? (
-              <button
-                type="button"
-                onClick={() => setPreviewStaticForKey(null)}
-                className="h-8 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#24262d] px-3 text-[12px] font-medium text-[#f2f3f5] transition-colors hover:bg-[#2f323b]"
-              >
-                Back to live
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setRefreshCounter((current) => current + 1)}
-              disabled={isRefreshingSameAccount}
-              className="h-8 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#24262d] px-3 text-[12px] font-medium text-[#f2f3f5] transition-colors hover:bg-[#2f323b] active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
-            >
-              {isRefreshingSameAccount ? 'Refreshing...' : 'Refresh'}
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {activeFilterCount > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {rewardFilters.map((reward) => {
-            const label =
-              QUEST_REWARD_FILTER_OPTIONS.find((item) => item.value === reward)?.label ?? reward;
-            return (
-              <button
-                key={reward}
-                type="button"
-                onClick={() => toggleRewardFilter(reward)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#5865f2]/45 bg-[#5865f2]/15 px-2.5 py-1 text-xs font-medium text-[#d4d8ff] transition-colors hover:bg-[#5865f2]/25"
-              >
-                <span>{label}</span>
-                <CloseCrossGlyph className="h-3 w-3" />
-              </button>
-            );
-          })}
-
-          {taskFilters.map((task) => {
-            const label =
-              QUEST_TASK_FILTER_OPTIONS.find((item) => item.value === task)?.label ?? task;
-            return (
-              <button
-                key={task}
-                type="button"
-                onClick={() => toggleTaskFilter(task)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#5865f2]/45 bg-[#5865f2]/15 px-2.5 py-1 text-xs font-medium text-[#d4d8ff] transition-colors hover:bg-[#5865f2]/25"
-              >
-                <span>{label}</span>
-                <CloseCrossGlyph className="h-3 w-3" />
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="cursor-pointer px-1.5 text-xs font-medium text-[#949ba4] transition-colors hover:text-white"
-          >
-            Clear all
-          </button>
-        </div>
-      ) : null}
-
       {loadState.status === 'loading' ? (
         <QuestsLoadingSkeletonGrid account={loadState.account} />
       ) : loadState.status === 'error' && !previewStaticFallback ? (
@@ -564,14 +559,14 @@ export function QuestsWorkspace() {
             ) : null}
             <button
               type="button"
-              onClick={() => setRefreshCounter((current) => current + 1)}
+              onClick={handleForceRefresh}
               className="h-9 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#24262d] px-4 text-[13px] font-medium text-[#f2f3f5] transition-colors hover:bg-[#2f323b]"
             >
               Try again
             </button>
             <button
               type="button"
-              onClick={() => setPreviewStaticForKey(activeFetchKey)}
+              onClick={() => setPreviewStaticAccountId(activeAccountSummary?.id ?? null)}
               className="h-9 cursor-pointer rounded-[8px] px-3 text-[13px] font-medium text-[#949ba4] transition-colors hover:text-white"
             >
               View sample quests
@@ -609,14 +604,14 @@ export function QuestsWorkspace() {
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
-              onClick={() => setRefreshCounter((current) => current + 1)}
+              onClick={handleForceRefresh}
               className="h-9 cursor-pointer rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4]"
             >
               Refresh quests
             </button>
             <button
               type="button"
-              onClick={() => setPreviewStaticForKey(activeFetchKey)}
+              onClick={() => setPreviewStaticAccountId(activeAccountSummary?.id ?? null)}
               className="h-9 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#24262d] px-4 text-[13px] font-medium text-[#f2f3f5] transition-colors hover:bg-[#2f323b]"
             >
               Preview sample quests

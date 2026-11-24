@@ -139,7 +139,7 @@ function DashboardLoadingSkeleton() {
       aria-label="Loading workspace"
       className="flex min-h-dvh bg-[#16171d] text-white"
     >
-      <div className="hidden h-dvh w-[304px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#121318] p-4 lg:flex">
+      <div className="hidden h-dvh w-[328px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#121318] p-4 lg:flex">
         <div className="space-y-6">
           <div className="flex items-center gap-3 pb-2">
             <div className="h-9 w-9 rounded-full bg-white/[0.08]" />

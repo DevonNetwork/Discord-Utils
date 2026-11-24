@@ -1,7 +1,7 @@
 export const SIDEBAR_COLLAPSED_WIDTH = 72;
-export const SIDEBAR_DEFAULT_WIDTH = 304;
+export const SIDEBAR_DEFAULT_WIDTH = 328;
 export const SIDEBAR_MIN_WIDTH = 220;
-export const SIDEBAR_MAX_WIDTH = 440;
+export const SIDEBAR_MAX_WIDTH = 480;
 export const SIDEBAR_RESIZE_STEP = 16;
 export const SIDEBAR_RESIZE_STEP_LARGE = 32;
 export const SIDEBAR_WIDTH_STORAGE_KEY = 'discord-utils.sidebar-width';

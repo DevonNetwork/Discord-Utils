@@ -9,7 +9,7 @@ import {
   type QuestTaskCategory,
 } from '@discord-utils/shared';
 import { CheckGlyph } from '@/components/icons/nav-icons';
-import { ChevronDownGlyph, FilterSlidersGlyph } from './quest-glyphs';
+import { ChevronDownGlyph, FilterSlidersGlyph, RefreshArrowsGlyph } from './quest-glyphs';
 import {
   QUEST_REWARD_FILTER_OPTIONS,
   QUEST_SORT_OPTIONS,
@@ -25,6 +25,11 @@ interface QuestToolbarProps {
   onResetFilters: () => void;
   hiddenCount: number;
   onRestoreHidden: () => void;
+  canRefresh?: boolean;
+  isRefreshing?: boolean;
+  onRefresh?: () => void;
+  showBackToLive?: boolean;
+  onBackToLive?: () => void;
 }
 
 export function QuestToolbar({
@@ -36,6 +41,11 @@ export function QuestToolbar({
   onResetFilters,
   hiddenCount,
   onRestoreHidden,
+  canRefresh = false,
+  isRefreshing = false,
+  onRefresh,
+  showBackToLive = false,
+  onBackToLive,
 }: QuestToolbarProps) {
   const [openMenu, setOpenMenu] = useState<'sort' | 'filters' | null>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -75,7 +85,35 @@ export function QuestToolbar({
         Available Quests
       </h1>
 
-      <div ref={controlsRef} className="relative flex items-center gap-2.5">
+      <div ref={controlsRef} className="relative flex flex-wrap items-center gap-2.5">
+        {showBackToLive && onBackToLive ? (
+          <button
+            type="button"
+            onClick={onBackToLive}
+            className="flex h-[34px] cursor-pointer items-center rounded-[8px] border border-white/[0.09] bg-[#1b1c22] px-3 text-[13px] font-medium text-[#dbdee1] transition-[background-color,border-color,color,transform] duration-150 hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white active:scale-[0.98]"
+          >
+            Back to live
+          </button>
+        ) : null}
+
+        {canRefresh && onRefresh ? (
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            aria-label={isRefreshing ? 'Refreshing quests' : 'Refresh quests'}
+            title="Fetch latest quests from Discord"
+            className="flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border border-white/[0.09] bg-[#1b1c22] px-3 text-[13px] font-medium text-[#dbdee1] transition-[background-color,border-color,color,transform] duration-150 hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white active:scale-[0.98] disabled:cursor-wait disabled:opacity-65"
+          >
+            <RefreshArrowsGlyph
+              className={`h-3.5 w-3.5 text-[#949ba4] ${
+                isRefreshing ? 'animate-spin text-white motion-reduce:animate-none' : ''
+              }`}
+            />
+            <span>Refresh</span>
+          </button>
+        ) : null}
+
         <div className="relative">
           <button
             type="button"
@@ -135,20 +173,26 @@ export function QuestToolbar({
             onClick={() => setOpenMenu((current) => (current === 'filters' ? null : 'filters'))}
             aria-haspopup="dialog"
             aria-expanded={openMenu === 'filters'}
+            aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : 'Filters'}
             className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
               openMenu === 'filters' || activeFilterCount > 0
                 ? 'border-[#5865f2]/55 bg-[#242636] text-white'
                 : 'border-white/[0.09] bg-[#1b1c22] text-[#dbdee1] hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white'
             }`}
           >
+            <FilterSlidersGlyph
+              className={`h-3.5 w-3.5 ${
+                openMenu === 'filters' || activeFilterCount > 0
+                  ? 'text-[#b3b9ff]'
+                  : 'text-[#949ba4]'
+              }`}
+            />
             <span>Filters</span>
             {activeFilterCount > 0 ? (
               <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#5865f2] px-1 text-[10.5px] font-semibold text-white tabular-nums">
                 {activeFilterCount}
               </span>
-            ) : (
-              <FilterSlidersGlyph className="h-3.5 w-3.5 text-[#949ba4]" />
-            )}
+            ) : null}
           </button>
 
           {openMenu === 'filters' ? (

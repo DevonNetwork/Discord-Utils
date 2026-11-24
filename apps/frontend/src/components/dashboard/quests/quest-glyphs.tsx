@@ -107,3 +107,22 @@ export function ChevronDownGlyph(props: QuestGlyphProps) {
     </svg>
   );
 }
+
+export function RefreshArrowsGlyph(props: QuestGlyphProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      {...props}
+    >
+      <path d="M13.25 8a5.25 5.25 0 1 1-1.38-3.55" />
+      <path d="M13.25 2.75v2.75H10.5" />
+    </svg>
+  );
+}

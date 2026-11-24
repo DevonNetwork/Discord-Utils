@@ -339,7 +339,7 @@ export function SidebarNav({
             onClick={onCloseMobile}
             className="du-backdrop-in fixed inset-0 bg-black/65 backdrop-blur-[2px]"
           />
-          <aside className="du-drawer-in relative z-10 h-dvh w-[304px] max-w-[88vw] border-r border-white/[0.08] shadow-[16px_0_48px_rgba(0,0,0,0.6)]">
+          <aside className="du-drawer-in relative z-10 h-dvh w-[328px] max-w-[88vw] border-r border-white/[0.08] shadow-[16px_0_48px_rgba(0,0,0,0.6)]">
             {renderSidebarBody(false, true)}
           </aside>
         </div>

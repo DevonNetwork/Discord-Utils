@@ -25,6 +25,7 @@ import {
   logoutCurrentSession,
   removeConnectedAccount,
 } from '@/lib/api-client';
+import { clearCachedLiveQuests } from '@/lib/quests-storage';
 
 export type DashboardAuthStatus =
   | { status: 'loading' }
@@ -214,6 +215,7 @@ export function DashboardAuthProvider({
     setIsMutatingAccount(true);
     try {
       const response = await removeConnectedAccount(accountId);
+      clearCachedLiveQuests(accountId);
       setConnectedAccounts(response.accounts);
       setActiveAccountId(response.activeAccountId);
     } finally {
