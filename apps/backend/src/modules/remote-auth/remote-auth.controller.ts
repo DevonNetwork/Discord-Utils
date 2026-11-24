@@ -1,5 +1,5 @@
 import type {} from '@fastify/cookie';
-import { Controller, Delete, Get, Param, Post, Req } from '@nestjs/common';
+import { Controller, Delete, Get, Param, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   ApiCreatedResponse,
@@ -12,7 +12,7 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { CancelRemoteAuthResponse, RemoteAuthSessionResponse } from '@discord-utils/shared';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { extractClientIp } from '../../common/http/client-ip';
 import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from '../auth/auth.service';
@@ -39,9 +39,24 @@ export class RemoteAuthController {
   @ApiServiceUnavailableResponse({
     description: 'Discord Remote Auth gateway unreachable or server session cap reached',
   })
-  async startQrSession(@Req() request: FastifyRequest): Promise<RemoteAuthSessionResponse> {
-    const { user } = await this.authenticateRequest(request);
-    return this.remoteAuthService.startAccountSession(user._id);
+  async startQrSession(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RemoteAuthSessionResponse> {
+    const abortController = new AbortController();
+    const handleClientClose = () => {
+      if (!reply.raw.writableEnded) {
+        abortController.abort();
+      }
+    };
+    reply.raw.on('close', handleClientClose);
+
+    try {
+      const { user } = await this.authenticateRequest(request);
+      return await this.remoteAuthService.startAccountSession(user._id, abortController.signal);
+    } finally {
+      reply.raw.off('close', handleClientClose);
+    }
   }
 
   @Get(':sessionId')

@@ -152,11 +152,6 @@ export function DiscordQrPanel({
     void startAccountQrSession(controller.signal)
       .then((initial) => {
         if (controller.signal.aborted) {
-          if (!isTerminalStatus(initial.status)) {
-            void cancelAccountQrSession(initial.sessionId, { keepalive: true }).catch(() => {
-              // Best-effort cleanup if cancelled during startup.
-            });
-          }
           return;
         }
         activeSessionIdRef.current = initial.sessionId;

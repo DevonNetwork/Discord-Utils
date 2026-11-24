@@ -287,4 +287,74 @@ describe('RemoteAuthService', () => {
       NotFoundException,
     );
   });
+
+  it('coalesces concurrent connecting requests (StrictMode double-mount) and survives first-caller abort', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const socket = new MockRemoteAuthSocket();
+    let releaseHello = () => {};
+    const handshakeGate = new Promise<void>((resolve) => {
+      releaseHello = resolve;
+    });
+
+    const remoteAuthClient = {
+      openGatewaySocket: vi.fn().mockImplementation(() => {
+        void handshakeGate.then(() => {
+          wireAutoHandshake(socket);
+        });
+        return socket;
+      }),
+      exchangeTicketForEncryptedToken: vi.fn(),
+    } as unknown as DiscordRemoteAuthClient;
+
+    const service = new RemoteAuthService(
+      remoteAuthClient,
+      {} as AccountsService,
+      createConfigStub(),
+    );
+    servicesToDestroy.push(service);
+
+    const firstAbort = new AbortController();
+    const secondAbort = new AbortController();
+
+    const firstPromise = service.startAccountSession(ownerUserId, firstAbort.signal);
+    const secondPromise = service.startAccountSession(ownerUserId, secondAbort.signal);
+
+    // Only one upstream Discord WebSocket should have been opened.
+    expect(remoteAuthClient.openGatewaySocket).toHaveBeenCalledTimes(1);
+
+    // First caller aborts (simulating React StrictMode unmount) while second stays live.
+    firstAbort.abort();
+    await expect(firstPromise).rejects.toThrow(ServiceUnavailableException);
+    expect(socket.closed).toBe(false);
+
+    // Handshake finishes and resolves cleanly for the live second caller.
+    releaseHello();
+    const ready = await secondPromise;
+    expect(ready.status).toBe('ready');
+    expect(ready.qrUrl).toMatch(/^https:\/\/discord\.com\/ra\//);
+  });
+
+  it('closes the upstream WebSocket immediately when all callers abort during handshake', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const socket = new MockRemoteAuthSocket();
+
+    const remoteAuthClient = {
+      openGatewaySocket: vi.fn().mockReturnValue(socket),
+      exchangeTicketForEncryptedToken: vi.fn(),
+    } as unknown as DiscordRemoteAuthClient;
+
+    const service = new RemoteAuthService(
+      remoteAuthClient,
+      {} as AccountsService,
+      createConfigStub(),
+    );
+    servicesToDestroy.push(service);
+
+    const abortController = new AbortController();
+    const startPromise = service.startAccountSession(ownerUserId, abortController.signal);
+    abortController.abort();
+
+    await expect(startPromise).rejects.toThrow(ServiceUnavailableException);
+    expect(socket.closed).toBe(true);
+  });
 });

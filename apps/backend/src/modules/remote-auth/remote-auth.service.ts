@@ -98,6 +98,8 @@ interface InternalRemoteAuthSession {
   terminalAt: number | null;
   cancelledByUser: boolean;
   readySettled: boolean;
+  startupWaiters: number;
+  readyPromise: Promise<RemoteAuthSessionResponse> | null;
   resolveReady: ((response: RemoteAuthSessionResponse) => void) | null;
   rejectReady: ((error: Error) => void) | null;
 }
@@ -165,11 +167,26 @@ export class RemoteAuthService implements OnModuleDestroy {
 
   /**
    * Starts a new QR-code Remote Auth session for the authenticated user,
-   * replacing any existing open session owned by that user, and resolves once
-   * Discord returns `pending_remote_init` with the scannable QR URL.
+   * coalescing concurrent in-flight handshakes for the same user (for example
+   * React StrictMode double-mounts or double-clicks), replacing any already-ready
+   * session owned by that user, and resolving once Discord returns
+   * `pending_remote_init` with the scannable QR URL.
    */
-  async startAccountSession(ownerUserId: Types.ObjectId): Promise<RemoteAuthSessionResponse> {
+  async startAccountSession(
+    ownerUserId: Types.ObjectId,
+    signal?: AbortSignal,
+  ): Promise<RemoteAuthSessionResponse> {
+    if (signal?.aborted) {
+      throw new ServiceUnavailableException('QR login request was cancelled before it started.');
+    }
+
     this.reapStaleSessions();
+
+    const connectingSession = this.findConnectingSessionForOwner(ownerUserId);
+    if (connectingSession) {
+      return this.awaitSessionReady(connectingSession, signal);
+    }
+
     this.cancelExistingSessionsForOwner(ownerUserId);
 
     if (this.countActiveSessions() >= this.maxConcurrentSessions) {
@@ -201,13 +218,15 @@ export class RemoteAuthService implements OnModuleDestroy {
       terminalAt: null,
       cancelledByUser: false,
       readySettled: false,
+      startupWaiters: 0,
+      readyPromise: null,
       resolveReady: null,
       rejectReady: null,
     };
 
     this.sessions.set(sessionId, session);
 
-    return new Promise<RemoteAuthSessionResponse>((resolve, reject) => {
+    const readyPromise = new Promise<RemoteAuthSessionResponse>((resolve, reject) => {
       const handshakeTimer = setTimeout(() => {
         if (session.readySettled) {
           return;
@@ -232,6 +251,7 @@ export class RemoteAuthService implements OnModuleDestroy {
         }
         session.readySettled = true;
         clearTimeout(handshakeTimer);
+        session.readyPromise = null;
         session.resolveReady = null;
         session.rejectReady = null;
         resolve(response);
@@ -243,6 +263,7 @@ export class RemoteAuthService implements OnModuleDestroy {
         }
         session.readySettled = true;
         clearTimeout(handshakeTimer);
+        session.readyPromise = null;
         session.resolveReady = null;
         session.rejectReady = null;
         this.sessions.delete(sessionId);
@@ -266,6 +287,101 @@ export class RemoteAuthService implements OnModuleDestroy {
 
       session.ws = socket;
       this.attachSocketListeners(session, socket);
+    });
+
+    // Prevent unhandled rejection warnings if all callers abort before settlement.
+    readyPromise.catch(() => {});
+    session.readyPromise = readyPromise;
+
+    return this.awaitSessionReady(session, signal);
+  }
+
+  private findConnectingSessionForOwner(
+    ownerUserId: Types.ObjectId,
+  ): InternalRemoteAuthSession | null {
+    for (const session of this.sessions.values()) {
+      if (
+        session.ownerUserId.equals(ownerUserId) &&
+        session.status === 'connecting' &&
+        !session.readySettled &&
+        session.readyPromise !== null
+      ) {
+        return session;
+      }
+    }
+    return null;
+  }
+
+  private awaitSessionReady(
+    session: InternalRemoteAuthSession,
+    signal?: AbortSignal,
+  ): Promise<RemoteAuthSessionResponse> {
+    const readyPromise = session.readyPromise;
+    if (!readyPromise) {
+      return Promise.resolve(this.toPublicResponse(session));
+    }
+
+    session.startupWaiters++;
+
+    if (!signal) {
+      return readyPromise.finally(() => {
+        session.startupWaiters = Math.max(0, session.startupWaiters - 1);
+      });
+    }
+
+    return new Promise<RemoteAuthSessionResponse>((resolve, reject) => {
+      let settled = false;
+
+      const onAbort = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        session.startupWaiters = Math.max(0, session.startupWaiters - 1);
+
+        if (
+          session.startupWaiters === 0 &&
+          session.status === 'connecting' &&
+          !session.readySettled
+        ) {
+          session.cancelledByUser = true;
+          this.destroySession(session, true);
+          this.sessions.delete(session.sessionId);
+        }
+
+        reject(
+          new ServiceUnavailableException('QR login request was cancelled before it finished.'),
+        );
+      };
+
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+
+      signal.addEventListener('abort', onAbort, { once: true });
+
+      readyPromise.then(
+        (response) => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          signal.removeEventListener('abort', onAbort);
+          session.startupWaiters = Math.max(0, session.startupWaiters - 1);
+          resolve(response);
+        },
+        (error: unknown) => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          signal.removeEventListener('abort', onAbort);
+          session.startupWaiters = Math.max(0, session.startupWaiters - 1);
+          reject(error instanceof Error ? error : new Error('QR login failed.'));
+        },
+      );
     });
   }
 
