@@ -7,8 +7,12 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DiscordQuestSchema, SnowflakeIdSchema, type DiscordQuest } from '@discord-utils/shared';
-import { z } from 'zod';
+import {
+  DiscordAccountProfileSchema,
+  parseDiscordQuestsPayload,
+  type DiscordAccountProfile,
+  type DiscordQuest,
+} from '@discord-utils/shared';
 import {
   extractDiscordDebugHeaders,
   formatLogPayload,
@@ -26,21 +30,7 @@ const DISCORD_USER_ME_URL = `${DISCORD_API_BASE}/users/@me`;
 const DISCORD_QUESTS_ME_URL = `${DISCORD_API_BASE}/quests/@me`;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-const DiscordAccountProfileSchema = z.object({
-  id: SnowflakeIdSchema,
-  username: z.string().min(1),
-  global_name: z.string().nullable().optional(),
-  discriminator: z.string().nullable().optional(),
-  avatar: z.string().nullable().optional(),
-  banner: z.string().nullable().optional(),
-  accent_color: z.number().int().nullable().optional(),
-});
-
-const RawQuestsEnvelopeSchema = z.object({
-  quests: z.array(z.unknown()),
-});
-
-export type DiscordAccountProfile = z.infer<typeof DiscordAccountProfileSchema>;
+export type { DiscordAccountProfile };
 
 /**
  * HTTP client for querying personal Discord account endpoints using a
@@ -177,27 +167,15 @@ export class DiscordAccountClient {
     }
 
     const payload: unknown = await response.json();
-    const envelope = RawQuestsEnvelopeSchema.safeParse(payload);
-    if (!envelope.success) {
+    const parsedPayload = parseDiscordQuestsPayload(payload);
+    if (!parsedPayload) {
       throw new ServiceUnavailableException('Received an unexpected quests payload from Discord.');
     }
 
-    const parsedQuests: DiscordQuest[] = [];
-    for (const [index, entry] of envelope.data.quests.entries()) {
-      const parsed = DiscordQuestSchema.safeParse(entry);
-      if (parsed.success) {
-        parsedQuests.push(parsed.data);
-      } else {
-        const issueSummary = parsed.error.issues
-          .slice(0, 5)
-          .map((issue) => `${issue.path.join('.') || '<root>'}:${issue.code}`)
-          .join(', ');
-        this.logger.warn(
-          `Skipped unrecognized quest entry at index ${index} from Discord API (${issueSummary})`,
-        );
-      }
+    for (const issue of parsedPayload.skippedIssues) {
+      this.logger.warn(`Skipped unrecognized quest entry at ${issue} from Discord API`);
     }
 
-    return parsedQuests;
+    return parsedPayload.quests;
   }
 }

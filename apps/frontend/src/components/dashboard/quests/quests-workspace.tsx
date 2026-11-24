@@ -7,6 +7,7 @@ import {
   normalizeDiscordQuest,
   type ConnectedAccountSummary,
   type NormalizedQuest,
+  type QuestExecutionMode,
   type QuestFilterCriteria,
   type QuestRewardCategory,
   type QuestSortOption,
@@ -14,8 +15,13 @@ import {
 } from '@discord-utils/shared';
 import { AddAccountGlyph, CloseCrossGlyph } from '@/components/icons/nav-icons';
 import { ApiClientError, fetchLiveQuests } from '@/lib/api-client';
+import { DiscordLocalError } from '@/lib/discord-local-client';
+import { useExecutionMode, writeExecutionMode } from '@/lib/execution-mode-storage';
+import { fetchQuestsForMode } from '@/lib/local-quest-runner';
+import { clearAllCachedLocalTokens } from '@/lib/local-token-store';
 import {
   buildQuestAccountKey,
+  cancelAllActiveQuestCompletions,
   hasCompletingQuestsForAccount,
   reconcileCompletedQuests,
   startQuestCompletion,
@@ -89,6 +95,7 @@ export function QuestsWorkspace() {
   );
 
   const completionState = useQuestCompletionStore();
+  const executionMode = useExecutionMode();
   const lastSeenNotificationIdRef = useRef<number>(completionState.lastNotification?.id ?? 0);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
   const [selectedQuestId, setSelectedQuestId] = useState<string | null>(null);
@@ -144,7 +151,7 @@ export function QuestsWorkspace() {
 
     const controller = new AbortController();
 
-    void fetchLiveQuests(accountId, controller.signal)
+    void fetchQuestsForMode(activeAccountSummary, executionMode, controller.signal)
       .then((response) => {
         if (response.source === 'discord' && response.account) {
           writeCachedLiveQuests(accountId, {
@@ -165,10 +172,14 @@ export function QuestsWorkspace() {
           return;
         }
         const message =
-          caught instanceof ApiClientError
+          caught instanceof DiscordLocalError || caught instanceof ApiClientError
             ? caught.message
-            : 'Could not reach the backend to fetch quests from Discord. Try again.';
-        const isAuthError = caught instanceof ApiClientError && caught.status === 401;
+            : executionMode === 'local'
+              ? 'Could not reach Discord directly from your browser. Try again or switch to Server Mode.'
+              : 'Could not reach the backend to fetch quests from Discord. Try again.';
+        const isAuthError =
+          (caught instanceof ApiClientError && caught.status === 401) ||
+          (caught instanceof DiscordLocalError && caught.isAuthError);
 
         if (isForced && readCachedLiveQuests(accountId)) {
           setToast({ message });
@@ -193,7 +204,7 @@ export function QuestsWorkspace() {
     return () => {
       controller.abort();
     };
-  }, [activeAccountSummary, forceRefresh, isLoadingAccounts]);
+  }, [activeAccountSummary, executionMode, forceRefresh, isLoadingAccounts]);
 
   const isLiveForActiveAccount = Boolean(
     activeAccountSummary && !previewStaticFallback && cachedEntry && normalizedCachedQuests,
@@ -203,10 +214,16 @@ export function QuestsWorkspace() {
     activeAccountSummary && hasCompletingQuestsForAccount(completionState, activeAccountSummary.id),
   );
 
-  // Poll live quest progress while one or more quests are actively completing
+  // In Server Mode, poll live quest progress while quests are actively completing
   // so long play quests show real Discord progress updating in place.
+  // In Local Mode, each browser progress/heartbeat tick patches the cache directly.
   useEffect(() => {
-    if (!activeAccountSummary || !isLiveForActiveAccount || !hasActiveCompletionForAccount) {
+    if (
+      executionMode !== 'server' ||
+      !activeAccountSummary ||
+      !isLiveForActiveAccount ||
+      !hasActiveCompletionForAccount
+    ) {
       return;
     }
 
@@ -238,7 +255,7 @@ export function QuestsWorkspace() {
       window.clearInterval(intervalId);
       activeController?.abort();
     };
-  }, [activeAccountSummary, hasActiveCompletionForAccount, isLiveForActiveAccount]);
+  }, [activeAccountSummary, executionMode, hasActiveCompletionForAccount, isLiveForActiveAccount]);
 
   useEffect(() => {
     const notification = completionState.lastNotification;
@@ -373,6 +390,37 @@ export function QuestsWorkspace() {
     }));
   }, [activeAccountSummary]);
 
+  const handleExecutionModeChange = useCallback(
+    (nextMode: QuestExecutionMode) => {
+      if (nextMode === executionMode) {
+        return;
+      }
+
+      writeExecutionMode(nextMode);
+      if (nextMode === 'server') {
+        cancelAllActiveQuestCompletions();
+        clearAllCachedLocalTokens();
+      }
+
+      setFetchError(null);
+      setPreviewStaticAccountId(null);
+      if (activeAccountSummary) {
+        setForceRefresh((current) => ({
+          accountId: activeAccountSummary.id,
+          nonce: (current?.nonce ?? 0) + 1,
+        }));
+      }
+
+      showToast({
+        message:
+          nextMode === 'local'
+            ? 'Local Mode enabled. Quest requests now run directly from your browser.'
+            : 'Server Mode enabled. In-memory browser tokens cleared.',
+      });
+    },
+    [activeAccountSummary, executionMode, showToast],
+  );
+
   const handleSortChange = useCallback(
     (nextSort: QuestSortOption) => {
       writeQuestPreferences({
@@ -436,12 +484,17 @@ export function QuestsWorkspace() {
         return;
       }
 
-      const started = startQuestCompletion(loadState.account.id, quest.id);
+      const started = startQuestCompletion(loadState.account.id, quest.id, executionMode);
       if (started) {
-        showToast({ message: `Completing ${quest.questName}...` });
+        showToast({
+          message:
+            executionMode === 'local'
+              ? `Completing ${quest.questName} locally in your browser...`
+              : `Completing ${quest.questName}...`,
+        });
       }
     },
-    [loadState, previewStaticFallback, showToast],
+    [executionMode, loadState, previewStaticFallback, showToast],
   );
 
   const handlePrimaryAction = useCallback(
@@ -517,6 +570,8 @@ export function QuestsWorkspace() {
         onRefresh={handleForceRefresh}
         showBackToLive={previewStaticFallback}
         onBackToLive={() => setPreviewStaticAccountId(null)}
+        executionMode={executionMode}
+        onExecutionModeChange={handleExecutionModeChange}
       />
 
       {!isLoadingAccounts && loadState.status === 'static' ? (
@@ -554,7 +609,7 @@ export function QuestsWorkspace() {
       ) : null}
 
       {loadState.status === 'loading' ? (
-        <QuestsLoadingSkeletonGrid account={loadState.account} />
+        <QuestsLoadingSkeletonGrid account={loadState.account} executionMode={executionMode} />
       ) : loadState.status === 'error' && !previewStaticFallback ? (
         <section
           role="alert"
@@ -572,6 +627,15 @@ export function QuestsWorkspace() {
                 className="h-9 cursor-pointer rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4]"
               >
                 Update token
+              </button>
+            ) : null}
+            {!loadState.isAuthError && executionMode === 'local' ? (
+              <button
+                type="button"
+                onClick={() => handleExecutionModeChange('server')}
+                className="h-9 cursor-pointer rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4]"
+              >
+                Switch to Server Mode
               </button>
             ) : null}
             <button
@@ -744,6 +808,7 @@ export function QuestsWorkspace() {
         progressState={selectedQuest ? resolveQuestProgress(selectedQuest) : 'available'}
         isCompleting={selectedQuest ? isQuestCompleting(selectedQuest.id) : false}
         liveAccountUsername={liveAccountUsername}
+        executionMode={executionMode}
         onClose={() => setSelectedQuestId(null)}
         onCompleteQuest={handleCompleteQuest}
         onConnectAccount={openAddAccountModal}
@@ -753,7 +818,13 @@ export function QuestsWorkspace() {
   );
 }
 
-function QuestsLoadingSkeletonGrid({ account }: { account: ConnectedAccountSummary }) {
+function QuestsLoadingSkeletonGrid({
+  account,
+  executionMode,
+}: {
+  account: ConnectedAccountSummary;
+  executionMode: QuestExecutionMode;
+}) {
   return (
     <div
       aria-busy="true"
@@ -762,7 +833,11 @@ function QuestsLoadingSkeletonGrid({ account }: { account: ConnectedAccountSumma
     >
       <div className="flex items-center gap-2.5 rounded-[11px] border border-white/[0.08] bg-[#111216] px-4 py-2.5 text-[13px] text-[#949ba4]">
         <UserAvatar user={account} size={24} />
-        <span>Fetching available quests from Discord for @{account.username}...</span>
+        <span>
+          {executionMode === 'local'
+            ? `Fetching available quests directly from Discord in your browser for @${account.username}...`
+            : `Fetching available quests from Discord for @${account.username}...`}
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">

@@ -21,13 +21,31 @@ export const ConnectedAccountSchema = ConnectedAccountSummarySchema.extend({
 });
 export type ConnectedAccount = z.infer<typeof ConnectedAccountSchema>;
 
+export const DiscordAccountProfileSchema = z.object({
+  id: SnowflakeIdSchema,
+  username: z.string().min(1),
+  global_name: z.string().nullable().optional(),
+  discriminator: z.string().nullable().optional(),
+  avatar: z.string().nullable().optional(),
+  banner: z.string().nullable().optional(),
+  accent_color: z.number().int().nullable().optional(),
+});
+export type DiscordAccountProfile = z.infer<typeof DiscordAccountProfileSchema>;
+
 export const AddConnectedAccountRequestSchema = z.object({
   token: z
     .string()
     .transform((value) => sanitizeDiscordTokenInput(value))
     .pipe(z.string().min(20, 'Enter a valid Discord account token.').max(512)),
+  verifiedProfile: DiscordAccountProfileSchema.optional(),
 });
 export type AddConnectedAccountRequest = z.infer<typeof AddConnectedAccountRequestSchema>;
+
+export const LocalAccountTokenResponseSchema = z.object({
+  account: ConnectedAccountSummarySchema,
+  token: z.string().min(1),
+});
+export type LocalAccountTokenResponse = z.infer<typeof LocalAccountTokenResponseSchema>;
 
 export const ConnectedAccountsListResponseSchema = z.object({
   accounts: z.array(ConnectedAccountSchema),

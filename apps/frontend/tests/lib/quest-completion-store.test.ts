@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api-client';
 import {
   buildQuestAccountKey,
+  cancelAllActiveQuestCompletions,
   getClientQuestCompletionSnapshot,
   getServerQuestCompletionSnapshot,
   hasCompletingQuestsForAccount,
@@ -15,6 +16,10 @@ import { readCachedLiveQuests } from '@/lib/quests-storage';
 
 const mockCompleteQuest = vi.fn();
 const mockFetchLiveQuests = vi.fn();
+const mockResolveLocalAccountToken = vi.fn();
+const mockCompleteQuestLocally = vi.fn();
+const mockFetchQuestsLocally = vi.fn();
+const mockClearCachedLocalToken = vi.fn();
 
 vi.mock('@/lib/api-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api-client')>();
@@ -22,6 +27,23 @@ vi.mock('@/lib/api-client', async (importOriginal) => {
     ...actual,
     completeQuest: (...args: unknown[]) => mockCompleteQuest(...args),
     fetchLiveQuests: (...args: unknown[]) => mockFetchLiveQuests(...args),
+  };
+});
+
+vi.mock('@/lib/local-token-store', () => ({
+  resolveLocalAccountToken: (...args: unknown[]) => mockResolveLocalAccountToken(...args),
+  clearCachedLocalToken: (...args: unknown[]) => mockClearCachedLocalToken(...args),
+}));
+
+vi.mock('@/lib/local-quest-runner', () => ({
+  completeQuestLocally: (...args: unknown[]) => mockCompleteQuestLocally(...args),
+}));
+
+vi.mock('@/lib/discord-local-client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/discord-local-client')>();
+  return {
+    ...actual,
+    fetchQuestsLocally: (...args: unknown[]) => mockFetchQuestsLocally(...args),
   };
 });
 
@@ -122,6 +144,10 @@ describe('quest-completion-store', () => {
     resetQuestCompletionStoreForTests();
     mockCompleteQuest.mockReset();
     mockFetchLiveQuests.mockReset();
+    mockResolveLocalAccountToken.mockReset();
+    mockCompleteQuestLocally.mockReset();
+    mockFetchQuestsLocally.mockReset();
+    mockClearCachedLocalToken.mockReset();
 
     const storage = createMemoryStorage();
     vi.stubGlobal('window', {
@@ -163,13 +189,17 @@ describe('quest-completion-store', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeQuestCompletion(listener);
 
-    const started = startQuestCompletion('acc-1', '1553154139435835392');
+    const started = startQuestCompletion('acc-1', '1553154139435835392', 'server');
     expect(started).toBe(true);
     expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
-    expect(mockCompleteQuest).toHaveBeenCalledWith('1553154139435835392', 'acc-1');
+    expect(mockCompleteQuest).toHaveBeenCalledWith(
+      '1553154139435835392',
+      'acc-1',
+      expect.any(AbortSignal),
+    );
 
     // Duplicate trigger for the same account + quest is ignored while running
-    expect(startQuestCompletion('acc-1', '1553154139435835392')).toBe(false);
+    expect(startQuestCompletion('acc-1', '1553154139435835392', 'server')).toBe(false);
     expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
 
     // Simulate navigating away from /dashboard/quests (component unmount)
@@ -215,7 +245,7 @@ describe('quest-completion-store', () => {
     });
     mockFetchLiveQuests.mockRejectedValue(new Error('Network offline'));
 
-    startQuestCompletion('acc-1', '1553154139435835392');
+    startQuestCompletion('acc-1', '1553154139435835392', 'server');
     const key = buildQuestAccountKey('acc-1', '1553154139435835392');
 
     await vi.waitFor(() => {
@@ -240,7 +270,7 @@ describe('quest-completion-store', () => {
       quests: [makeSampleQuest(null)],
     });
 
-    startQuestCompletion('acc-1', '1553154139435835392');
+    startQuestCompletion('acc-1', '1553154139435835392', 'server');
     const key = buildQuestAccountKey('acc-1', '1553154139435835392');
 
     await vi.waitFor(() => {
@@ -254,5 +284,62 @@ describe('quest-completion-store', () => {
         isError: true,
       });
     });
+  });
+
+  it('defaults to Local Mode, runs completion directly via local-quest-runner, and refreshes locally', async () => {
+    mockResolveLocalAccountToken.mockResolvedValue({
+      account: SAMPLE_ACCOUNT,
+      token: 'local-in-memory-token',
+    });
+    mockCompleteQuestLocally.mockResolvedValue({
+      questId: '1553154139435835392',
+      status: 'completed',
+      taskType: 'WATCH_VIDEO',
+      message: 'Completed the watch video quest.',
+    });
+    mockFetchQuestsLocally.mockResolvedValue([makeSampleQuest('2026-11-24T10:00:00.000Z')]);
+
+    const started = startQuestCompletion('acc-1', '1553154139435835392');
+    expect(started).toBe(true);
+
+    await vi.waitFor(() => {
+      const snapshot = getClientQuestCompletionSnapshot();
+      expect(snapshot.completingKeys.size).toBe(0);
+      expect(snapshot.lastNotification?.message).toBe('Completed the watch video quest.');
+    });
+
+    expect(mockCompleteQuest).not.toHaveBeenCalled();
+    expect(mockCompleteQuestLocally).toHaveBeenCalledWith(
+      'local-in-memory-token',
+      '1553154139435835392',
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+      }),
+    );
+
+    await vi.waitFor(() => {
+      const cached = readCachedLiveQuests('acc-1');
+      expect(cached?.quests[0]?.user_status?.completed_at).toBe('2026-11-24T10:00:00.000Z');
+    });
+  });
+
+  it('aborts in-flight completions when cancelAllActiveQuestCompletions is called', () => {
+    const deferred = createDeferred<{
+      questId: string;
+      status: 'completed';
+      taskType: string;
+      message: string;
+    }>();
+    mockResolveLocalAccountToken.mockResolvedValue({
+      account: SAMPLE_ACCOUNT,
+      token: 'local-in-memory-token',
+    });
+    mockCompleteQuestLocally.mockReturnValue(deferred.promise);
+
+    startQuestCompletion('acc-1', '1553154139435835392', 'local');
+    expect(getClientQuestCompletionSnapshot().completingKeys.size).toBe(1);
+
+    cancelAllActiveQuestCompletions();
+    expect(getClientQuestCompletionSnapshot().completingKeys.size).toBe(0);
   });
 });

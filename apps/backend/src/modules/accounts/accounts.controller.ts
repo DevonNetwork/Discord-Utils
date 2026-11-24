@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -24,6 +25,7 @@ import { Throttle } from '@nestjs/throttler';
 import type {
   AddConnectedAccountResponse,
   ConnectedAccountsListResponse,
+  LocalAccountTokenResponse,
   RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
 import type { FastifyRequest } from 'fastify';
@@ -70,7 +72,29 @@ export class AccountsController {
     @Body() body: AddConnectedAccountDto,
   ): Promise<AddConnectedAccountResponse> {
     const { user } = await this.authenticateRequest(request);
-    return this.accountsService.addAccount(user._id, body.token);
+    return this.accountsService.addAccount(user._id, body.token, undefined, body.verifiedProfile);
+  }
+
+  @Post(':id/local-token')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @Header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+  @Header('Pragma', 'no-cache')
+  @ApiOperation({
+    summary: 'Issue the decrypted Discord account token to browser memory for Local Mode',
+    description:
+      'Owner-authenticated, non-cacheable handoff used strictly when Local Mode is enabled so the user browser can query Discord Quests directly from its own IP. The client holds the token only in JavaScript memory and never persists it to browser storage.',
+  })
+  @ApiOkResponse({ description: 'Account summary and decrypted token for in-memory Local Mode' })
+  @ApiBadRequestResponse({ description: 'Invalid connected account identifier' })
+  @ApiNotFoundResponse({ description: 'Connected account not found' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid session' })
+  async issueLocalToken(
+    @Req() request: FastifyRequest,
+    @Param('id') id: string,
+  ): Promise<LocalAccountTokenResponse> {
+    const { user } = await this.authenticateRequest(request);
+    return this.accountsService.issueLocalToken(user._id, id);
   }
 
   @Post('deactivate')

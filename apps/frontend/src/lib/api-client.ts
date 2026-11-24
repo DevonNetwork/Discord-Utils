@@ -3,9 +3,11 @@ import {
   ApiErrorSchema,
   AuthMeResponseSchema,
   CancelRemoteAuthResponseSchema,
+  CompleteAchievementProxyResponseSchema,
   ConnectedAccountsListResponseSchema,
   HealthResponseSchema,
   LiveQuestsResponseSchema,
+  LocalAccountTokenResponseSchema,
   LogoutResponseSchema,
   QuestCompletionResponseSchema,
   RemoteAuthSessionResponseSchema,
@@ -13,9 +15,13 @@ import {
   type AddConnectedAccountResponse,
   type AuthMeResponse,
   type CancelRemoteAuthResponse,
+  type CompleteAchievementProxyRequest,
+  type CompleteAchievementProxyResponse,
   type ConnectedAccountsListResponse,
+  type DiscordAccountProfile,
   type HealthResponse,
   type LiveQuestsResponse,
+  type LocalAccountTokenResponse,
   type LogoutResponse,
   type QuestCompletionResponse,
   type RemoteAuthSessionResponse,
@@ -161,13 +167,29 @@ export async function fetchConnectedAccounts(
   return ConnectedAccountsListResponseSchema.parse(json);
 }
 
+export interface AddConnectedAccountOptions {
+  signal?: AbortSignal;
+  verifiedProfile?: DiscordAccountProfile;
+}
+
 /**
- * Verifies a user-supplied Discord account token on the backend and links the account.
+ * Verifies (or stores a browser-verified Local Mode profile for) a user-supplied
+ * Discord account token on the backend and links the account.
  */
 export async function addConnectedAccount(
   token: string,
-  signal?: AbortSignal,
+  signalOrOptions?: AbortSignal | AddConnectedAccountOptions,
 ): Promise<AddConnectedAccountResponse> {
+  const options: AddConnectedAccountOptions =
+    signalOrOptions && typeof (signalOrOptions as AbortSignal).aborted === 'boolean'
+      ? { signal: signalOrOptions as AbortSignal }
+      : ((signalOrOptions as AddConnectedAccountOptions | undefined) ?? {});
+
+  const body: { token: string; verifiedProfile?: DiscordAccountProfile } = { token };
+  if (options.verifiedProfile) {
+    body.verifiedProfile = options.verifiedProfile;
+  }
+
   const response = await fetch(`${getApiBaseUrl()}/accounts`, {
     method: 'POST',
     headers: {
@@ -176,8 +198,8 @@ export async function addConnectedAccount(
     },
     credentials: 'include',
     cache: 'no-store',
-    body: JSON.stringify({ token }),
-    signal,
+    body: JSON.stringify(body),
+    signal: options.signal,
   });
 
   if (!response.ok) {
@@ -189,6 +211,39 @@ export async function addConnectedAccount(
 
   const json: unknown = await response.json();
   return AddConnectedAccountResponseSchema.parse(json);
+}
+
+/**
+ * Fetches the decrypted Discord token for a connected account into browser memory
+ * strictly for Local Mode direct-to-Discord requests.
+ */
+export async function fetchLocalAccountToken(
+  accountId: string,
+  signal?: AbortSignal,
+): Promise<LocalAccountTokenResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/accounts/${encodeURIComponent(accountId)}/local-token`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to unlock account for Local Mode (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return LocalAccountTokenResponseSchema.parse(json);
 }
 
 /**
@@ -417,4 +472,42 @@ export async function completeQuest(
 
   const json: unknown = await response.json();
   return QuestCompletionResponseSchema.parse(json);
+}
+
+/**
+ * Relays a browser-obtained activity OAuth code and optional proxy ticket to the
+ * discordsays.com activity proxy for ACHIEVEMENT_IN_ACTIVITY quests in Local Mode.
+ */
+export async function completeAchievementProxy(
+  questId: string,
+  payload: CompleteAchievementProxyRequest,
+  signal?: AbortSignal,
+): Promise<CompleteAchievementProxyResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/quests/${encodeURIComponent(questId)}/achievement-proxy`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      credentials: 'include',
+      cache: 'no-store',
+      body: JSON.stringify(payload),
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to complete achievement quest proxy step (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return CompleteAchievementProxyResponseSchema.parse(json);
 }

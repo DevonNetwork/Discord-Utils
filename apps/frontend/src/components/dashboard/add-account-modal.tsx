@@ -9,6 +9,8 @@ import {
 import { DiscordQrPanel } from '@/components/auth/discord-qr-panel';
 import { CloseCrossGlyph } from '@/components/icons/nav-icons';
 import { ApiClientError } from '@/lib/api-client';
+import { DiscordLocalError } from '@/lib/discord-local-client';
+import { useExecutionMode } from '@/lib/execution-mode-storage';
 import { useDashboardAuth } from './dashboard-auth-context';
 
 type AddAccountTab = 'token' | 'qr';
@@ -29,6 +31,7 @@ interface AddAccountModalDialogProps {
 
 function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
   const { addAccountByToken, applyConnectedAccountResult } = useDashboardAuth();
+  const executionMode = useExecutionMode();
   const [activeTab, setActiveTab] = useState<AddAccountTab>('token');
   const [tokenInput, setTokenInput] = useState('');
   const [showToken, setShowToken] = useState(false);
@@ -74,10 +77,14 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
       setTokenInput('');
       onClose();
     } catch (caught: unknown) {
-      if (caught instanceof ApiClientError) {
+      if (caught instanceof DiscordLocalError || caught instanceof ApiClientError) {
         setError(caught.message);
       } else {
-        setError('Could not connect to the backend to verify your token. Try again.');
+        setError(
+          executionMode === 'local'
+            ? 'Could not verify your token directly from your browser. Try again or switch to Server Mode.'
+            : 'Could not connect to the backend to verify your token. Try again.',
+        );
       }
     } finally {
       setSubmitting(false);
@@ -241,8 +248,9 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               </div>
 
               <p className="text-[12px] leading-relaxed text-[#80848e]">
-                Tokens are verified directly with Discord, encrypted at rest on the backend, and
-                never logged or stored in your browser.
+                {executionMode === 'local'
+                  ? 'Local Mode is on: your token is verified directly from your browser using your own IP, encrypted at rest on the backend, and kept only in browser memory.'
+                  : 'Tokens are verified directly with Discord, encrypted at rest on the backend, and never logged or stored in your browser.'}
               </p>
             </div>
 

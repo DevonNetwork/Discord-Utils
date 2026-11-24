@@ -7,6 +7,8 @@ import {
   type ConnectedAccount as ConnectedAccountDto,
   type ConnectedAccountsListResponse,
   type ConnectedAccountSummary,
+  type DiscordAccountProfile,
+  type LocalAccountTokenResponse,
   type RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
 import { Types, type Model } from 'mongoose';
@@ -50,8 +52,12 @@ export class AccountsService {
     ownerUserId: Types.ObjectId,
     rawToken: string,
     now: Date = new Date(),
+    verifiedProfile?: DiscordAccountProfile,
   ): Promise<AddConnectedAccountResponse> {
-    const parsed = AddConnectedAccountRequestSchema.safeParse({ token: rawToken });
+    const parsed = AddConnectedAccountRequestSchema.safeParse({
+      token: rawToken,
+      verifiedProfile,
+    });
     if (!parsed.success) {
       throw new BadRequestException(
         parsed.error.issues[0]?.message ?? 'Enter a valid Discord account token.',
@@ -59,7 +65,9 @@ export class AccountsService {
     }
 
     const sanitizedToken = parsed.data.token;
-    const profile = await this.discordAccountClient.verifyTokenAndFetchProfile(sanitizedToken);
+    const profile =
+      parsed.data.verifiedProfile ??
+      (await this.discordAccountClient.verifyTokenAndFetchProfile(sanitizedToken));
     const encryptedToken = this.tokenCrypto.encrypt(sanitizedToken);
 
     const displayName = profile.global_name?.trim() || profile.username;
@@ -185,6 +193,22 @@ export class AccountsService {
       removedId: deleted._id.toString(),
       accounts: list.accounts,
       activeAccountId: list.activeAccountId,
+    };
+  }
+
+  async issueLocalToken(
+    ownerUserId: Types.ObjectId,
+    accountId: string,
+    now: Date = new Date(),
+  ): Promise<LocalAccountTokenResponse> {
+    const resolved = await this.resolveDecryptedAccount(ownerUserId, accountId, now);
+    if (!resolved) {
+      throw new NotFoundException('Connected account was not found.');
+    }
+
+    return {
+      account: resolved.account,
+      token: resolved.token,
     };
   }
 

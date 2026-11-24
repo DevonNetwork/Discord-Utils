@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   AddConnectedAccountRequestSchema,
   ConnectedAccountsListResponseSchema,
+  DiscordAccountProfileSchema,
+  LocalAccountTokenResponseSchema,
   sanitizeDiscordTokenInput,
 } from './accounts';
 
@@ -50,6 +52,43 @@ describe('connected accounts shared schemas and helpers', () => {
           lastUsedAt: null,
         },
       ],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it('accepts an optional browser-verified Discord profile in AddConnectedAccountRequestSchema', () => {
+    const profile = DiscordAccountProfileSchema.parse({
+      id: '175928847299117063',
+      username: 'devon',
+      global_name: 'Devon',
+      discriminator: '0',
+      avatar: 'abc123',
+      banner: null,
+      accent_color: 0x5865f2,
+    });
+
+    const parsed = AddConnectedAccountRequestSchema.safeParse({
+      token: 'sample.discord.token.value.1234567890',
+      verifiedProfile: profile,
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.verifiedProfile?.id).toBe('175928847299117063');
+    }
+  });
+
+  it('validates LocalAccountTokenResponseSchema for in-memory Local Mode handoff', () => {
+    const parsed = LocalAccountTokenResponseSchema.safeParse({
+      account: {
+        id: '660000000000000000000001',
+        discordId: '175928847299117063',
+        username: 'devon',
+        globalName: 'Devon',
+        displayName: 'Devon',
+        avatar: null,
+        avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      },
+      token: 'sample.discord.token.value.1234567890',
     });
     expect(parsed.success).toBe(true);
   });

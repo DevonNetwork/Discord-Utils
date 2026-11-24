@@ -8,10 +8,24 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  resolveQuestTaskType,
-  type DiscordQuest,
+  buildQuestCompletionResponse,
+  HEARTBEAT_INTERVAL_MS,
+  HEARTBEAT_STALL_TIMEOUT_MS,
+  MAX_CONSECUTIVE_HEARTBEAT_ERRORS,
+  MAX_CONSECUTIVE_VIDEO_BAD_REQUESTS,
+  resolveExistingQuestProgress,
+  resolveFallbackQuestEnrollOptions,
+  resolveQuestCompletionTask,
+  VIDEO_BAD_REQUEST_BACKOFF_MS,
+  VIDEO_MAX_FUTURE_SECONDS,
+  VIDEO_STEP_DELAY_MS,
+  VIDEO_STEP_MAX_SECONDS,
+  VIDEO_STEP_MIN_SECONDS,
+  type CompleteAchievementProxyRequest,
   type DiscordQuestUserStatus,
   type QuestCompletionResponse,
+  type QuestCompletionTask,
+  type QuestEnrollOptions,
 } from '@discord-utils/shared';
 import type { Types } from 'mongoose';
 import { isDevLogMode } from '../../common/logging/log-utils';
@@ -19,152 +33,7 @@ import type { AppEnv } from '../../config/env.validation';
 import { AccountsService } from '../accounts/accounts.service';
 import { DiscordAccountClient } from '../accounts/discord-account.client';
 import { getDiscordServerNowMs } from '../accounts/discord-desktop-headers';
-import { QuestCompletionClient, type EnrollQuestOptions } from './quest-completion.client';
-
-type CompletionKind = 'watch' | 'play' | 'achievement';
-
-interface CompletionTask {
-  type: string;
-  kind: CompletionKind;
-  target: number;
-  applicationId: string | null;
-  applicationName: string | null;
-}
-
-const VIDEO_STEP_MIN_SECONDS = 6;
-const VIDEO_STEP_MAX_SECONDS = 8;
-const VIDEO_STEP_DELAY_MS = 250;
-// Discord rejects video-progress timestamps that exceed elapsed time since
-// enrollment by more than ~10 seconds. Keep a 1s safety buffer below that cap.
-const VIDEO_MAX_FUTURE_SECONDS = 9;
-const VIDEO_BAD_REQUEST_BACKOFF_MS = 2_000;
-const MAX_CONSECUTIVE_VIDEO_BAD_REQUESTS = 10;
-// Matching the working Discord-Quests-Bot: heartbeats every 30s, with an 8
-// minute no-progress stall timeout and a bounded number of consecutive errors.
-const HEARTBEAT_INTERVAL_MS = 30_000;
-const HEARTBEAT_STALL_TIMEOUT_MS = 8 * 60_000;
-const MAX_CONSECUTIVE_HEARTBEAT_ERRORS = 5;
-const QUEST_HOME_DESKTOP_LOCATION = 11;
-const QUEST_HOME_MOBILE_LOCATION = 24;
-
-const TASK_PRIORITY: Record<string, number> = {
-  WATCH_VIDEO: 1,
-  WATCH_VIDEO_ON_MOBILE: 2,
-  PLAY_ON_DESKTOP: 3,
-  PLAY_ACTIVITY: 4,
-  PLAY_ON_XBOX: 5,
-  PLAY_ON_PLAYSTATION: 6,
-  ACHIEVEMENT_IN_ACTIVITY: 7,
-};
-
-function getCompletionKind(type: string): CompletionKind | null {
-  if (type === 'WATCH_VIDEO' || type === 'WATCH_VIDEO_ON_MOBILE') {
-    return 'watch';
-  }
-  if (
-    type === 'PLAY_ON_DESKTOP' ||
-    type === 'PLAY_ON_XBOX' ||
-    type === 'PLAY_ON_PLAYSTATION' ||
-    type === 'PLAY_ACTIVITY'
-  ) {
-    return 'play';
-  }
-  if (type === 'ACHIEVEMENT_IN_ACTIVITY') {
-    return 'achievement';
-  }
-  return null;
-}
-
-function resolveCompletionTask(quest: DiscordQuest): CompletionTask | null {
-  const config = quest.config.task_config_v2 ?? quest.config.task_config;
-  if (!config) {
-    return null;
-  }
-
-  const entries = Object.entries(config.tasks);
-  // Questify skips multi-task "and" quests because completing one task cannot satisfy them.
-  if (config.join_operator === 'and' && entries.length > 1) {
-    return null;
-  }
-
-  const candidates: Array<{ priority: number; task: CompletionTask }> = [];
-  for (const [key, task] of entries) {
-    const resolvedType = resolveQuestTaskType(key, task);
-    const kind = getCompletionKind(resolvedType);
-    if (kind) {
-      candidates.push({
-        priority: TASK_PRIORITY[resolvedType] ?? 99,
-        task: {
-          type: resolvedType,
-          kind,
-          target: task.target,
-          applicationId: task.applications?.[0]?.id ?? quest.config.application?.id ?? null,
-          applicationName: quest.config.application?.name ?? null,
-        },
-      });
-    }
-  }
-
-  candidates.sort((left, right) => left.priority - right.priority);
-  return candidates[0]?.task ?? null;
-}
-
-function resolveExistingProgress(
-  userStatus: DiscordQuestUserStatus | null | undefined,
-  taskType: string,
-): number {
-  const taskValue = userStatus?.progress?.[taskType]?.value;
-  if (typeof taskValue === 'number' && Number.isFinite(taskValue) && taskValue > 0) {
-    return taskValue;
-  }
-  const streamSeconds = userStatus?.stream_progress_seconds;
-  if (typeof streamSeconds === 'number' && Number.isFinite(streamSeconds) && streamSeconds > 0) {
-    return streamSeconds;
-  }
-  return 0;
-}
-
-function resolveFallbackEnrollOptions(
-  quest: DiscordQuest,
-  task: CompletionTask,
-): EnrollQuestOptions | null {
-  const numericSurface = (quest.targeted_content ?? []).find(
-    (entry): entry is number => typeof entry === 'number' && Number.isInteger(entry) && entry > 0,
-  );
-  const trafficMetadataSealed = quest.traffic_metadata_sealed ?? null;
-
-  if (numericSurface !== undefined) {
-    return {
-      location: numericSurface,
-      isTargeted: true,
-      trafficMetadataSealed,
-    };
-  }
-  if (task.type === 'WATCH_VIDEO_ON_MOBILE') {
-    return {
-      location: QUEST_HOME_MOBILE_LOCATION,
-      isTargeted: false,
-      trafficMetadataSealed,
-    };
-  }
-  if (trafficMetadataSealed) {
-    return {
-      location: QUEST_HOME_DESKTOP_LOCATION,
-      isTargeted: true,
-      trafficMetadataSealed,
-    };
-  }
-  return null;
-}
-
-function responseFor(
-  questId: string,
-  status: QuestCompletionResponse['status'],
-  taskType: string,
-  message: string,
-): QuestCompletionResponse {
-  return { questId, status, taskType, message };
-}
+import { QuestCompletionClient } from './quest-completion.client';
 
 /**
  * Completes a quest with the same flow as the Equicord Questify plugin: ensure
@@ -212,9 +81,9 @@ export class QuestCompletionService {
       throw new NotFoundException('That quest is no longer available for this account.');
     }
 
-    const task = resolveCompletionTask(quest);
+    const task = resolveQuestCompletionTask(quest);
     if (!task) {
-      return responseFor(
+      return buildQuestCompletionResponse(
         questId,
         'unsupported',
         'unknown',
@@ -223,7 +92,7 @@ export class QuestCompletionService {
     }
 
     if (quest.preview) {
-      return responseFor(
+      return buildQuestCompletionResponse(
         questId,
         'failed',
         task.type,
@@ -232,7 +101,7 @@ export class QuestCompletionService {
     }
 
     if (quest.user_status?.completed_at) {
-      return responseFor(
+      return buildQuestCompletionResponse(
         questId,
         'already_completed',
         task.type,
@@ -248,7 +117,7 @@ export class QuestCompletionService {
 
     let currentStatus = quest.user_status;
     if (!currentStatus?.enrolled_at) {
-      const enrollOptions: EnrollQuestOptions = {
+      const enrollOptions: QuestEnrollOptions = {
         trafficMetadataSealed: quest.traffic_metadata_sealed ?? null,
       };
       try {
@@ -257,7 +126,9 @@ export class QuestCompletionService {
           currentStatus;
       } catch (error: unknown) {
         const fallbackOptions =
-          error instanceof NotFoundException ? resolveFallbackEnrollOptions(quest, task) : null;
+          error instanceof NotFoundException
+            ? resolveFallbackQuestEnrollOptions(quest, task)
+            : null;
         if (!fallbackOptions) {
           throw error;
         }
@@ -272,7 +143,7 @@ export class QuestCompletionService {
       }
 
       if (currentStatus?.completed_at) {
-        return responseFor(
+        return buildQuestCompletionResponse(
           questId,
           'already_completed',
           task.type,
@@ -281,7 +152,7 @@ export class QuestCompletionService {
       }
     }
 
-    const initialProgress = resolveExistingProgress(currentStatus, task.type);
+    const initialProgress = resolveExistingQuestProgress(currentStatus, task.type);
     const parsedEnrolledAtMs = currentStatus?.enrolled_at
       ? Date.parse(currentStatus.enrolled_at)
       : Number.NaN;
@@ -296,7 +167,7 @@ export class QuestCompletionService {
       enrolledAtMs,
     );
     if (!completed) {
-      return responseFor(
+      return buildQuestCompletionResponse(
         questId,
         'failed',
         task.type,
@@ -304,7 +175,7 @@ export class QuestCompletionService {
       );
     }
 
-    return responseFor(
+    return buildQuestCompletionResponse(
       questId,
       'completed',
       task.type,
@@ -312,10 +183,23 @@ export class QuestCompletionService {
     );
   }
 
+  completeAchievementViaProxy(
+    questId: string,
+    payload: CompleteAchievementProxyRequest,
+  ): Promise<boolean> {
+    return this.completionClient.completeAchievementQuest({
+      applicationId: payload.applicationId,
+      authCode: payload.authCode,
+      progress: payload.progress,
+      questId,
+      proxyTicket: payload.proxyTicket,
+    });
+  }
+
   private async runTask(
     token: string,
     questId: string,
-    task: CompletionTask,
+    task: QuestCompletionTask,
     initialProgress: number,
     enrolledAtMs: number,
   ): Promise<boolean> {
@@ -337,7 +221,7 @@ export class QuestCompletionService {
   private async runWatchTask(
     token: string,
     questId: string,
-    task: CompletionTask,
+    task: QuestCompletionTask,
     initialProgress: number,
     enrolledAtMs: number,
   ): Promise<boolean> {
@@ -406,7 +290,7 @@ export class QuestCompletionService {
   private async runPlayTask(
     token: string,
     questId: string,
-    task: CompletionTask,
+    task: QuestCompletionTask,
     initialProgress: number,
   ): Promise<boolean> {
     let progress = Math.max(0, initialProgress);
@@ -467,7 +351,7 @@ export class QuestCompletionService {
   private async runAchievementTask(
     token: string,
     questId: string,
-    task: CompletionTask,
+    task: QuestCompletionTask,
   ): Promise<boolean> {
     if (!task.applicationId) {
       return false;

@@ -26,6 +26,17 @@ import {
   logoutCurrentSession,
   removeConnectedAccount,
 } from '@/lib/api-client';
+import { verifyTokenLocally } from '@/lib/discord-local-client';
+import { getClientExecutionModeSnapshot } from '@/lib/execution-mode-storage';
+import {
+  clearAllCachedLocalTokens,
+  clearCachedLocalToken,
+  setCachedLocalToken,
+} from '@/lib/local-token-store';
+import {
+  cancelAllActiveQuestCompletions,
+  cancelQuestCompletionsForAccount,
+} from '@/lib/quest-completion-store';
 import { clearCachedLiveQuests } from '@/lib/quests-storage';
 
 export type DashboardAuthStatus =
@@ -100,6 +111,8 @@ export function useDashboardSessionLoader() {
     setIsLoggingOut(true);
 
     try {
+      cancelAllActiveQuestCompletions();
+      clearAllCachedLocalTokens();
       await logoutCurrentSession();
       router.replace('/login');
     } catch {
@@ -182,7 +195,29 @@ export function DashboardAuthProvider({
   const addAccountByToken = useCallback(async (token: string): Promise<ConnectedAccount> => {
     setIsMutatingAccount(true);
     try {
-      const response = await addConnectedAccount(token);
+      const mode = getClientExecutionModeSnapshot();
+      const response =
+        mode === 'local'
+          ? await addConnectedAccount(token, {
+              verifiedProfile: await verifyTokenLocally(token),
+            })
+          : await addConnectedAccount(token);
+
+      if (mode === 'local') {
+        setCachedLocalToken(
+          {
+            id: response.account.id,
+            discordId: response.account.discordId,
+            username: response.account.username,
+            globalName: response.account.globalName,
+            displayName: response.account.displayName,
+            avatar: response.account.avatar,
+            avatarUrl: response.account.avatarUrl,
+          },
+          token,
+        );
+      }
+
       setConnectedAccounts(response.accounts);
       setActiveAccountId(response.activeAccountId);
       return response.account;
@@ -221,6 +256,8 @@ export function DashboardAuthProvider({
   const disconnectAccount = useCallback(async (accountId: string): Promise<void> => {
     setIsMutatingAccount(true);
     try {
+      cancelQuestCompletionsForAccount(accountId);
+      clearCachedLocalToken(accountId);
       const response = await removeConnectedAccount(accountId);
       clearCachedLiveQuests(accountId);
       setConnectedAccounts(response.accounts);

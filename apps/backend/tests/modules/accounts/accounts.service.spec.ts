@@ -207,4 +207,111 @@ describe('AccountsService', () => {
     const resolved = await service.resolveDecryptedAccount(ownerUserId, undefined, now);
     expect(resolved).toBeNull();
   });
+
+  it('saves a Local Mode browser-verified profile without calling Discord from the backend', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+    const now = new Date('2026-11-24T12:00:00.000Z');
+
+    const storedDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      username: 'local_user',
+      globalName: 'Local User',
+      displayName: 'Local User',
+      avatar: 'hash123',
+      avatarUrl: 'https://cdn.discordapp.com/avatars/175928847299117063/hash123.png?size=128',
+      banner: null,
+      accentColor: 0x5865f2,
+      encryptedToken: 'v1:iv:tag:ciphertext',
+      isActive: true,
+      addedAt: now,
+      lastUsedAt: now,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      updateMany: vi
+        .fn()
+        .mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 0 }) }),
+      findOneAndUpdate: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(storedDoc) }),
+      find: vi.fn().mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          exec: vi.fn().mockResolvedValue([storedDoc]),
+        }),
+      }),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const tokenCrypto = {
+      encrypt: vi.fn().mockReturnValue('v1:iv:tag:ciphertext'),
+      decrypt: vi.fn(),
+    } as unknown as TokenCryptoService;
+
+    const discordClient = {
+      verifyTokenAndFetchProfile: vi.fn(),
+    } as unknown as DiscordAccountClient;
+
+    const service = new AccountsService(model, tokenCrypto, discordClient);
+    const result = await service.addAccount(
+      ownerUserId,
+      'local.discord.token.value.1234567890',
+      now,
+      {
+        id: '175928847299117063',
+        username: 'local_user',
+        global_name: 'Local User',
+        discriminator: '0',
+        avatar: 'hash123',
+        banner: null,
+        accent_color: 0x5865f2,
+      },
+    );
+
+    expect(discordClient.verifyTokenAndFetchProfile).not.toHaveBeenCalled();
+    expect(tokenCrypto.encrypt).toHaveBeenCalledWith('local.discord.token.value.1234567890');
+    expect(result.account.username).toBe('local_user');
+  });
+
+  it('issues decrypted local token only for accounts owned by the caller', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+    const now = new Date('2026-11-24T12:30:00.000Z');
+
+    const storedDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      username: 'local_user',
+      globalName: 'Local User',
+      displayName: 'Local User',
+      avatar: null,
+      avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      encryptedToken: 'v1:iv:tag:secret',
+      isActive: true,
+      addedAt: now,
+      lastUsedAt: null,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      findOne: vi
+        .fn()
+        .mockReturnValueOnce({ exec: vi.fn().mockResolvedValue(storedDoc) })
+        .mockReturnValueOnce({ exec: vi.fn().mockResolvedValue(null) }),
+      updateOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) }),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const tokenCrypto = {
+      decrypt: vi.fn().mockReturnValue('decrypted-local-token'),
+    } as unknown as TokenCryptoService;
+
+    const service = new AccountsService(model, tokenCrypto, {} as DiscordAccountClient);
+
+    const issued = await service.issueLocalToken(ownerUserId, accountId.toString(), now);
+    expect(issued.token).toBe('decrypted-local-token');
+    expect(issued.account.id).toBe(accountId.toString());
+
+    await expect(
+      service.issueLocalToken(ownerUserId, new Types.ObjectId().toString(), now),
+    ).rejects.toThrow(NotFoundException);
+  });
 });

@@ -1,5 +1,16 @@
 import type {} from '@fastify/cookie';
-import { BadRequestException, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   ApiBadRequestResponse,
@@ -13,7 +24,9 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import {
+  CompleteAchievementProxyRequestSchema,
   SnowflakeIdSchema,
+  type CompleteAchievementProxyResponse,
   type LiveQuestsResponse,
   type QuestCompletionResponse,
 } from '@discord-utils/shared';
@@ -21,6 +34,7 @@ import type { FastifyRequest } from 'fastify';
 import { extractClientIp } from '../../common/http/client-ip';
 import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from '../auth/auth.service';
+import { CompleteAchievementProxyDto } from './dto/complete-achievement-proxy.dto';
 import { QuestCompletionService } from './quest-completion.service';
 import { QuestsService } from './quests.service';
 
@@ -98,5 +112,47 @@ export class QuestsController {
       parsedQuestId.data,
       accountId,
     );
+  }
+
+  @Post(':questId/achievement-proxy')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60_000, limit: 15 } })
+  @ApiOperation({
+    summary: 'Relay activity achievement quest progress for Local Mode',
+    description:
+      'Forwards a browser-obtained activity OAuth authorization code and optional proxy ticket to the discordsays.com activity proxy without receiving or using the user Discord account token.',
+  })
+  @ApiParam({ name: 'questId', description: 'Discord quest snowflake ID' })
+  @ApiOkResponse({ description: 'Activity proxy completion result' })
+  @ApiBadRequestResponse({ description: 'Invalid quest ID or achievement proxy payload' })
+  @ApiUnauthorizedResponse({ description: 'Invalid session' })
+  async completeAchievementProxy(
+    @Req() request: FastifyRequest,
+    @Param('questId') questId: string,
+    @Body() body: CompleteAchievementProxyDto,
+  ): Promise<CompleteAchievementProxyResponse> {
+    const parsedQuestId = SnowflakeIdSchema.safeParse(questId);
+    if (!parsedQuestId.success) {
+      throw new BadRequestException('Invalid quest identifier.');
+    }
+
+    const parsedBody = CompleteAchievementProxyRequestSchema.safeParse(body);
+    if (!parsedBody.success) {
+      throw new BadRequestException(
+        parsedBody.error.issues[0]?.message ?? 'Invalid achievement proxy payload.',
+      );
+    }
+
+    const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
+    const rawToken = request.cookies?.[sessionCookieName];
+    const clientIp = extractClientIp(request);
+
+    await this.authService.resolveAuthenticatedContext(rawToken, clientIp);
+    const completed = await this.questCompletionService.completeAchievementViaProxy(
+      parsedQuestId.data,
+      parsedBody.data,
+    );
+
+    return { completed };
   }
 }

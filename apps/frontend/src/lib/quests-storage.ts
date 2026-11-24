@@ -6,6 +6,7 @@ import {
   QuestTaskCategorySchema,
   type ConnectedAccountSummary,
   type DiscordQuest,
+  type DiscordQuestUserStatus,
   type QuestRewardCategory,
   type QuestSortOption,
   type QuestTaskCategory,
@@ -217,6 +218,48 @@ export function writeCachedLiveQuests(
   for (const listener of questsCacheListeners) {
     listener();
   }
+}
+
+export function patchCachedQuestUserStatus(
+  accountId: string,
+  questId: string,
+  userStatus: DiscordQuestUserStatus,
+  nowMs: number = Date.now(),
+): void {
+  const existing = getFreshCachedQuestsFromStore(getClientQuestsCacheSnapshot(), accountId, nowMs);
+  if (!existing) {
+    return;
+  }
+
+  let matched = false;
+  const updatedQuests = existing.quests.map((quest) => {
+    if (quest.id !== questId) {
+      return quest;
+    }
+    matched = true;
+    return {
+      ...quest,
+      user_status: {
+        ...quest.user_status,
+        ...userStatus,
+        progress: userStatus.progress ?? quest.user_status?.progress ?? null,
+      },
+    };
+  });
+
+  if (!matched) {
+    return;
+  }
+
+  writeCachedLiveQuests(
+    accountId,
+    {
+      account: existing.account,
+      fetchedAt: new Date(nowMs).toISOString(),
+      quests: updatedQuests,
+    },
+    nowMs,
+  );
 }
 
 export function clearCachedLiveQuests(accountId?: string): void {

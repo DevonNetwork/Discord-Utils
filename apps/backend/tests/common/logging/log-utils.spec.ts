@@ -22,6 +22,8 @@ describe('log-utils', () => {
     const sanitized = sanitizeForLog({
       questId: '123',
       token: 'super-secret-token',
+      authCode: 'oauth-secret-code',
+      proxyTicket: 'ticket-secret',
       nested: {
         authorization: 'Bearer abc',
         access_token: 'xyz',
@@ -32,6 +34,8 @@ describe('log-utils', () => {
     expect(sanitized).toEqual({
       questId: '123',
       token: '[REDACTED]',
+      authCode: '[REDACTED]',
+      proxyTicket: '[REDACTED]',
       nested: {
         authorization: '[REDACTED]',
         access_token: '[REDACTED]',

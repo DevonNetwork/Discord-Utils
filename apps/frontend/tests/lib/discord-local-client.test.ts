@@ -1,0 +1,209 @@
+import { DiscordQuestRewardType } from '@discord-utils/shared';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import {
+  buildBrowserDiscordHeaders,
+  DiscordLocalError,
+  enrollQuestLocally,
+  fetchQuestsLocally,
+  reportVideoProgressLocally,
+  requestApplicationAuthCodeLocally,
+  requestProxyTicketLocally,
+  resetLocalDiscordClientStateForTests,
+  sendHeartbeatLocally,
+  verifyTokenLocally,
+} from '@/lib/discord-local-client';
+
+const QUEST_ID = '1553154139435835392';
+const APP_ID = '545364944258990091';
+const TOKEN = 'sample.local.discord.token.1234567890';
+
+function makeRawQuest() {
+  return {
+    id: QUEST_ID,
+    config: {
+      id: QUEST_ID,
+      config_version: 2,
+      starts_at: '2026-10-14T17:00:00+00:00',
+      expires_at: '2026-11-29T00:00:00+00:00',
+      features: [],
+      application: { id: APP_ID, name: 'Test Game' },
+      assets: {},
+      colors: { primary: '#5865F2', secondary: '#111216' },
+      messages: { quest_name: 'Test Quest', game_title: 'Test Game' },
+      task_config_v2: {
+        tasks: {
+          WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 30 },
+        },
+        join_operator: 'or',
+      },
+      rewards_config: {
+        assignment_method: 1,
+        rewards: [
+          {
+            type: DiscordQuestRewardType.VIRTUAL_CURRENCY,
+            messages: { name: '200 Orbs' },
+            orb_quantity: 200,
+          },
+        ],
+        platforms: [],
+      },
+    },
+    user_status: null,
+    targeted_content: [],
+    preview: false,
+  };
+}
+
+describe('discord-local-client', () => {
+  let fetchMock: Mock<typeof fetch>;
+
+  beforeEach(() => {
+    resetLocalDiscordClientStateForTests();
+    fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('builds CORS-safe headers without forbidden browser headers and with base64 super properties', () => {
+    const headers = buildBrowserDiscordHeaders(TOKEN, { includeContentType: false });
+
+    expect(headers.Authorization).toBe(TOKEN);
+    expect(headers['Content-Type']).toBeUndefined();
+    expect(headers['X-Discord-Locale']).toBeTruthy();
+    expect(headers['X-Discord-Timezone']).toBeTruthy();
+    expect(headers['X-Super-Properties']).toBeTruthy();
+    // Forbidden Fetch headers must not be set manually.
+    expect(headers.Origin).toBeUndefined();
+    expect(headers.Referer).toBeUndefined();
+    expect(headers['User-Agent']).toBeUndefined();
+
+    const decoded = JSON.parse(
+      Buffer.from(headers['X-Super-Properties'] ?? '', 'base64').toString('utf8'),
+    ) as Record<string, unknown>;
+    expect(decoded.browser).toBe('Discord Client');
+    expect(decoded.release_channel).toBe('stable');
+  });
+
+  it('verifies a token directly against Discord /users/@me with credentials omitted', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        id: '175928847299117063',
+        username: 'devon',
+        global_name: 'Devon',
+        discriminator: '0',
+        avatar: 'abc',
+        banner: null,
+        accent_color: 0x5865f2,
+      }),
+    );
+
+    const profile = await verifyTokenLocally(TOKEN);
+
+    expect(profile.username).toBe('devon');
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe('https://discord.com/api/v9/users/@me');
+    expect(init?.credentials).toBe('omit');
+    expect(init?.cache).toBe('no-store');
+  });
+
+  it('fetches quests directly from /quests/@me and skips unrecognized entries', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        quests: [makeRawQuest(), { malformed: true }],
+      }),
+    );
+
+    const quests = await fetchQuestsLocally(TOKEN);
+    expect(quests).toHaveLength(1);
+    expect(quests[0]?.id).toBe(QUEST_ID);
+  });
+
+  it('throws DiscordLocalError with isAuthError on 401 and handles 404 expired quests', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }),
+    );
+    await expect(fetchQuestsLocally(TOKEN)).rejects.toMatchObject({
+      name: 'DiscordLocalError',
+      status: 401,
+      isAuthError: true,
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ code: 260017, message: 'Quest expired' }, { status: 404 }),
+    );
+    await expect(enrollQuestLocally(TOKEN, QUEST_ID)).rejects.toMatchObject({
+      name: 'DiscordLocalError',
+      status: 404,
+      code: 260017,
+      isNotFound: true,
+    });
+  });
+
+  it('sends video progress, resolves executable paths for heartbeats, and exchanges oauth/proxy tickets', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          user_status: {
+            quest_id: QUEST_ID,
+            progress: { WATCH_VIDEO: { value: 12 } },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json([
+          {
+            executables: [{ name: '>win64/testgame.exe', os: 'win32', is_launcher: false }],
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          user_status: {
+            quest_id: QUEST_ID,
+            stream_progress_seconds: 30,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          location: 'https://example.com/cb?code=AuthCode789',
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ ticket: 'proxy-ticket-xyz' }));
+
+    const videoStatus = await reportVideoProgressLocally(TOKEN, QUEST_ID, 12);
+    expect(videoStatus?.progress?.WATCH_VIDEO?.value).toBe(12);
+
+    const beatStatus = await sendHeartbeatLocally(TOKEN, QUEST_ID, {
+      applicationId: APP_ID,
+      applicationName: 'Test Game',
+      terminal: false,
+    });
+    expect(beatStatus?.stream_progress_seconds).toBe(30);
+    const heartbeatBody = JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body ?? '{}')) as {
+      executable_path?: string;
+    };
+    expect(heartbeatBody.executable_path).toBe('win64/testgame.exe');
+
+    const authCode = await requestApplicationAuthCodeLocally(TOKEN, APP_ID);
+    expect(authCode).toBe('AuthCode789');
+
+    const proxyTicket = await requestProxyTicketLocally(TOKEN, APP_ID);
+    expect(proxyTicket).toBe('proxy-ticket-xyz');
+  });
+
+  it('maps network errors to DiscordLocalError without leaking tokens', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    try {
+      await fetchQuestsLocally(TOKEN);
+      expect.fail('Expected fetchQuestsLocally to reject');
+    } catch (caught: unknown) {
+      expect(caught).toBeInstanceOf(DiscordLocalError);
+      expect((caught as DiscordLocalError).message).not.toContain(TOKEN);
+    }
+  });
+});

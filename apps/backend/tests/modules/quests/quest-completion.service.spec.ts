@@ -346,4 +346,24 @@ describe('QuestCompletionService', () => {
     expect(result.status).toBe('completed');
     vi.restoreAllMocks();
   });
+
+  it('delegates Local Mode achievement proxy relay without needing a Discord account token', async () => {
+    vi.mocked(completionClient.completeAchievementQuest).mockResolvedValue(true);
+
+    const completed = await service.completeAchievementViaProxy(QUEST_ID, {
+      applicationId: APP_ID,
+      authCode: 'OAuthCode123',
+      progress: 50,
+      proxyTicket: 'ticket-abc',
+    });
+
+    expect(completed).toBe(true);
+    expect(completionClient.completeAchievementQuest).toHaveBeenCalledWith({
+      applicationId: APP_ID,
+      authCode: 'OAuthCode123',
+      progress: 50,
+      questId: QUEST_ID,
+      proxyTicket: 'ticket-abc',
+    });
+  });
 });

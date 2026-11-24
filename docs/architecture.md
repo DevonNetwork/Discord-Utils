@@ -7,14 +7,15 @@ How Discord-Utils is organized and why.
 ```mermaid
 flowchart LR
     Browser --> Frontend["Next.js frontend<br/>:3000"]
+    Browser -. "Local Mode (default): direct Quest API via user IP" .-> Discord["Discord API"]
     Frontend -->|"typed fetch + Zod"| Backend["NestJS + Fastify API<br/>:4000"]
     Backend --> Mongo[("MongoDB")]
-    Backend -->|"OAuth2"| Discord["Discord API"]
+    Backend -->|"OAuth2 / Server Mode / QR"| Discord
     Frontend -.-> Shared["@discord-utils/shared"]
     Backend -.-> Shared
 ```
 
-The frontend only talks to the backend. The backend is the one that talks to Discord and the database. Both import their contracts from the shared package.
+By default, **Local Mode** is enabled for Discord Quests so the user's browser communicates directly with Discord (`https://discord.com/api/v9/*`) from the user's own IP address (preventing Discord from flagging a remote server location and ensuring region-specific quests appear). Account tokens remain encrypted at rest in MongoDB and are handed into transient browser JavaScript memory only via an owner-authenticated `Cache-Control: no-store` endpoint (never written to `localStorage` or cookies). Users can switch to **Server Mode** at any time from Settings or the Quests toolbar to route Discord requests through the backend instead. Both workspaces import their contracts and quest-completion helpers from the shared package.
 
 ## Repository layout
 

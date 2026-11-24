@@ -4,24 +4,26 @@ All routes are served by the backend under `/api/v1`. With the default config th
 
 ## Endpoints
 
-| Method   | Path                        | Auth    | Description                                                     |
-| -------- | --------------------------- | ------- | --------------------------------------------------------------- |
-| `GET`    | `/health`                   | none    | Service status, version, environment and uptime                 |
-| `GET`    | `/snowflake/:id`            | none    | Decode a Discord Snowflake ID                                   |
-| `GET`    | `/auth/discord`             | none    | Start Discord sign-in                                           |
-| `GET`    | `/auth/discord/callback`    | none    | Finish sign-in, set the session cookie, redirect                |
-| `GET`    | `/auth/me`                  | session | Current user and session summary                                |
-| `POST`   | `/auth/logout`              | session | End the current session                                         |
-| `GET`    | `/accounts`                 | session | List connected Discord token accounts (metadata only)           |
-| `POST`   | `/accounts`                 | session | Verify a user-supplied Discord token and connect the account    |
-| `POST`   | `/accounts/qr`              | session | Start a Discord Remote Auth v2 QR session and return the QR URL |
-| `GET`    | `/accounts/qr/:sessionId`   | session | Poll status and scanned preview for an active QR session        |
-| `DELETE` | `/accounts/qr/:sessionId`   | session | Cancel an active QR session and close its Discord WebSocket     |
-| `POST`   | `/accounts/deactivate`      | session | Clear the active token account and return to the main account   |
-| `POST`   | `/accounts/:id/activate`    | session | Switch the active connected Discord account                     |
-| `DELETE` | `/accounts/:id`             | session | Remove a connected Discord account and its encrypted token      |
-| `GET`    | `/quests`                   | session | Fetch live Discord quests for the active (or specified) account |
-| `POST`   | `/quests/:questId/complete` | session | Complete a live quest using the Questify completion flow        |
+| Method   | Path                                 | Auth    | Description                                                                   |
+| -------- | ------------------------------------ | ------- | ----------------------------------------------------------------------------- |
+| `GET`    | `/health`                            | none    | Service status, version, environment and uptime                               |
+| `GET`    | `/snowflake/:id`                     | none    | Decode a Discord Snowflake ID                                                 |
+| `GET`    | `/auth/discord`                      | none    | Start Discord sign-in                                                         |
+| `GET`    | `/auth/discord/callback`             | none    | Finish sign-in, set the session cookie, redirect                              |
+| `GET`    | `/auth/me`                           | session | Current user and session summary                                              |
+| `POST`   | `/auth/logout`                       | session | End the current session                                                       |
+| `GET`    | `/accounts`                          | session | List connected Discord token accounts (metadata only)                         |
+| `POST`   | `/accounts`                          | session | Verify a user-supplied Discord token and connect the account                  |
+| `POST`   | `/accounts/qr`                       | session | Start a Discord Remote Auth v2 QR session and return the QR URL               |
+| `GET`    | `/accounts/qr/:sessionId`            | session | Poll status and scanned preview for an active QR session                      |
+| `DELETE` | `/accounts/qr/:sessionId`            | session | Cancel an active QR session and close its Discord WebSocket                   |
+| `POST`   | `/accounts/deactivate`               | session | Clear the active token account and return to the main account                 |
+| `POST`   | `/accounts/:id/activate`             | session | Switch the active connected Discord account                                   |
+| `POST`   | `/accounts/:id/local-token`          | session | Issue decrypted token into browser memory for Local Mode (`no-store`)         |
+| `DELETE` | `/accounts/:id`                      | session | Remove a connected Discord account and its encrypted token                    |
+| `GET`    | `/quests`                            | session | Fetch live Discord quests for the active (or specified) account (Server Mode) |
+| `POST`   | `/quests/:questId/complete`          | session | Complete a live quest using the Questify completion flow (Server Mode)        |
+| `POST`   | `/quests/:questId/achievement-proxy` | session | Relay activity OAuth code to `discordsays.com` for Local Mode achievements    |
 
 ## Details
 
@@ -52,6 +54,14 @@ Implements Discord's Remote Auth v2 QR-code linking flow (`wss://remote-auth-gat
 - `POST /accounts/qr`: opens an ephemeral WebSocket, completes the `hello` -> `init` -> `nonce_proof` -> `pending_remote_init` handshake, and returns `{ sessionId, status: 'ready', qrUrl: 'https://discord.com/ra/<fingerprint>', expiresAt }`.
 - `GET /accounts/qr/:sessionId`: owner-scoped poll returning live progress (`ready`, `scanned` with decrypted avatar/username preview, `exchanging`, `completed` with `accountResult`, `cancelled`, `expired`, or `failed`). Once the user approves on Discord mobile, the backend exchanges the ticket at `/users/@me/remote-auth/login`, decrypts the token in memory, encrypts it at rest with AES-256-GCM via `AccountsService`, and wipes the ephemeral RSA key. Raw tokens are never logged or returned.
 - `DELETE /accounts/qr/:sessionId`: closes the upstream WebSocket and releases session memory immediately. Idle sessions whose client stops polling are also reaped automatically (`REMOTE_AUTH_IDLE_ABORT_MS`).
+
+### `POST /accounts/:id/local-token`
+
+Owner-authenticated, rate-limited endpoint returning `{ account, token }` with `Cache-Control: no-store, no-cache, must-revalidate, private` and `Pragma: no-cache`. Used exclusively when **Local Mode** (the default) is active so the frontend can hold the token strictly in transient JavaScript memory and send Discord Quest requests directly from the user's browser IP.
+
+### `POST /quests/:questId/achievement-proxy`
+
+Authenticated relay used by Local Mode for `ACHIEVEMENT_IN_ACTIVITY` quests after the browser itself obtains the application OAuth `authCode` and optional `proxyTicket` directly from Discord. Forwards only `{ applicationId, authCode, progress, proxyTicket }` to `https://{applicationId}.discordsays.com/.proxy/acf/*` without receiving or using the user's Discord account token.
 
 ### `POST /quests/:questId/complete`
 

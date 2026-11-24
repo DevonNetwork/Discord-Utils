@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
+  addConnectedAccount,
   ApiClientError,
   cancelAccountQrSession,
+  completeAchievementProxy,
   completeQuest,
   deactivateConnectedAccount,
   fetchAccountQrSession,
+  fetchLocalAccountToken,
   startAccountQrSession,
 } from '@/lib/api-client';
 
@@ -143,5 +146,73 @@ describe('completeQuest', () => {
     expect(cancelled.cancelled).toBe(true);
     expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('DELETE');
     expect(fetchMock.mock.calls[2]?.[1]?.keepalive).toBe(true);
+  });
+
+  it('fetches a local-mode in-memory token, forwards verifiedProfile on addConnectedAccount, and calls achievement-proxy', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          account: {
+            id: 'account-1',
+            discordId: '175928847299117063',
+            username: 'local_user',
+            globalName: 'Local User',
+            displayName: 'Local User',
+            avatar: null,
+            avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+          },
+          token: 'decrypted-local-token-value',
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            account: {
+              id: 'account-1',
+              discordId: '175928847299117063',
+              username: 'local_user',
+              globalName: 'Local User',
+              displayName: 'Local User',
+              avatar: null,
+              avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+              banner: null,
+              accentColor: null,
+              isActive: true,
+              addedAt: '2026-11-24T00:00:00.000Z',
+              lastUsedAt: null,
+            },
+            accounts: [],
+            activeAccountId: 'account-1',
+          },
+          { status: 201 },
+        ),
+      )
+      .mockResolvedValueOnce(Response.json({ completed: true }));
+
+    const localToken = await fetchLocalAccountToken('account-1');
+    expect(localToken.token).toBe('decrypted-local-token-value');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/accounts/account-1/local-token');
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe('include');
+
+    await addConnectedAccount('sample.discord.token.value.1234567890', {
+      verifiedProfile: {
+        id: '175928847299117063',
+        username: 'local_user',
+        global_name: 'Local User',
+      },
+    });
+    const addBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body ?? '{}')) as {
+      verifiedProfile?: { username?: string };
+    };
+    expect(addBody.verifiedProfile?.username).toBe('local_user');
+
+    const proxy = await completeAchievementProxy(QUEST_ID, {
+      applicationId: '545364944258990091',
+      authCode: 'ValidAuthCode123',
+      progress: 100,
+    });
+    expect(proxy.completed).toBe(true);
+    expect(String(fetchMock.mock.calls[2]?.[0])).toContain(`/quests/${QUEST_ID}/achievement-proxy`);
   });
 });

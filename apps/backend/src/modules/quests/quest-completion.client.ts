@@ -10,9 +10,20 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  DiscordQuestUserStatusSchema,
+  deriveFallbackExecutablePath,
+  DISCORD_APP_AUTH_TOKEN_PATTERN,
+  DISCORD_AUTH_CODE_PATTERN,
+  DISCORD_ERROR_QUEST_EXPIRED,
+  DISCORD_ERROR_UNKNOWN_QUEST,
+  extractDiscordAuthCodeFromAuthorizePayload,
+  extractDiscordProxyTicket,
+  extractDiscordQuestUserStatus,
+  parseDiscordApiErrorDetail,
+  QUEST_ENROLL_LOCATION,
+  resolveWindowsExecutablePath,
   SnowflakeIdSchema,
   type DiscordQuestUserStatus,
+  type QuestEnrollOptions,
 } from '@discord-utils/shared';
 import {
   extractDiscordDebugHeaders,
@@ -29,19 +40,8 @@ import {
 } from '../accounts/discord-desktop-headers';
 
 const REQUEST_TIMEOUT_MS = 30_000;
-// QuestTargetedContent.QUEST_HOME_DESKTOP from Discord's quest enums. The API
-// expects the numeric location, not the string analytics "surface" value.
-const QUEST_ENROLL_LOCATION = 11;
-const AUTH_CODE_PATTERN = /^[A-Za-z0-9]+$/;
-const APP_AUTH_TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-const DISCORD_ERROR_UNKNOWN_QUEST = 260008;
-const DISCORD_ERROR_QUEST_EXPIRED = 260017;
 
-export interface EnrollQuestOptions {
-  location?: number;
-  isTargeted?: boolean;
-  trafficMetadataSealed?: string | null;
-}
+export type EnrollQuestOptions = QuestEnrollOptions;
 
 /**
  * Low-level Discord HTTP calls used to complete quests. The endpoints, request
@@ -80,7 +80,7 @@ export class QuestCompletionClient {
       },
       'enroll in the quest',
     );
-    return extractUserStatus(payload);
+    return extractDiscordQuestUserStatus(payload);
   }
 
   async reportVideoProgress(
@@ -95,7 +95,7 @@ export class QuestCompletionClient {
       { timestamp },
       'report video quest progress',
     );
-    return extractUserStatus(payload);
+    return extractDiscordQuestUserStatus(payload);
   }
 
   async sendHeartbeat(
@@ -122,7 +122,7 @@ export class QuestCompletionClient {
       'send a quest heartbeat',
     );
 
-    return extractUserStatus(payload);
+    return extractDiscordQuestUserStatus(payload);
   }
 
   async requestApplicationAuthCode(token: string, applicationId: string): Promise<string | null> {
@@ -141,16 +141,7 @@ export class QuestCompletionClient {
       'authorize the quest application',
     );
 
-    if (!isRecord(payload) || typeof payload.location !== 'string') {
-      return null;
-    }
-
-    try {
-      const code = new URL(payload.location).searchParams.get('code');
-      return code && AUTH_CODE_PATTERN.test(code) ? code : null;
-    } catch {
-      return null;
-    }
+    return extractDiscordAuthCodeFromAuthorizePayload(payload);
   }
 
   async requestProxyTicket(token: string, applicationId: string): Promise<string | undefined> {
@@ -168,10 +159,7 @@ export class QuestCompletionClient {
       return undefined;
     }
 
-    if (isRecord(payload) && typeof payload.ticket === 'string' && payload.ticket.length > 0) {
-      return payload.ticket;
-    }
-    return undefined;
+    return extractDiscordProxyTicket(payload);
   }
 
   /**
@@ -187,7 +175,7 @@ export class QuestCompletionClient {
   }): Promise<boolean> {
     const appId = this.parseSnowflake(options.applicationId, 'application');
     const questId = this.parseSnowflake(options.questId, 'quest');
-    if (!AUTH_CODE_PATTERN.test(options.authCode)) {
+    if (!DISCORD_AUTH_CODE_PATTERN.test(options.authCode)) {
       throw new BadRequestException('Invalid quest application authorization code.');
     }
 
@@ -209,7 +197,7 @@ export class QuestCompletionClient {
     if (
       !isRecord(authPayload) ||
       typeof authPayload.token !== 'string' ||
-      !APP_AUTH_TOKEN_PATTERN.test(authPayload.token)
+      !DISCORD_APP_AUTH_TOKEN_PATTERN.test(authPayload.token)
     ) {
       return false;
     }
@@ -247,8 +235,7 @@ export class QuestCompletionClient {
       return cached;
     }
 
-    const slug = (applicationName ?? 'game').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'game';
-    const fallback = `win64/${slug}.exe`;
+    const fallback = deriveFallbackExecutablePath(applicationName);
 
     try {
       const payload = await this.getDiscord(
@@ -256,20 +243,10 @@ export class QuestCompletionClient {
         token,
         'look up the quest application',
       );
-      if (Array.isArray(payload)) {
-        const apps = payload as Array<{
-          executables?: Array<{ name?: unknown; os?: unknown; is_launcher?: unknown }>;
-        }>;
-        const executables = apps[0]?.executables ?? [];
-        const windows =
-          executables.find((item) => item.os === 'win32' && !item.is_launcher) ??
-          executables.find((item) => item.os === 'win32') ??
-          executables[0];
-        if (typeof windows?.name === 'string' && windows.name.length > 0) {
-          const resolved = windows.name.replace(/^>/, '');
-          this.executablePaths.set(applicationId, resolved);
-          return resolved;
-        }
+      const resolved = resolveWindowsExecutablePath(payload);
+      if (resolved) {
+        this.executablePaths.set(applicationId, resolved);
+        return resolved;
       }
     } catch {
       // Optional lookup; the derived path is enough for Discord's validation.
@@ -380,7 +357,7 @@ export class QuestCompletionClient {
           `Discord <- ${method} ${url} ${response.status} (${action}) headers=${formatLogPayload(debugHeaders)} body=${rawBody}`,
         );
       }
-      const errorDetail = parseDiscordErrorDetail(rawBody);
+      const errorDetail = parseDiscordApiErrorDetail(rawBody);
       if (isDiscord && response.status === 400) {
         if (errorDetail.message) {
           throw new BadRequestException(
@@ -440,27 +417,6 @@ export class QuestCompletionClient {
       throw new BadRequestException(`Invalid Discord ${label} identifier.`);
     }
     return parsed.data;
-  }
-}
-
-function extractUserStatus(payload: unknown): DiscordQuestUserStatus | null {
-  const status = isRecord(payload) && isRecord(payload.user_status) ? payload.user_status : payload;
-  return DiscordQuestUserStatusSchema.safeParse(status).data ?? null;
-}
-
-function parseDiscordErrorDetail(rawBody: string): { code?: number; message?: string } {
-  try {
-    const payload: unknown = JSON.parse(rawBody);
-    if (!isRecord(payload)) {
-      return {};
-    }
-    const code =
-      typeof payload.code === 'number' && Number.isInteger(payload.code) ? payload.code : undefined;
-    const rawMessage = typeof payload.message === 'string' ? payload.message.trim() : '';
-    const message = rawMessage.length > 0 && rawMessage.length <= 200 ? rawMessage : undefined;
-    return { code, message };
-  } catch {
-    return {};
   }
 }
 

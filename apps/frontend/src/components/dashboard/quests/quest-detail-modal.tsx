@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { formatQuestDuration, type NormalizedQuest } from '@discord-utils/shared';
+import {
+  formatQuestDuration,
+  type NormalizedQuest,
+  type QuestExecutionMode,
+} from '@discord-utils/shared';
 import { CheckGlyph, CloseCrossGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
 import type { QuestProgressState } from './quest-card';
@@ -17,6 +21,7 @@ interface QuestDetailModalProps {
   progressState: QuestProgressState;
   isCompleting?: boolean;
   liveAccountUsername: string | null;
+  executionMode: QuestExecutionMode;
   onClose: () => void;
   onCompleteQuest: (quest: NormalizedQuest) => void;
   onConnectAccount: () => void;
@@ -40,6 +45,7 @@ function QuestDetailModalDialog({
   progressState,
   isCompleting = false,
   liveAccountUsername,
+  executionMode,
   onClose,
   onCompleteQuest,
   onConnectAccount,
@@ -285,7 +291,9 @@ function QuestDetailModalDialog({
 
           <p className="border-t border-white/[0.06] pt-3 text-[11.5px] leading-relaxed text-[#7c808b]">
             {liveAccountUsername
-              ? `Loaded live from Discord for @${liveAccountUsername}.`
+              ? executionMode === 'local'
+                ? `Loaded directly from Discord in your browser (Local Mode) for @${liveAccountUsername}.`
+                : `Loaded live via the backend server (Server Mode) for @${liveAccountUsername}.`
               : 'Showing static preview quests. Add a Discord account token in the account switcher to load live quests.'}
           </p>
         </div>

@@ -5,7 +5,7 @@ Guide and engineering rules for coding agents working in the **Discord-Utils** r
 ## 1. Project Scope
 
 - Discord-Utils is a TypeScript monorepo containing tools that improve the Discord experience, built strictly for personal and educational purposes.
-- Personal-account utilities that use a user-supplied Discord account token (for example, fetching the user's own Discord Quests) are permitted within this repository's educational/personal scope, provided tokens are encrypted at rest, never logged or returned in API responses, and never committed to git.
+- Personal-account utilities that use a user-supplied Discord account token (for example, fetching the user's own Discord Quests) are permitted within this repository's educational/personal scope, provided tokens are encrypted at rest, never logged, never stored in browser persistence (`localStorage`/`sessionStorage`/cookies), never committed to git, and only returned to their authenticated owner over a non-cacheable `POST /api/v1/accounts/:id/local-token` handoff for strictly in-memory Local Mode execution.
 
 ## 2. Monorepo Layout and Initial Setup
 
@@ -202,5 +202,5 @@ Fix the root cause of any failure. Do not bypass lint rules, skip tests, or supp
 - Do not put `'use client'` at the top of `page.tsx` or `layout.tsx` unless required.
 - Do not read `process.env` directly inside NestJS services; use `ConfigService<AppEnv, true>`.
 - Do not commit `.env`, `.env.local`, or real credentials.
-- Do not log, echo back in API responses, or expose user-supplied Discord tokens in client-side storage or error payloads.
+- Do not log, persist in browser storage (`localStorage`, `sessionStorage`, IndexedDB, cookies), or expose user-supplied Discord tokens in error payloads or general API responses (the sole exception is the owner-authenticated, `Cache-Control: no-store` Local Mode in-memory handoff endpoint `POST /api/v1/accounts/:id/local-token`).
 - Do not build spam/raid tools, third-party credential harvesters, or features that scrape other users' private data.

@@ -1,7 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import { normalizeDiscordQuest } from '@discord-utils/shared';
+import {
+  normalizeDiscordQuest,
+  type QuestCompletionResponse,
+  type QuestExecutionMode,
+} from '@discord-utils/shared';
 import { ApiClientError, completeQuest, fetchLiveQuests } from '@/lib/api-client';
-import { writeCachedLiveQuests } from '@/lib/quests-storage';
+import { DiscordLocalError, fetchQuestsLocally } from '@/lib/discord-local-client';
+import { completeQuestLocally } from '@/lib/local-quest-runner';
+import { clearCachedLocalToken, resolveLocalAccountToken } from '@/lib/local-token-store';
+import { patchCachedQuestUserStatus, writeCachedLiveQuests } from '@/lib/quests-storage';
 
 export interface QuestCompletionNotification {
   readonly id: number;
@@ -31,6 +38,7 @@ let lastNotification: QuestCompletionNotification | null = null;
 let notificationSeq = 0;
 let currentSnapshot: QuestCompletionStoreSnapshot = EMPTY_SNAPSHOT;
 
+const activeControllers = new Map<string, AbortController>();
 const listeners = new Set<() => void>();
 
 export function buildQuestAccountKey(accountId: string, questId: string): string {
@@ -109,8 +117,57 @@ export function reconcileCompletedQuests(
   }
 }
 
-async function refreshAccountQuestsCache(accountId: string): Promise<void> {
+export function cancelQuestCompletionsForAccount(accountId: string): void {
+  const prefix = `${accountId}:`;
+  let changed = false;
+  const nextCompleting = new Set(completingKeys);
+
+  for (const [key, controller] of activeControllers.entries()) {
+    if (key.startsWith(prefix)) {
+      controller.abort();
+      activeControllers.delete(key);
+      if (nextCompleting.delete(key)) {
+        changed = true;
+      }
+    }
+  }
+
+  if (changed) {
+    completingKeys = nextCompleting;
+    emitSnapshot();
+  }
+}
+
+export function cancelAllActiveQuestCompletions(): void {
+  for (const controller of activeControllers.values()) {
+    controller.abort();
+  }
+  activeControllers.clear();
+
+  if (completingKeys.size > 0) {
+    completingKeys = new Set();
+    emitSnapshot();
+  }
+}
+
+async function refreshAccountQuestsCache(
+  accountId: string,
+  mode: QuestExecutionMode,
+): Promise<void> {
   try {
+    if (mode === 'local') {
+      const resolved = await resolveLocalAccountToken(accountId);
+      const quests = await fetchQuestsLocally(resolved.token);
+      writeCachedLiveQuests(accountId, {
+        account: resolved.account,
+        fetchedAt: new Date().toISOString(),
+        quests,
+      });
+      const normalized = quests.map((quest, index) => normalizeDiscordQuest(quest, index));
+      reconcileCompletedQuests(accountId, normalized);
+      return;
+    }
+
     const response = await fetchLiveQuests(accountId);
     if (response.source === 'discord' && response.account) {
       writeCachedLiveQuests(accountId, {
@@ -121,22 +178,60 @@ async function refreshAccountQuestsCache(accountId: string): Promise<void> {
       const normalized = response.quests.map((quest, index) => normalizeDiscordQuest(quest, index));
       reconcileCompletedQuests(accountId, normalized);
     }
-  } catch {
+  } catch (caught: unknown) {
+    if (mode === 'local' && caught instanceof DiscordLocalError && caught.isAuthError) {
+      clearCachedLocalToken(accountId);
+    }
     // Best-effort cache refresh; manual refresh or next mount can retry.
   }
 }
 
-export function startQuestCompletion(accountId: string, questId: string): boolean {
+async function runQuestCompletionForMode(
+  accountId: string,
+  questId: string,
+  mode: QuestExecutionMode,
+  signal: AbortSignal,
+): Promise<QuestCompletionResponse> {
+  if (mode === 'server') {
+    return completeQuest(questId, accountId, signal);
+  }
+
+  const resolved = await resolveLocalAccountToken(accountId, signal);
+  try {
+    return await completeQuestLocally(resolved.token, questId, {
+      signal,
+      onStatusUpdate: (userStatus) => {
+        patchCachedQuestUserStatus(accountId, questId, userStatus);
+      },
+    });
+  } catch (caught: unknown) {
+    if (caught instanceof DiscordLocalError && caught.isAuthError) {
+      clearCachedLocalToken(accountId);
+    }
+    throw caught;
+  }
+}
+
+export function startQuestCompletion(
+  accountId: string,
+  questId: string,
+  mode: QuestExecutionMode = 'local',
+): boolean {
   const key = buildQuestAccountKey(accountId, questId);
   if (completingKeys.has(key)) {
     return false;
   }
 
+  const controller = new AbortController();
+  activeControllers.set(key, controller);
   completingKeys = new Set(completingKeys).add(key);
   emitSnapshot();
 
-  void completeQuest(questId, accountId)
+  void runQuestCompletionForMode(accountId, questId, mode, controller.signal)
     .then((result) => {
+      if (controller.signal.aborted) {
+        return;
+      }
       if (result.status === 'completed' || result.status === 'already_completed') {
         completedKeys = new Set(completedKeys).add(key);
       }
@@ -148,23 +243,33 @@ export function startQuestCompletion(accountId: string, questId: string): boolea
         isError: false,
       };
       emitSnapshot();
-      void refreshAccountQuestsCache(accountId);
+      void refreshAccountQuestsCache(accountId, mode);
     })
     .catch((caught: unknown) => {
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (caught instanceof DOMException && caught.name === 'AbortError') {
+        return;
+      }
+      const message =
+        caught instanceof DiscordLocalError || caught instanceof ApiClientError
+          ? caught.message
+          : 'Could not complete the quest. Try again.';
       lastNotification = {
         id: ++notificationSeq,
         accountId,
         questId,
-        message:
-          caught instanceof ApiClientError
-            ? caught.message
-            : 'Could not complete the quest. Try again.',
+        message,
         isError: true,
       };
       emitSnapshot();
-      void refreshAccountQuestsCache(accountId);
+      void refreshAccountQuestsCache(accountId, mode);
     })
     .finally(() => {
+      if (activeControllers.get(key) === controller) {
+        activeControllers.delete(key);
+      }
       if (completingKeys.has(key)) {
         const next = new Set(completingKeys);
         next.delete(key);
@@ -177,6 +282,10 @@ export function startQuestCompletion(accountId: string, questId: string): boolea
 }
 
 export function resetQuestCompletionStoreForTests(): void {
+  for (const controller of activeControllers.values()) {
+    controller.abort();
+  }
+  activeControllers.clear();
   completingKeys = new Set<string>();
   completedKeys = new Set<string>();
   lastNotification = null;

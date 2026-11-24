@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   countActiveQuestFilters,
+  type QuestExecutionMode,
   type QuestFilterCriteria,
   type QuestRewardCategory,
   type QuestSortOption,
@@ -31,6 +32,8 @@ interface QuestToolbarProps {
   onRefresh?: () => void;
   showBackToLive?: boolean;
   onBackToLive?: () => void;
+  executionMode: QuestExecutionMode;
+  onExecutionModeChange: (nextMode: QuestExecutionMode) => void;
 }
 
 export function QuestToolbar({
@@ -48,6 +51,8 @@ export function QuestToolbar({
   onRefresh,
   showBackToLive = false,
   onBackToLive,
+  executionMode,
+  onExecutionModeChange,
 }: QuestToolbarProps) {
   const [openMenu, setOpenMenu] = useState<'sort' | 'filters' | null>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -88,6 +93,32 @@ export function QuestToolbar({
       </h1>
 
       <div ref={controlsRef} className="relative flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={executionMode === 'local'}
+          aria-label="Local Mode"
+          onClick={() => onExecutionModeChange(executionMode === 'local' ? 'server' : 'local')}
+          title={
+            executionMode === 'local'
+              ? 'Local Mode is on: quest requests go directly from your browser using your own IP. Click to switch to Server Mode.'
+              : 'Server Mode is active: quest requests run through the backend server. Click to switch to Local Mode.'
+          }
+          className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
+            executionMode === 'local'
+              ? 'border-[#22ff73]/30 bg-[#14201a] text-[#e7fff0] hover:border-[#22ff73]/45 hover:bg-[#192921]'
+              : 'border-white/[0.09] bg-[#1b1c22] text-[#dbdee1] hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`h-2 w-2 rounded-full transition-colors ${
+              executionMode === 'local' ? 'bg-[#22ff73]' : 'bg-[#80848e]'
+            }`}
+          />
+          <span>{executionMode === 'local' ? 'Local Mode' : 'Server Mode'}</span>
+        </button>
+
         {showBackToLive && onBackToLive ? (
           <button
             type="button"
