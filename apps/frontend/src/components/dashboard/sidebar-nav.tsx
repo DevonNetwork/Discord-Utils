@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BrandEmblemGlyph, CloseCrossGlyph, SidebarPanelGlyph } from '@/components/icons/nav-icons';
+import discordUtilsIcon from '@/assets/discord-utils-icon.png';
+import { CloseCrossGlyph, SidebarPanelGlyph } from '@/components/icons/nav-icons';
 import {
   DASHBOARD_NAV_GROUPS,
   isNavItemActive,
@@ -169,8 +171,8 @@ export function SidebarNav({
             title={isCollapsed ? 'Discord Utils' : undefined}
             className="flex min-w-0 flex-1 items-center rounded-lg transition-opacity hover:opacity-90"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#121318]">
-              <BrandEmblemGlyph className="h-[18px] w-[18px]" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+              <Image src={discordUtilsIcon} alt="" priority className="h-9 w-9 object-contain" />
             </span>
 
             <span

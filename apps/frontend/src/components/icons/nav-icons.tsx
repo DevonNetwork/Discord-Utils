@@ -2,16 +2,6 @@ import type { SVGProps } from 'react';
 
 export type NavIconProps = SVGProps<SVGSVGElement>;
 
-export function BrandEmblemGlyph(props: NavIconProps) {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
-      <circle cx="5.25" cy="10" r="1.65" />
-      <circle cx="10" cy="10" r="1.65" />
-      <circle cx="14.75" cy="10" r="1.65" />
-    </svg>
-  );
-}
-
 export function SidebarPanelGlyph(props: NavIconProps) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
