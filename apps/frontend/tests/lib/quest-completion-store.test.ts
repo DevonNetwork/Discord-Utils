@@ -1,19 +1,29 @@
-import { DiscordQuestRewardType, type DiscordQuest } from '@discord-utils/shared';
+import {
+  DiscordQuestRewardType,
+  QUEST_COMPLETE_ALL_DELAY_MS,
+  type DiscordQuest,
+} from '@discord-utils/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api-client';
 import { DiscordLocalError } from '@/lib/discord-local-client';
 import {
   buildQuestAccountKey,
   cancelAllActiveQuestCompletions,
+  cancelCompleteAllForAccount,
+  cancelQuestCompletionsForAccount,
+  getAccountQuestQueue,
   getClientQuestCompletionSnapshot,
+  getQuestQueuePosition,
   getServerQuestCompletionSnapshot,
+  hasActiveQueueForAccount,
   hasCompletingQuestsForAccount,
   reconcileCompletedQuests,
   resetQuestCompletionStoreForTests,
+  startCompleteAllQuests,
   startQuestCompletion,
   subscribeQuestCompletion,
 } from '@/lib/quest-completion-store';
-import { readCachedLiveQuests } from '@/lib/quests-storage';
+import { readCachedLiveQuests, writeCachedLiveQuests } from '@/lib/quests-storage';
 
 const mockCompleteQuest = vi.fn();
 const mockFetchLiveQuests = vi.fn();
@@ -58,11 +68,14 @@ const SAMPLE_ACCOUNT = {
   avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
 };
 
-function makeSampleQuest(completedAt: string | null = null): DiscordQuest {
+function makeSampleQuest(
+  completedAt: string | null = null,
+  questId = '1553154139435835392',
+): DiscordQuest {
   return {
-    id: '1553154139435835392',
+    id: questId,
     config: {
-      id: '1553154139435835392',
+      id: questId,
       config_version: 2,
       starts_at: '2026-10-14T17:00:00+00:00',
       expires_at: '2026-11-29T00:00:00+00:00',
@@ -379,5 +392,315 @@ describe('quest-completion-store', () => {
 
     cancelAllActiveQuestCompletions();
     expect(getClientQuestCompletionSnapshot().completingKeys.size).toBe(0);
+  });
+
+  describe('Complete All sequential queue', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('completes quests strictly one by one with a 30-second cooldown and tracks queue positions', async () => {
+      vi.useFakeTimers();
+
+      const q1Deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+      const q2Deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+      const q3Deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+
+      mockCompleteQuest
+        .mockReturnValueOnce(q1Deferred.promise)
+        .mockReturnValueOnce(q2Deferred.promise)
+        .mockReturnValueOnce(q3Deferred.promise);
+
+      mockFetchLiveQuests.mockResolvedValue({
+        source: 'discord',
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T10:00:00.000Z',
+        quests: [
+          makeSampleQuest(null, 'quest-1'),
+          makeSampleQuest(null, 'quest-2'),
+          makeSampleQuest(null, 'quest-3'),
+        ],
+      });
+
+      const started = startCompleteAllQuests('acc-1', ['quest-1', 'quest-2', 'quest-3'], 'server');
+      expect(started).toBe(true);
+
+      // Duplicate queue start or concurrent single-quest start must be blocked.
+      expect(startCompleteAllQuests('acc-1', ['quest-2'], 'server')).toBe(false);
+      expect(startQuestCompletion('acc-1', 'quest-2', 'server')).toBe(false);
+
+      // Only quest-1 is actively completing; quest-2 is Queued (1) and quest-3 is Queued (2).
+      let snapshot = getClientQuestCompletionSnapshot();
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+      expect(mockCompleteQuest).toHaveBeenCalledWith('quest-1', 'acc-1', expect.any(AbortSignal));
+      expect(hasActiveQueueForAccount(snapshot, 'acc-1')).toBe(true);
+      expect(snapshot.completingKeys.has(buildQuestAccountKey('acc-1', 'quest-1'))).toBe(true);
+      expect(getQuestQueuePosition(snapshot, 'acc-1', 'quest-1')).toBeNull();
+      expect(getQuestQueuePosition(snapshot, 'acc-1', 'quest-2')).toBe(1);
+      expect(getQuestQueuePosition(snapshot, 'acc-1', 'quest-3')).toBe(2);
+      expect(getAccountQuestQueue(snapshot, 'acc-1')?.cooldownEndsAtMs).toBeNull();
+
+      // Finish quest-1 -> enters 30s safety cooldown before starting quest-2.
+      q1Deferred.resolve({
+        questId: 'quest-1',
+        status: 'completed',
+        taskType: 'WATCH_VIDEO',
+        message: 'Completed quest 1.',
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      snapshot = getClientQuestCompletionSnapshot();
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+      expect(snapshot.completingKeys.size).toBe(0);
+      expect(getAccountQuestQueue(snapshot, 'acc-1')?.completedCount).toBe(1);
+      expect(getAccountQuestQueue(snapshot, 'acc-1')?.cooldownEndsAtMs).not.toBeNull();
+      expect(getQuestQueuePosition(snapshot, 'acc-1', 'quest-2')).toBe(1);
+      expect(getQuestQueuePosition(snapshot, 'acc-1', 'quest-3')).toBe(2);
+
+      // 29 seconds is NOT enough: quest-2 must still wait.
+      await vi.advanceTimersByTimeAsync(QUEST_COMPLETE_ALL_DELAY_MS - 1_000);
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+
+      // After the full 30 seconds, quest-2 starts and quest-3 moves up to Queued (1).
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(2);
+      expect(mockCompleteQuest).toHaveBeenNthCalledWith(
+        2,
+        'quest-2',
+        'acc-1',
+        expect.any(AbortSignal),
+      );
+      snapshot = getClientQuestCompletionSnapshot();
+      expect(snapshot.completingKeys.has(buildQuestAccountKey('acc-1', 'quest-2'))).toBe(true);
+      expect(getQuestQueuePosition(snapshot, 'acc-1', 'quest-2')).toBeNull();
+      expect(getQuestQueuePosition(snapshot, 'acc-1', 'quest-3')).toBe(1);
+
+      // Finish quest-2 -> enters another 30s safety cooldown before quest-3.
+      q2Deferred.resolve({
+        questId: 'quest-2',
+        status: 'completed',
+        taskType: 'WATCH_VIDEO',
+        message: 'Completed quest 2.',
+      });
+      await vi.advanceTimersByTimeAsync(QUEST_COMPLETE_ALL_DELAY_MS);
+
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(3);
+      expect(mockCompleteQuest).toHaveBeenNthCalledWith(
+        3,
+        'quest-3',
+        'acc-1',
+        expect.any(AbortSignal),
+      );
+
+      // Finish final quest-3 -> queue ends immediately without an extra 30s delay.
+      q3Deferred.resolve({
+        questId: 'quest-3',
+        status: 'completed',
+        taskType: 'WATCH_VIDEO',
+        message: 'Completed quest 3.',
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      snapshot = getClientQuestCompletionSnapshot();
+      expect(hasActiveQueueForAccount(snapshot, 'acc-1')).toBe(false);
+      expect(snapshot.completingKeys.size).toBe(0);
+      expect(snapshot.lastNotification?.message).toBe('Completed all 3 queued quests.');
+      expect(snapshot.lastNotification?.isError).toBe(false);
+    });
+
+    it('refuses to start Complete All while a single manual completion is already running', () => {
+      const deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+      mockCompleteQuest.mockReturnValue(deferred.promise);
+
+      expect(startQuestCompletion('acc-1', 'quest-1', 'server')).toBe(true);
+      expect(startCompleteAllQuests('acc-1', ['quest-1', 'quest-2'], 'server')).toBe(false);
+    });
+
+    it('immediately stops the entire queue on critical safety errors like 429 rate limits or 401 auth errors', async () => {
+      vi.useFakeTimers();
+
+      mockCompleteQuest.mockRejectedValueOnce(
+        new ApiClientError('Discord rate limit reached.', 429),
+      );
+      mockFetchLiveQuests.mockResolvedValue({
+        source: 'discord',
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T10:00:00.000Z',
+        quests: [makeSampleQuest(null, 'quest-1'), makeSampleQuest(null, 'quest-2')],
+      });
+
+      startCompleteAllQuests('acc-1', ['quest-1', 'quest-2'], 'server');
+      await vi.advanceTimersByTimeAsync(0);
+
+      const snapshot = getClientQuestCompletionSnapshot();
+      expect(hasActiveQueueForAccount(snapshot, 'acc-1')).toBe(false);
+      expect(snapshot.completingKeys.size).toBe(0);
+      expect(snapshot.lastNotification?.isError).toBe(true);
+      expect(snapshot.lastNotification?.message).toContain(
+        'Stopped Complete All to protect your account',
+      );
+
+      // Advancing past cooldown must never start quest-2.
+      await vi.advanceTimersByTimeAsync(QUEST_COMPLETE_ALL_DELAY_MS * 2);
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops early after 2 consecutive quest failures to prevent repeated failing requests', async () => {
+      vi.useFakeTimers();
+
+      mockCompleteQuest
+        .mockResolvedValueOnce({
+          questId: 'quest-1',
+          status: 'unsupported',
+          taskType: 'unknown',
+          message: 'Unsupported task.',
+        })
+        .mockResolvedValueOnce({
+          questId: 'quest-2',
+          status: 'failed',
+          taskType: 'PLAY_ON_DESKTOP',
+          message: 'Quest failed.',
+        });
+      mockFetchLiveQuests.mockResolvedValue({
+        source: 'discord',
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T10:00:00.000Z',
+        quests: [
+          makeSampleQuest(null, 'quest-1'),
+          makeSampleQuest(null, 'quest-2'),
+          makeSampleQuest(null, 'quest-3'),
+        ],
+      });
+
+      startCompleteAllQuests('acc-1', ['quest-1', 'quest-2', 'quest-3'], 'server');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+
+      // Advance through 30s cooldown -> runs quest-2 which also fails -> circuit breaker stops before quest-3.
+      await vi.advanceTimersByTimeAsync(QUEST_COMPLETE_ALL_DELAY_MS);
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(2);
+
+      const snapshot = getClientQuestCompletionSnapshot();
+      expect(hasActiveQueueForAccount(snapshot, 'acc-1')).toBe(false);
+      expect(snapshot.lastNotification?.isError).toBe(true);
+      expect(snapshot.lastNotification?.message).toContain('2 consecutive quest failures');
+
+      await vi.advanceTimersByTimeAsync(QUEST_COMPLETE_ALL_DELAY_MS * 2);
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(2);
+    });
+
+    it('aborts cleanly when cancelled during the 30-second cooldown or via account cancellation', async () => {
+      vi.useFakeTimers();
+
+      mockCompleteQuest.mockResolvedValueOnce({
+        questId: 'quest-1',
+        status: 'completed',
+        taskType: 'WATCH_VIDEO',
+        message: 'Completed quest 1.',
+      });
+      mockFetchLiveQuests.mockResolvedValue({
+        source: 'discord',
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T10:00:00.000Z',
+        quests: [
+          makeSampleQuest('2026-11-25T10:00:00.000Z', 'quest-1'),
+          makeSampleQuest(null, 'quest-2'),
+        ],
+      });
+
+      startCompleteAllQuests('acc-1', ['quest-1', 'quest-2'], 'server');
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(
+        getAccountQuestQueue(getClientQuestCompletionSnapshot(), 'acc-1')?.cooldownEndsAtMs,
+      ).not.toBeNull();
+
+      expect(cancelCompleteAllForAccount('acc-1', true)).toBe(true);
+
+      const snapshot = getClientQuestCompletionSnapshot();
+      expect(hasActiveQueueForAccount(snapshot, 'acc-1')).toBe(false);
+      expect(snapshot.lastNotification?.message).toBe('Stopped Complete All queue.');
+
+      await vi.advanceTimersByTimeAsync(QUEST_COMPLETE_ALL_DELAY_MS * 2);
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+
+      // Also verify cancelQuestCompletionsForAccount cancels an active queue.
+      const deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+      mockCompleteQuest.mockReturnValueOnce(deferred.promise);
+      startCompleteAllQuests('acc-1', ['quest-2', 'quest-3'], 'server');
+      expect(hasActiveQueueForAccount(getClientQuestCompletionSnapshot(), 'acc-1')).toBe(true);
+
+      cancelQuestCompletionsForAccount('acc-1');
+      expect(hasActiveQueueForAccount(getClientQuestCompletionSnapshot(), 'acc-1')).toBe(false);
+      expect(getClientQuestCompletionSnapshot().completingKeys.size).toBe(0);
+    });
+
+    it('skips quests already marked completed in cached live quests without extra API calls', async () => {
+      vi.useFakeTimers();
+
+      writeCachedLiveQuests('acc-1', {
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T10:00:00.000Z',
+        quests: [
+          makeSampleQuest('2026-11-25T09:50:00.000Z', 'quest-already-done'),
+          makeSampleQuest(null, 'quest-active'),
+        ],
+      });
+
+      mockCompleteQuest.mockResolvedValueOnce({
+        questId: 'quest-active',
+        status: 'completed',
+        taskType: 'WATCH_VIDEO',
+        message: 'Completed active quest.',
+      });
+      mockFetchLiveQuests.mockResolvedValue({
+        source: 'discord',
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T10:01:00.000Z',
+        quests: [
+          makeSampleQuest('2026-11-25T09:50:00.000Z', 'quest-already-done'),
+          makeSampleQuest('2026-11-25T10:01:00.000Z', 'quest-active'),
+        ],
+      });
+
+      startCompleteAllQuests('acc-1', ['quest-already-done', 'quest-active'], 'server');
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+      expect(mockCompleteQuest).toHaveBeenCalledWith(
+        'quest-active',
+        'acc-1',
+        expect.any(AbortSignal),
+      );
+      expect(hasActiveQueueForAccount(getClientQuestCompletionSnapshot(), 'acc-1')).toBe(false);
+      expect(getClientQuestCompletionSnapshot().lastNotification?.message).toBe(
+        'Completed all 2 queued quests.',
+      );
+    });
   });
 });

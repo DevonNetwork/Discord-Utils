@@ -20,6 +20,8 @@ interface QuestDetailModalProps {
   quest: NormalizedQuest | null;
   progressState: QuestProgressState;
   isCompleting?: boolean;
+  queuePosition?: number | null;
+  isBatchActive?: boolean;
   liveAccountUsername: string | null;
   executionMode: QuestExecutionMode;
   onClose: () => void;
@@ -44,6 +46,8 @@ function QuestDetailModalDialog({
   quest,
   progressState,
   isCompleting = false,
+  queuePosition = null,
+  isBatchActive = false,
   liveAccountUsername,
   executionMode,
   onClose,
@@ -70,6 +74,8 @@ function QuestDetailModalDialog({
   const isCompleted = progressState === 'completed';
   const isDone = isClaimed || isCompleted;
   const isInProgress = progressState === 'in_progress';
+  const isQueued = queuePosition !== null && queuePosition !== undefined;
+  const isActionDisabled = isCompleting || isQueued || isBatchActive;
   const displayedPercent = isDone ? 100 : quest.progressPercent;
   const displayedProgressSeconds = isDone ? quest.taskTargetSeconds : quest.progressSeconds;
 
@@ -79,17 +85,21 @@ function QuestDetailModalDialog({
       ? 'Quest completed'
       : isCompleting
         ? 'Completing quest...'
-        : isInProgress
-          ? quest.progressSeconds > 0
-            ? 'In progress'
-            : 'Enrolled'
-          : 'Not started';
+        : isQueued
+          ? `Queued (${queuePosition})`
+          : isInProgress
+            ? quest.progressSeconds > 0
+              ? 'In progress'
+              : 'Enrolled'
+            : 'Not started';
 
   const primaryButtonLabel = isCompleting
     ? 'Completing...'
-    : isInProgress
-      ? 'Continue Quest'
-      : quest.primaryCtaLabel;
+    : isQueued
+      ? `Queued (${queuePosition})`
+      : isInProgress
+        ? 'Continue Quest'
+        : quest.primaryCtaLabel;
 
   const taskSummary =
     quest.taskCategory === 'watch_video'
@@ -264,13 +274,22 @@ function QuestDetailModalDialog({
               <button
                 type="button"
                 onClick={() => onCompleteQuest(quest)}
-                disabled={isCompleting}
+                disabled={isActionDisabled}
                 aria-busy={isCompleting}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
+                title={
+                  isQueued
+                    ? `Queued (#${queuePosition}) in Complete All. Waiting for earlier quests and the 30-second cooldown.`
+                    : isBatchActive && !isCompleting
+                      ? 'Disabled while Complete All is running.'
+                      : undefined
+                }
+                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98] disabled:opacity-65 disabled:hover:bg-[#5865f2] ${
+                  isCompleting ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
+                }`}
               >
-                {quest.taskCategory === 'launch_activity' ? (
+                {!isQueued && quest.taskCategory === 'launch_activity' ? (
                   <GamepadLaunchGlyph className="h-4 w-4" />
-                ) : quest.taskCategory === 'watch_video' ? (
+                ) : !isQueued && quest.taskCategory === 'watch_video' ? (
                   <PlayTriangleGlyph className="h-3.5 w-3.5" />
                 ) : null}
                 <span>{primaryButtonLabel}</span>

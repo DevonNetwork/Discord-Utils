@@ -5,6 +5,7 @@ import {
   countActiveQuestFilters,
   filterAndSortQuests,
   normalizeDiscordQuest,
+  QUEST_COMPLETE_ALL_DELAY_MS,
   type ConnectedAccountSummary,
   type NormalizedQuest,
   type QuestExecutionMode,
@@ -22,8 +23,12 @@ import { clearAllCachedLocalTokens } from '@/lib/local-token-store';
 import {
   buildQuestAccountKey,
   cancelAllActiveQuestCompletions,
+  cancelCompleteAllForAccount,
+  getAccountQuestQueue,
+  getQuestQueuePosition,
   hasCompletingQuestsForAccount,
   reconcileCompletedQuests,
+  startCompleteAllQuests,
   startQuestCompletion,
   useQuestCompletionStore,
 } from '@/lib/quest-completion-store';
@@ -214,6 +219,40 @@ export function QuestsWorkspace() {
     activeAccountSummary && hasCompletingQuestsForAccount(completionState, activeAccountSummary.id),
   );
 
+  const activeQueue = useMemo(
+    () =>
+      activeAccountSummary && !previewStaticFallback
+        ? getAccountQuestQueue(completionState, activeAccountSummary.id)
+        : null,
+    [activeAccountSummary, completionState, previewStaticFallback],
+  );
+
+  const isCompleteAllActive = activeQueue !== null;
+  const cooldownEndsAtMs = activeQueue?.cooldownEndsAtMs ?? null;
+  const [cooldownNowMs, setCooldownNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (cooldownEndsAtMs === null) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setCooldownNowMs(Date.now());
+    }, 500);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [cooldownEndsAtMs]);
+
+  const cooldownRemainingSeconds =
+    cooldownEndsAtMs !== null
+      ? Math.ceil(
+          Math.min(QUEST_COMPLETE_ALL_DELAY_MS, Math.max(0, cooldownEndsAtMs - cooldownNowMs)) /
+            1000,
+        )
+      : null;
+
   // In Server Mode, poll live quest progress while quests are actively completing
   // so long play quests show real Discord progress updating in place.
   // In Local Mode, each browser progress/heartbeat tick patches the cache directly.
@@ -374,6 +413,24 @@ export function QuestsWorkspace() {
     [completionState.completingKeys, loadState, previewStaticFallback],
   );
 
+  const getQueuePositionForQuest = useCallback(
+    (questId: string): number | null => {
+      if (loadState.status !== 'live' || previewStaticFallback) {
+        return null;
+      }
+      return getQuestQueuePosition(completionState, loadState.account.id, questId);
+    },
+    [completionState, loadState, previewStaticFallback],
+  );
+
+  const questNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const quest of sourceQuests) {
+      map.set(quest.id, quest.questName);
+    }
+    return map;
+  }, [sourceQuests]);
+
   const showToast = useCallback((nextToast: ActiveToast) => {
     setToast(nextToast);
   }, []);
@@ -396,9 +453,9 @@ export function QuestsWorkspace() {
         return;
       }
 
+      cancelAllActiveQuestCompletions();
       writeExecutionMode(nextMode);
       if (nextMode === 'server') {
-        cancelAllActiveQuestCompletions();
         clearAllCachedLocalTokens();
       }
 
@@ -480,7 +537,7 @@ export function QuestsWorkspace() {
 
   const handleCompleteQuest = useCallback(
     (quest: NormalizedQuest) => {
-      if (loadState.status !== 'live' || previewStaticFallback) {
+      if (loadState.status !== 'live' || previewStaticFallback || isCompleteAllActive) {
         return;
       }
 
@@ -494,8 +551,50 @@ export function QuestsWorkspace() {
         });
       }
     },
-    [executionMode, loadState, previewStaticFallback, showToast],
+    [executionMode, isCompleteAllActive, loadState, previewStaticFallback, showToast],
   );
+
+  const handleToggleCompleteAll = useCallback(() => {
+    if (loadState.status !== 'live' || previewStaticFallback) {
+      showToast({ message: 'Connect a Discord account token to complete live quests.' });
+      openAddAccountModal();
+      return;
+    }
+
+    if (activeQueue) {
+      cancelCompleteAllForAccount(loadState.account.id, true);
+      return;
+    }
+
+    if (hasActiveCompletionForAccount) {
+      showToast({
+        message: 'Wait for the current quest completion to finish before starting Complete All.',
+      });
+      return;
+    }
+
+    const questIds = activeQuests.map((quest) => quest.id);
+    if (questIds.length === 0) {
+      showToast({ message: 'No available quests to complete.' });
+      return;
+    }
+
+    const started = startCompleteAllQuests(loadState.account.id, questIds, executionMode);
+    if (started) {
+      showToast({
+        message: `Complete All started for ${questIds.length} ${questIds.length === 1 ? 'quest' : 'quests'} (one by one, 30s cooldown between quests).`,
+      });
+    }
+  }, [
+    activeQueue,
+    activeQuests,
+    executionMode,
+    hasActiveCompletionForAccount,
+    loadState,
+    openAddAccountModal,
+    previewStaticFallback,
+    showToast,
+  ]);
 
   const handlePrimaryAction = useCallback(
     (quest: NormalizedQuest) => {
@@ -553,6 +652,17 @@ export function QuestsWorkspace() {
   const liveAccountUsername =
     loadState.status === 'live' && !previewStaticFallback ? loadState.account.username : null;
 
+  const currentQueuedQuestName = activeQueue?.currentQuestId
+    ? (questNameById.get(activeQueue.currentQuestId) ?? 'Current quest')
+    : null;
+  const nextQueuedQuestId = activeQueue?.pendingQuestIds[0] ?? null;
+  const nextQueuedQuestName = nextQueuedQuestId
+    ? (questNameById.get(nextQueuedQuestId) ?? 'Next quest')
+    : null;
+  const activeStepNumber = activeQueue
+    ? Math.min(activeQueue.totalCount, activeQueue.completedCount + activeQueue.failedCount + 1)
+    : 0;
+
   return (
     <div className="w-full space-y-5">
       <QuestToolbar
@@ -572,7 +682,71 @@ export function QuestsWorkspace() {
         onBackToLive={() => setPreviewStaticAccountId(null)}
         executionMode={executionMode}
         onExecutionModeChange={handleExecutionModeChange}
+        canCompleteAll={loadState.status === 'live' && !previewStaticFallback}
+        isCompleteAllActive={isCompleteAllActive}
+        completeAllTotalCount={activeQueue ? activeQueue.totalCount : activeQuests.length}
+        completeAllCompletedCount={activeQueue ? activeQueue.completedCount : 0}
+        completeAllCooldownSeconds={cooldownRemainingSeconds}
+        isSingleCompletionActive={hasActiveCompletionForAccount && !isCompleteAllActive}
+        onToggleCompleteAll={handleToggleCompleteAll}
       />
+
+      {activeQueue ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-[#5865f2]/30 bg-[#141624] px-4 py-3"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                cooldownRemainingSeconds !== null ? 'bg-[#f0b232]' : 'animate-pulse bg-[#5865f2]'
+              }`}
+            />
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-[#f2f3f5]">
+                {cooldownRemainingSeconds !== null ? (
+                  <>
+                    Safety cooldown: waiting{' '}
+                    <span className="font-mono text-white tabular-nums">
+                      {cooldownRemainingSeconds}s
+                    </span>{' '}
+                    before starting <span className="text-[#c5cbff]">{nextQueuedQuestName}</span>
+                  </>
+                ) : (
+                  <>
+                    Completing <span className="text-[#c5cbff]">{currentQueuedQuestName}</span>{' '}
+                    <span className="font-mono text-[12px] text-[#949ba4] tabular-nums">
+                      ({activeStepNumber}/{activeQueue.totalCount})
+                    </span>
+                  </>
+                )}
+              </p>
+              <p className="mt-0.5 text-[12px] text-[#949ba4]">
+                Running one quest at a time with a 30s cooldown between quests ·{' '}
+                <span className="tabular-nums">{activeQueue.completedCount} completed</span>
+                {activeQueue.failedCount > 0 ? (
+                  <span className="tabular-nums">, {activeQueue.failedCount} failed</span>
+                ) : null}
+                {activeQueue.pendingQuestIds.length > 0 ? (
+                  <span className="tabular-nums">
+                    , {activeQueue.pendingQuestIds.length} queued
+                  </span>
+                ) : null}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleCompleteAll}
+            className="h-8 shrink-0 cursor-pointer rounded-[8px] border border-rose-500/40 bg-rose-500/15 px-3 text-[12.5px] font-medium text-rose-100 transition-colors hover:border-rose-400/60 hover:bg-rose-500/25 active:scale-[0.98]"
+          >
+            Stop queue
+          </button>
+        </div>
+      ) : null}
 
       {!isLoadingAccounts && loadState.status === 'static' ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-white/[0.08] bg-[#111216] px-4 py-3">
@@ -667,6 +841,8 @@ export function QuestsWorkspace() {
                   quest={quest}
                   progressState={resolveQuestProgress(quest)}
                   isCompleting={isQuestCompleting(quest.id)}
+                  queuePosition={getQueuePositionForQuest(quest.id)}
+                  isBatchActive={isCompleteAllActive}
                   onPrimaryAction={handlePrimaryAction}
                   onSecondaryAction={handleOpenPreview}
                   onOpenPreview={handleOpenPreview}
@@ -807,6 +983,8 @@ export function QuestsWorkspace() {
         quest={selectedQuest}
         progressState={selectedQuest ? resolveQuestProgress(selectedQuest) : 'available'}
         isCompleting={selectedQuest ? isQuestCompleting(selectedQuest.id) : false}
+        queuePosition={selectedQuest ? getQueuePositionForQuest(selectedQuest.id) : null}
+        isBatchActive={isCompleteAllActive}
         liveAccountUsername={liveAccountUsername}
         executionMode={executionMode}
         onClose={() => setSelectedQuestId(null)}

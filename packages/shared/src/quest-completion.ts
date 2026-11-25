@@ -30,6 +30,11 @@ export const HEARTBEAT_INTERVAL_MS = 30_000;
 export const HEARTBEAT_STALL_TIMEOUT_MS = 8 * 60_000;
 export const MAX_CONSECUTIVE_HEARTBEAT_ERRORS = 5;
 
+// Complete All runs quests strictly one at a time with a 30-second cooldown
+// between quests and stops early after repeated consecutive failures.
+export const QUEST_COMPLETE_ALL_DELAY_MS = 30_000;
+export const MAX_CONSECUTIVE_QUEUE_FAILURES = 2;
+
 export const DISCORD_ERROR_UNKNOWN_QUEST = 260008;
 export const DISCORD_ERROR_QUEST_EXPIRED = 260017;
 

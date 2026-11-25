@@ -10,7 +10,13 @@ import {
   type QuestTaskCategory,
 } from '@discord-utils/shared';
 import { CheckGlyph } from '@/components/icons/nav-icons';
-import { ChevronDownGlyph, FilterSlidersGlyph, RefreshArrowsGlyph } from './quest-glyphs';
+import {
+  ChevronDownGlyph,
+  FilterSlidersGlyph,
+  QueueLayersGlyph,
+  RefreshArrowsGlyph,
+  StopSquareGlyph,
+} from './quest-glyphs';
 import {
   QUEST_REWARD_FILTER_OPTIONS,
   QUEST_SORT_OPTIONS,
@@ -34,6 +40,13 @@ interface QuestToolbarProps {
   onBackToLive?: () => void;
   executionMode: QuestExecutionMode;
   onExecutionModeChange: (nextMode: QuestExecutionMode) => void;
+  canCompleteAll?: boolean;
+  isCompleteAllActive?: boolean;
+  completeAllTotalCount?: number;
+  completeAllCompletedCount?: number;
+  completeAllCooldownSeconds?: number | null;
+  isSingleCompletionActive?: boolean;
+  onToggleCompleteAll?: () => void;
 }
 
 export function QuestToolbar({
@@ -53,6 +66,13 @@ export function QuestToolbar({
   onBackToLive,
   executionMode,
   onExecutionModeChange,
+  canCompleteAll = false,
+  isCompleteAllActive = false,
+  completeAllTotalCount = 0,
+  completeAllCompletedCount = 0,
+  completeAllCooldownSeconds = null,
+  isSingleCompletionActive = false,
+  onToggleCompleteAll,
 }: QuestToolbarProps) {
   const [openMenu, setOpenMenu] = useState<'sort' | 'filters' | null>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -118,6 +138,52 @@ export function QuestToolbar({
           />
           <span>{executionMode === 'local' ? 'Local Mode' : 'Server Mode'}</span>
         </button>
+
+        {onToggleCompleteAll ? (
+          <button
+            type="button"
+            onClick={onToggleCompleteAll}
+            disabled={
+              !isCompleteAllActive &&
+              (!canCompleteAll || completeAllTotalCount === 0 || isSingleCompletionActive)
+            }
+            aria-pressed={isCompleteAllActive}
+            aria-label={isCompleteAllActive ? 'Stop Complete All queue' : 'Complete All quests'}
+            title={
+              isCompleteAllActive
+                ? 'Stop the Complete All queue immediately'
+                : isSingleCompletionActive
+                  ? 'Wait for the current quest completion to finish before starting Complete All.'
+                  : !canCompleteAll
+                    ? 'Connect a Discord account token to use Complete All.'
+                    : completeAllTotalCount === 0
+                      ? 'No available quests to complete.'
+                      : 'Complete all available quests one by one with a 30-second safety cooldown between each quest.'
+            }
+            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 ${
+              isCompleteAllActive
+                ? 'border-rose-500/40 bg-rose-500/15 text-rose-100 hover:border-rose-400/60 hover:bg-rose-500/25'
+                : 'border-[#5865f2]/45 bg-[#5865f2]/18 text-[#e7e9ff] hover:border-[#5865f2]/70 hover:bg-[#5865f2]/28 hover:text-white disabled:border-white/[0.08] disabled:bg-[#1b1c22] disabled:text-[#80848e] disabled:hover:border-white/[0.08] disabled:hover:bg-[#1b1c22] disabled:hover:text-[#80848e]'
+            }`}
+          >
+            {isCompleteAllActive ? (
+              <>
+                <StopSquareGlyph className="h-3.5 w-3.5 shrink-0 text-rose-300" />
+                <span>Stop All</span>
+                <span className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[11px] text-rose-100 tabular-nums">
+                  {completeAllCooldownSeconds !== null
+                    ? `${completeAllCooldownSeconds}s`
+                    : `${completeAllCompletedCount}/${completeAllTotalCount}`}
+                </span>
+              </>
+            ) : (
+              <>
+                <QueueLayersGlyph className="h-3.5 w-3.5 shrink-0" />
+                <span>Complete All</span>
+              </>
+            )}
+          </button>
+        ) : null}
 
         {showBackToLive && onBackToLive ? (
           <button

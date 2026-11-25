@@ -126,3 +126,32 @@ export function RefreshArrowsGlyph(props: QuestGlyphProps) {
     </svg>
   );
 }
+
+export function QueueLayersGlyph(props: QuestGlyphProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      {...props}
+    >
+      <path d="M2.75 4.25h7.5" />
+      <path d="M2.75 8h5.5" />
+      <path d="M2.75 11.75h5.5" />
+      <path d="M10.75 7.5 13.5 9.5l-2.75 2V7.5Z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function StopSquareGlyph(props: QuestGlyphProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
+      <rect x="4" y="4" width="8" height="8" rx="1.5" />
+    </svg>
+  );
+}

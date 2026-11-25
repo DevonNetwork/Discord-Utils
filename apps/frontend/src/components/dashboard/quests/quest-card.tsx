@@ -18,6 +18,8 @@ interface QuestCardProps {
   quest: NormalizedQuest;
   progressState: QuestProgressState;
   isCompleting?: boolean;
+  queuePosition?: number | null;
+  isBatchActive?: boolean;
   onPrimaryAction: (quest: NormalizedQuest) => void;
   onSecondaryAction: (quest: NormalizedQuest) => void;
   onOpenPreview: (quest: NormalizedQuest) => void;
@@ -29,6 +31,8 @@ export function QuestCard({
   quest,
   progressState,
   isCompleting = false,
+  queuePosition = null,
+  isBatchActive = false,
   onPrimaryAction,
   onSecondaryAction,
   onOpenPreview,
@@ -67,6 +71,8 @@ export function QuestCard({
   const isCompleted = progressState === 'completed';
   const isDone = isClaimed || isCompleted;
   const isInProgress = progressState === 'in_progress';
+  const isQueued = queuePosition !== null && queuePosition !== undefined;
+  const isActionDisabled = isCompleting || isQueued || isBatchActive;
   const showProgressBar = isDone || isInProgress || isCompleting || quest.progressSeconds > 0;
   const displayedPercent = isDone ? 100 : quest.progressPercent;
   const displayedProgressSeconds = isDone ? quest.taskTargetSeconds : quest.progressSeconds;
@@ -77,15 +83,19 @@ export function QuestCard({
       ? 'Completed'
       : isCompleting
         ? 'Completing...'
-        : quest.progressSeconds > 0
-          ? 'In progress'
-          : 'Enrolled';
+        : isQueued
+          ? `Queued (${queuePosition})`
+          : quest.progressSeconds > 0
+            ? 'In progress'
+            : 'Enrolled';
 
   const actionButtonLabel = isCompleting
     ? 'Completing...'
-    : isInProgress
-      ? 'Continue Quest'
-      : quest.primaryCtaLabel;
+    : isQueued
+      ? `Queued (${queuePosition})`
+      : isInProgress
+        ? 'Continue Quest'
+        : quest.primaryCtaLabel;
 
   return (
     <article className="flex flex-col rounded-[12px] border border-white/[0.08] bg-[#111216]">
@@ -272,13 +282,22 @@ export function QuestCard({
           <button
             type="button"
             onClick={() => onPrimaryAction(quest)}
-            disabled={isCompleting}
+            disabled={isActionDisabled}
             aria-busy={isCompleting}
-            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#5865f2] px-3 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-[background-color,transform] duration-150 hover:bg-[#4752c4] active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
+            title={
+              isQueued
+                ? `Queued (#${queuePosition}) in Complete All. Waiting for earlier quests and the 30-second cooldown.`
+                : isBatchActive && !isCompleting
+                  ? 'Disabled while Complete All is running.'
+                  : undefined
+            }
+            className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#5865f2] px-3 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-[background-color,transform] duration-150 hover:bg-[#4752c4] active:scale-[0.98] disabled:opacity-65 disabled:hover:bg-[#5865f2] ${
+              isCompleting ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
+            }`}
           >
-            {quest.taskCategory === 'launch_activity' ? (
+            {!isQueued && quest.taskCategory === 'launch_activity' ? (
               <GamepadLaunchGlyph className="h-4 w-4 shrink-0" />
-            ) : quest.taskCategory === 'watch_video' ? (
+            ) : !isQueued && quest.taskCategory === 'watch_video' ? (
               <PlayTriangleGlyph className="h-3.5 w-3.5 shrink-0" />
             ) : null}
             <span className="truncate">{actionButtonLabel}</span>
