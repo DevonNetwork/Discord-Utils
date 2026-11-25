@@ -135,6 +135,9 @@ importers:
       '@discord-utils/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      iconsax-reactjs:
+        specifier: ^0.0.8
+        version: 0.0.8(react@19.3.1)
       lucide-react:
         specifier: ^1.77.0
         version: 1.77.0(@types/react@19.3.0)(react@19.3.1)
@@ -2675,6 +2678,11 @@ packages:
   human-signals@5.0.0:
     resolution: {integrity: sha512-AXcZb6vzzrFAUE61HnN4mpLqd/cSIwNQjtNWR0euPm6y0iqx3G4gOXaIDdtdDwZmhwe82LA6+zinmW4UBWVePQ==}
     engines: {node: '>=16.17.0'}
+
+  iconsax-reactjs@0.0.8:
+    resolution: {integrity: sha512-cb+uTMxbkSFNbu8ZclX7BWQVfOWQt8+m/PsDjnsm/H+mcYrnfTYMjHxiof1FB43k7UAgt1ds+0oFeMVKdqyslw==}
+    peerDependencies:
+      react: '*'
 
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
@@ -6643,6 +6651,10 @@ snapshots:
       resolve-alpn: 1.2.1
 
   human-signals@5.0.0: {}
+
+  iconsax-reactjs@0.0.8(react@19.3.1):
+    dependencies:
+      react: 19.3.1
 
   iconv-lite@0.7.3:
     dependencies:

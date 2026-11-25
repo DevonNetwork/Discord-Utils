@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { AuthErrorCodeSchema, type AuthErrorCode } from '@discord-utils/shared';
 import { DiscordLoginWorkbench } from '@/components/login/discord-login-workbench';
-import { SiteHeader } from '@/components/site-header';
 
 export const metadata: Metadata = {
   title: 'Sign in with Discord',
@@ -20,7 +19,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#16171d] text-white">
-      <SiteHeader showSignIn={false} showNavLinks={false} />
       <main className="flex flex-1 flex-col">
         <DiscordLoginWorkbench initialError={initialError} />
       </main>

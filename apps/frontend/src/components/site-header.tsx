@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SITE_SECTIONS } from '@/lib/site-links';
 
 interface SiteHeaderProps {
   showSignIn?: boolean;
@@ -7,39 +8,33 @@ interface SiteHeaderProps {
 
 export function SiteHeader({ showSignIn = true, showNavLinks = true }: SiteHeaderProps) {
   return (
-    <header className="du-header-chrome sticky top-0 z-30 border-b border-[#3b3440]">
-      <div className="mx-auto flex h-[72px] max-w-[90rem] items-center justify-between gap-4 border-x border-[#3b3440] px-6">
-        <div className="flex items-center gap-8">
+    <header className="sticky top-0 z-30 bg-transparent">
+      <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-6">
+        <div className="flex min-w-0 items-center gap-8">
           <Link
             href="/"
-            className="text-base font-semibold tracking-[-0.04em] text-white transition-opacity hover:opacity-85"
+            className="shrink-0 text-sm font-semibold tracking-[-0.01em] text-white transition-opacity hover:opacity-85"
           >
-            DISCORD UTILS<span className="text-[#b39aff]">.</span>
+            Discord Utils
           </Link>
 
           {showNavLinks ? (
             <nav aria-label="Primary" className="hidden items-center gap-6 sm:flex">
-              <a
-                href="#features"
-                className="text-sm font-medium text-[#867e8e] transition-colors hover:text-white"
-              >
-                Features
-              </a>
-              <a
-                href="#lookup"
-                className="text-sm font-medium text-[#867e8e] transition-colors hover:text-white"
-              >
-                ID Lookup
-              </a>
+              {SITE_SECTIONS.map(({ href, label }) => (
+                <a
+                  key={href}
+                  href={href}
+                  className="text-sm font-medium text-white/55 transition-colors hover:text-white"
+                >
+                  {label}
+                </a>
+              ))}
             </nav>
           ) : null}
         </div>
 
         {showSignIn ? (
-          <Link
-            href="/login"
-            className="rounded-lg border border-[#3b3440] px-4 py-2 text-sm font-medium text-white transition hover:border-white hover:bg-white hover:text-[#16171d] active:scale-[0.98]"
-          >
+          <Link href="/login" className="du-btn du-btn-primary">
             Sign in
           </Link>
         ) : null}

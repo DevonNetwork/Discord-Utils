@@ -309,6 +309,81 @@
   backdrop-filter: blur(12px);
 }
 
+.du-hero-video {
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent, #000 22%, #000 70%, transparent),
+    linear-gradient(to right, transparent 30%, #000 55%, #000 88%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 22%, #000 70%, transparent),
+    linear-gradient(to right, transparent 30%, #000 55%, #000 88%, transparent);
+  mask-composite: intersect;
+  mix-blend-mode: screen;
+}
+
+.du-btn {
+  display: inline-flex;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.375rem;
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow:
+    var(--du-btn-ring, 0 0 #0000),
+    0 2px 0 var(--du-btn-edge, #ffffff14);
+  transition:
+    transform 80ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 80ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 80ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.du-btn:hover {
+  box-shadow:
+    var(--du-btn-ring, 0 0 #0000),
+    0 3px 0 var(--du-btn-edge, #ffffff14);
+  transform: translateY(-1px);
+}
+
+.du-btn:active {
+  box-shadow: var(--du-btn-ring, 0 0 #0000);
+  transform: translateY(2px);
+}
+
+.du-btn:focus-visible {
+  outline: 1px solid #b39aff;
+  outline-offset: 2px;
+}
+
+.du-btn-lg {
+  height: 2.5rem;
+  padding-inline: 1.25rem;
+}
+
+.du-btn-primary {
+  --du-btn-edge: #3a42a8;
+  background-color: #5865f2;
+  color: var(--color-white);
+}
+
+.du-btn-primary:hover {
+  background-color: #6974f4;
+}
+
+.du-btn-neutral {
+  --du-btn-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #f2f2f2;
+}
+
+.du-btn-neutral:hover {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
