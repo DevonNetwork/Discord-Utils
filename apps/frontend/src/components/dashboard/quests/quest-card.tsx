@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatQuestDuration, type NormalizedQuest } from '@discord-utils/shared';
 import { CheckGlyph } from '@/components/icons/nav-icons';
+import type { SimulatedQuestProgressEntry } from '@/lib/quest-simulated-progress';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
 import {
   DiscordOrbInlineGlyph,
@@ -18,6 +19,7 @@ interface QuestCardProps {
   quest: NormalizedQuest;
   progressState: QuestProgressState;
   isCompleting?: boolean;
+  simulatedProgress?: SimulatedQuestProgressEntry | null;
   queuePosition?: number | null;
   isBatchActive?: boolean;
   onPrimaryAction: (quest: NormalizedQuest) => void;
@@ -31,6 +33,7 @@ export function QuestCard({
   quest,
   progressState,
   isCompleting = false,
+  simulatedProgress = null,
   queuePosition = null,
   isBatchActive = false,
   onPrimaryAction,
@@ -73,9 +76,26 @@ export function QuestCard({
   const isInProgress = progressState === 'in_progress';
   const isQueued = queuePosition !== null && queuePosition !== undefined;
   const isActionDisabled = isCompleting || isQueued || isBatchActive;
+  const hasSimulatedProgress = !isDone && isCompleting && simulatedProgress !== null;
   const showProgressBar = isDone || isInProgress || isCompleting || quest.progressSeconds > 0;
-  const displayedPercent = isDone ? 100 : quest.progressPercent;
-  const displayedProgressSeconds = isDone ? quest.taskTargetSeconds : quest.progressSeconds;
+  const displayedPercent = isDone
+    ? 100
+    : hasSimulatedProgress
+      ? simulatedProgress.displayedPercent
+      : quest.progressPercent;
+  const displayedProgressSeconds = isDone
+    ? quest.taskTargetSeconds
+    : hasSimulatedProgress
+      ? simulatedProgress.displayedSeconds
+      : quest.progressSeconds;
+  const displayedProgressRatio = isDone
+    ? 1
+    : quest.taskTargetSeconds > 0
+      ? Math.min(
+          displayedPercent >= 100 ? 1 : 0.99,
+          Math.max(0, displayedProgressSeconds / quest.taskTargetSeconds),
+        )
+      : displayedPercent / 100;
 
   const progressStatusLabel = isClaimed
     ? 'Reward claimed'
@@ -234,8 +254,18 @@ export function QuestCard({
       {showProgressBar ? (
         <div className="px-4 pb-3">
           <div className="flex items-center justify-between gap-2 text-[11.5px]">
-            <span className={isDone ? 'font-medium text-[#46d984]' : 'font-medium text-[#dbdee1]'}>
-              {progressStatusLabel}
+            <span
+              className={`inline-flex items-center gap-1.5 font-medium ${
+                isDone ? 'text-[#46d984]' : 'text-[#dbdee1]'
+              }`}
+            >
+              {isCompleting && !isDone ? (
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[#5865f2] motion-reduce:animate-none"
+                />
+              ) : null}
+              <span>{progressStatusLabel}</span>
             </span>
             <span className="font-mono text-[#949ba4] tabular-nums">
               {formatQuestDuration(displayedProgressSeconds)} /{' '}
@@ -254,7 +284,7 @@ export function QuestCard({
               className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                 isDone ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
               }`}
-              style={{ transform: `scaleX(${displayedPercent / 100})` }}
+              style={{ transform: `scaleX(${displayedProgressRatio})` }}
             />
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {
   countActiveQuestFilters,
   filterAndSortQuests,
+  formatQuestDuration,
   normalizeDiscordQuest,
   QUEST_COMPLETE_ALL_DELAY_MS,
   type ConnectedAccountSummary,
@@ -15,7 +16,7 @@ import {
   type QuestTaskCategory,
 } from '@discord-utils/shared';
 import { AddAccountGlyph, CloseCrossGlyph } from '@/components/icons/nav-icons';
-import { ApiClientError, fetchLiveQuests } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { DiscordLocalError } from '@/lib/discord-local-client';
 import { useExecutionMode, writeExecutionMode } from '@/lib/execution-mode-storage';
 import { fetchQuestsForMode } from '@/lib/local-quest-runner';
@@ -26,12 +27,15 @@ import {
   cancelCompleteAllForAccount,
   getAccountQuestQueue,
   getQuestQueuePosition,
+  getSimulatedQuestProgress,
   hasCompletingQuestsForAccount,
   reconcileCompletedQuests,
   startCompleteAllQuests,
   startQuestCompletion,
+  syncSimulatedProgressFromQuests,
   useQuestCompletionStore,
 } from '@/lib/quest-completion-store';
+import type { SimulatedQuestProgressEntry } from '@/lib/quest-simulated-progress';
 import {
   getClientQuestPreferencesSnapshot,
   getClientQuestsCacheSnapshot,
@@ -49,8 +53,6 @@ import { QuestCard, type QuestProgressState } from './quest-card';
 import { QuestDetailModal } from './quest-detail-modal';
 import { QuestToolbar } from './quest-toolbar';
 import { STATIC_NORMALIZED_QUESTS } from './static-quests';
-
-const LIVE_PROGRESS_POLL_INTERVAL_MS = 15_000;
 
 interface ActiveToast {
   message: string;
@@ -170,6 +172,7 @@ export function QuestsWorkspace() {
             normalizeDiscordQuest(quest, index),
           );
           reconcileCompletedQuests(accountId, normalized);
+          syncSimulatedProgressFromQuests(accountId, normalized);
         }
       })
       .catch((caught: unknown) => {
@@ -211,10 +214,6 @@ export function QuestsWorkspace() {
     };
   }, [activeAccountSummary, executionMode, forceRefresh, isLoadingAccounts]);
 
-  const isLiveForActiveAccount = Boolean(
-    activeAccountSummary && !previewStaticFallback && cachedEntry && normalizedCachedQuests,
-  );
-
   const hasActiveCompletionForAccount = Boolean(
     activeAccountSummary && hasCompletingQuestsForAccount(completionState, activeAccountSummary.id),
   );
@@ -252,49 +251,6 @@ export function QuestsWorkspace() {
             1000,
         )
       : null;
-
-  // In Server Mode, poll live quest progress while quests are actively completing
-  // so long play quests show real Discord progress updating in place.
-  // In Local Mode, each browser progress/heartbeat tick patches the cache directly.
-  useEffect(() => {
-    if (
-      executionMode !== 'server' ||
-      !activeAccountSummary ||
-      !isLiveForActiveAccount ||
-      !hasActiveCompletionForAccount
-    ) {
-      return;
-    }
-
-    const accountId = activeAccountSummary.id;
-    let activeController: AbortController | null = null;
-
-    const intervalId = window.setInterval(() => {
-      activeController?.abort();
-      const controller = new AbortController();
-      activeController = controller;
-
-      void fetchLiveQuests(accountId, controller.signal)
-        .then((response) => {
-          const liveAccount = response.account;
-          if (response.source === 'discord' && liveAccount) {
-            writeCachedLiveQuests(accountId, {
-              account: liveAccount,
-              fetchedAt: response.fetchedAt,
-              quests: response.quests,
-            });
-          }
-        })
-        .catch(() => {
-          // Best-effort live progress poll; manual refresh and completion response handle errors.
-        });
-    }, LIVE_PROGRESS_POLL_INTERVAL_MS);
-
-    return () => {
-      window.clearInterval(intervalId);
-      activeController?.abort();
-    };
-  }, [activeAccountSummary, executionMode, hasActiveCompletionForAccount, isLiveForActiveAccount]);
 
   useEffect(() => {
     const notification = completionState.lastNotification;
@@ -423,6 +379,16 @@ export function QuestsWorkspace() {
     [completionState, loadState, previewStaticFallback],
   );
 
+  const getSimulatedProgressForQuest = useCallback(
+    (questId: string): SimulatedQuestProgressEntry | null => {
+      if (loadState.status !== 'live' || previewStaticFallback) {
+        return null;
+      }
+      return getSimulatedQuestProgress(completionState, loadState.account.id, questId);
+    },
+    [completionState, loadState, previewStaticFallback],
+  );
+
   const questNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const quest of sourceQuests) {
@@ -541,7 +507,10 @@ export function QuestsWorkspace() {
         return;
       }
 
-      const started = startQuestCompletion(loadState.account.id, quest.id, executionMode);
+      const started = startQuestCompletion(loadState.account.id, quest.id, executionMode, {
+        initialProgressSeconds: quest.progressSeconds,
+        targetSeconds: quest.taskTargetSeconds,
+      });
       if (started) {
         showToast({
           message:
@@ -655,6 +624,9 @@ export function QuestsWorkspace() {
   const currentQueuedQuestName = activeQueue?.currentQuestId
     ? (questNameById.get(activeQueue.currentQuestId) ?? 'Current quest')
     : null;
+  const currentQueuedSimulatedProgress = activeQueue?.currentQuestId
+    ? getSimulatedProgressForQuest(activeQueue.currentQuestId)
+    : null;
   const nextQueuedQuestId = activeQueue?.pendingQuestIds[0] ?? null;
   const nextQueuedQuestName = nextQueuedQuestId
     ? (questNameById.get(nextQueuedQuestId) ?? 'Next quest')
@@ -720,6 +692,15 @@ export function QuestsWorkspace() {
                     <span className="font-mono text-[12px] text-[#949ba4] tabular-nums">
                       ({activeStepNumber}/{activeQueue.totalCount})
                     </span>
+                    {currentQueuedSimulatedProgress ? (
+                      <span className="font-mono text-[12px] text-[#949ba4] tabular-nums">
+                        {' '}
+                        · {formatQuestDuration(
+                          currentQueuedSimulatedProgress.displayedSeconds,
+                        )} / {formatQuestDuration(currentQueuedSimulatedProgress.targetSeconds)} (
+                        {currentQueuedSimulatedProgress.displayedPercent}%)
+                      </span>
+                    ) : null}
                   </>
                 )}
               </p>
@@ -841,6 +822,7 @@ export function QuestsWorkspace() {
                   quest={quest}
                   progressState={resolveQuestProgress(quest)}
                   isCompleting={isQuestCompleting(quest.id)}
+                  simulatedProgress={getSimulatedProgressForQuest(quest.id)}
                   queuePosition={getQueuePositionForQuest(quest.id)}
                   isBatchActive={isCompleteAllActive}
                   onPrimaryAction={handlePrimaryAction}
@@ -983,6 +965,7 @@ export function QuestsWorkspace() {
         quest={selectedQuest}
         progressState={selectedQuest ? resolveQuestProgress(selectedQuest) : 'available'}
         isCompleting={selectedQuest ? isQuestCompleting(selectedQuest.id) : false}
+        simulatedProgress={selectedQuest ? getSimulatedProgressForQuest(selectedQuest.id) : null}
         queuePosition={selectedQuest ? getQueuePositionForQuest(selectedQuest.id) : null}
         isBatchActive={isCompleteAllActive}
         liveAccountUsername={liveAccountUsername}

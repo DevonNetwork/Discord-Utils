@@ -15,6 +15,7 @@ import {
   getClientQuestCompletionSnapshot,
   getQuestQueuePosition,
   getServerQuestCompletionSnapshot,
+  getSimulatedQuestProgress,
   hasActiveQueueForAccount,
   hasCompletingQuestsForAccount,
   reconcileCompletedQuests,
@@ -22,6 +23,7 @@ import {
   startCompleteAllQuests,
   startQuestCompletion,
   subscribeQuestCompletion,
+  syncSimulatedProgressFromQuests,
 } from '@/lib/quest-completion-store';
 import { readCachedLiveQuests, writeCachedLiveQuests } from '@/lib/quests-storage';
 
@@ -701,6 +703,362 @@ describe('quest-completion-store', () => {
       expect(getClientQuestCompletionSnapshot().lastNotification?.message).toBe(
         'Completed all 2 queued quests.',
       );
+    });
+  });
+
+  describe('local-only simulated progress', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function makeVideoQuest(questId = 'video-quest-1', targetSeconds = 30): DiscordQuest {
+      const base = makeSampleQuest(null, questId);
+      return {
+        ...base,
+        config: {
+          ...base.config,
+          task_config_v2: {
+            tasks: {
+              WATCH_VIDEO: { type: 'WATCH_VIDEO', target: targetSeconds },
+            },
+            join_operator: 'or',
+          },
+        },
+      };
+    }
+
+    it('ticks every second for a 15-minute play quest without extra Discord requests and clears on completion', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-25T12:00:00.000Z'));
+
+      writeCachedLiveQuests('acc-1', {
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T12:00:00.000Z',
+        quests: [makeSampleQuest(null, 'play-quest-1')],
+      });
+
+      const deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+      mockCompleteQuest.mockReturnValueOnce(deferred.promise);
+      mockFetchLiveQuests.mockResolvedValue({
+        source: 'discord',
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T12:15:00.000Z',
+        quests: [makeSampleQuest('2026-11-25T12:15:00.000Z', 'play-quest-1')],
+      });
+
+      startQuestCompletion('acc-1', 'play-quest-1', 'server');
+
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'play-quest-1'),
+      ).toMatchObject({
+        displayedSeconds: 0,
+        targetSeconds: 900,
+        displayedPercent: 0,
+      });
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'play-quest-1')
+          ?.displayedSeconds,
+      ).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'play-quest-1'),
+      ).toMatchObject({
+        displayedSeconds: 10,
+        displayedPercent: 1,
+      });
+
+      // Local-only fake progress must never pollute cached live quests in localStorage.
+      const cachedDuringRun = readCachedLiveQuests('acc-1');
+      expect(cachedDuringRun?.quests[0]?.user_status?.progress).toEqual({});
+      expect(mockFetchLiveQuests).not.toHaveBeenCalled();
+
+      // Reaching or passing target holds at 899s (99%) until Discord confirms completion.
+      await vi.advanceTimersByTimeAsync(910_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'play-quest-1'),
+      ).toMatchObject({
+        displayedSeconds: 899,
+        displayedPercent: 99,
+      });
+
+      deferred.resolve({
+        questId: 'play-quest-1',
+        status: 'completed',
+        taskType: 'PLAY_ON_DESKTOP',
+        message: 'Completed the play on desktop quest.',
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'play-quest-1'),
+      ).toBeNull();
+    });
+
+    it('ticks every second for a watch video quest and reconciles equal, ahead, and behind real Discord updates', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-25T12:00:00.000Z'));
+
+      writeCachedLiveQuests('acc-1', {
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T12:00:00.000Z',
+        quests: [makeVideoQuest('video-quest-1', 30)],
+      });
+
+      let capturedOnStatusUpdate: ((status: Record<string, unknown>) => void) | undefined;
+      const deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+
+      mockResolveLocalAccountToken.mockResolvedValue({
+        account: SAMPLE_ACCOUNT,
+        token: 'local-in-memory-token',
+      });
+      mockCompleteQuestLocally.mockImplementation(
+        (_token: string, _questId: string, opts?: { onStatusUpdate?: (s: unknown) => void }) => {
+          capturedOnStatusUpdate = opts?.onStatusUpdate as
+            ((status: Record<string, unknown>) => void) | undefined;
+          return deferred.promise;
+        },
+      );
+      mockFetchQuestsLocally.mockResolvedValue([makeVideoQuest('video-quest-1', 30)]);
+
+      startQuestCompletion('acc-1', 'video-quest-1', 'local');
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      // Ticked to 1s locally before the first real response arrives.
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'video-quest-1')
+          ?.displayedSeconds,
+      ).toBe(1);
+
+      // 1) Real Discord progress is ahead (7s video lookahead) -> syncs up to 7s.
+      capturedOnStatusUpdate?.({
+        quest_id: 'video-quest-1',
+        progress: { WATCH_VIDEO: { value: 7 } },
+      });
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'video-quest-1'),
+      ).toMatchObject({
+        realSeconds: 7,
+        displayedSeconds: 7,
+        displayedPercent: 23,
+      });
+
+      // Ticks every second while waiting for the next paced Discord video report: 7 -> 14s.
+      await vi.advanceTimersByTimeAsync(7_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'video-quest-1')
+          ?.displayedSeconds,
+      ).toBe(14);
+
+      // 2) Real Discord progress equals fake progress (14s === 14s) -> keeps fake progress intact.
+      const beforeEqual = getSimulatedQuestProgress(
+        getClientQuestCompletionSnapshot(),
+        'acc-1',
+        'video-quest-1',
+      );
+      capturedOnStatusUpdate?.({
+        quest_id: 'video-quest-1',
+        progress: { WATCH_VIDEO: { value: 14 } },
+      });
+      const afterEqual = getSimulatedQuestProgress(
+        getClientQuestCompletionSnapshot(),
+        'acc-1',
+        'video-quest-1',
+      );
+      expect(afterEqual?.displayedSeconds).toBe(14);
+      expect(afterEqual?.realSeconds).toBe(14);
+      expect(afterEqual?.anchorAtMs).toBe(beforeEqual?.anchorAtMs);
+
+      // Advance 8s locally -> 22s, but Discord only confirms 19s (fake is beyond real).
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'video-quest-1')
+          ?.displayedSeconds,
+      ).toBe(22);
+
+      // 3) Fake progress is beyond real progress -> syncs back down to 19s.
+      capturedOnStatusUpdate?.({
+        quest_id: 'video-quest-1',
+        progress: { WATCH_VIDEO: { value: 19 } },
+      });
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'video-quest-1'),
+      ).toMatchObject({
+        realSeconds: 19,
+        displayedSeconds: 19,
+        displayedPercent: 63,
+      });
+
+      // Continues ticking every second from synced 19s.
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'video-quest-1')
+          ?.displayedSeconds,
+      ).toBe(21);
+
+      cancelAllActiveQuestCompletions();
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'video-quest-1'),
+      ).toBeNull();
+    });
+
+    it('reconciles simulated progress against manual live quest refresh via syncSimulatedProgressFromQuests', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-25T12:00:00.000Z'));
+
+      const deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+      mockCompleteQuest.mockReturnValueOnce(deferred.promise);
+
+      startQuestCompletion('acc-1', 'play-quest-2', 'server', {
+        initialProgressSeconds: 0,
+        targetSeconds: 900,
+      });
+
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'play-quest-2')
+          ?.displayedSeconds,
+      ).toBe(40);
+
+      // Manual refresh reports Discord is at 30s (fake 40s is beyond real 30s) -> sync to 30s.
+      syncSimulatedProgressFromQuests('acc-1', [
+        {
+          id: 'play-quest-2',
+          progressSeconds: 30,
+          taskTargetSeconds: 900,
+          isCompleted: false,
+          isClaimed: false,
+        },
+      ]);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'play-quest-2'),
+      ).toMatchObject({
+        realSeconds: 30,
+        displayedSeconds: 30,
+      });
+
+      // Advance 30s -> 60s, manual refresh confirms 60s (equal) -> keeps it.
+      await vi.advanceTimersByTimeAsync(30_000);
+      const anchorBefore = getSimulatedQuestProgress(
+        getClientQuestCompletionSnapshot(),
+        'acc-1',
+        'play-quest-2',
+      )?.anchorAtMs;
+
+      syncSimulatedProgressFromQuests('acc-1', [
+        {
+          id: 'play-quest-2',
+          progressSeconds: 60,
+          taskTargetSeconds: 900,
+          isCompleted: false,
+          isClaimed: false,
+        },
+      ]);
+      const afterEqual = getSimulatedQuestProgress(
+        getClientQuestCompletionSnapshot(),
+        'acc-1',
+        'play-quest-2',
+      );
+      expect(afterEqual?.displayedSeconds).toBe(60);
+      expect(afterEqual?.realSeconds).toBe(60);
+      expect(afterEqual?.anchorAtMs).toBe(anchorBefore);
+
+      cancelQuestCompletionsForAccount('acc-1');
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'play-quest-2'),
+      ).toBeNull();
+    });
+
+    it('tracks simulated progress only for the active quest in Complete All and clears during cooldown', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-25T12:00:00.000Z'));
+
+      writeCachedLiveQuests('acc-1', {
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T12:00:00.000Z',
+        quests: [makeVideoQuest('quest-a', 30), makeSampleQuest(null, 'quest-b')],
+      });
+
+      const q1Deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+      const q2Deferred = createDeferred<{
+        questId: string;
+        status: 'completed';
+        taskType: string;
+        message: string;
+      }>();
+
+      mockCompleteQuest
+        .mockReturnValueOnce(q1Deferred.promise)
+        .mockReturnValueOnce(q2Deferred.promise);
+      mockFetchLiveQuests.mockResolvedValue({
+        source: 'discord',
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T12:00:05.000Z',
+        quests: [makeVideoQuest('quest-a', 30), makeSampleQuest(null, 'quest-b')],
+      });
+
+      startCompleteAllQuests('acc-1', ['quest-a', 'quest-b'], 'server');
+
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'quest-a')
+          ?.displayedSeconds,
+      ).toBe(4);
+      // Queued quest-b must NOT tick until it becomes active.
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'quest-b'),
+      ).toBeNull();
+
+      // Finish quest-a -> enters 30s cooldown, no simulated progress active.
+      q1Deferred.resolve({
+        questId: 'quest-a',
+        status: 'completed',
+        taskType: 'WATCH_VIDEO',
+        message: 'Done.',
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'quest-a'),
+      ).toBeNull();
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'quest-b'),
+      ).toBeNull();
+
+      // After 30s cooldown, quest-b starts and begins ticking every second.
+      await vi.advanceTimersByTimeAsync(QUEST_COMPLETE_ALL_DELAY_MS + 3_000);
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'quest-b'),
+      ).toMatchObject({
+        displayedSeconds: 3,
+        targetSeconds: 900,
+      });
+
+      cancelCompleteAllForAccount('acc-1');
+      expect(
+        getSimulatedQuestProgress(getClientQuestCompletionSnapshot(), 'acc-1', 'quest-b'),
+      ).toBeNull();
     });
   });
 });

@@ -7,6 +7,7 @@ import {
   type QuestExecutionMode,
 } from '@discord-utils/shared';
 import { CheckGlyph, CloseCrossGlyph, CopyGlyph } from '@/components/icons/nav-icons';
+import type { SimulatedQuestProgressEntry } from '@/lib/quest-simulated-progress';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
 import type { QuestProgressState } from './quest-card';
 import {
@@ -20,6 +21,7 @@ interface QuestDetailModalProps {
   quest: NormalizedQuest | null;
   progressState: QuestProgressState;
   isCompleting?: boolean;
+  simulatedProgress?: SimulatedQuestProgressEntry | null;
   queuePosition?: number | null;
   isBatchActive?: boolean;
   liveAccountUsername: string | null;
@@ -46,6 +48,7 @@ function QuestDetailModalDialog({
   quest,
   progressState,
   isCompleting = false,
+  simulatedProgress = null,
   queuePosition = null,
   isBatchActive = false,
   liveAccountUsername,
@@ -76,8 +79,25 @@ function QuestDetailModalDialog({
   const isInProgress = progressState === 'in_progress';
   const isQueued = queuePosition !== null && queuePosition !== undefined;
   const isActionDisabled = isCompleting || isQueued || isBatchActive;
-  const displayedPercent = isDone ? 100 : quest.progressPercent;
-  const displayedProgressSeconds = isDone ? quest.taskTargetSeconds : quest.progressSeconds;
+  const hasSimulatedProgress = !isDone && isCompleting && simulatedProgress !== null;
+  const displayedPercent = isDone
+    ? 100
+    : hasSimulatedProgress
+      ? simulatedProgress.displayedPercent
+      : quest.progressPercent;
+  const displayedProgressSeconds = isDone
+    ? quest.taskTargetSeconds
+    : hasSimulatedProgress
+      ? simulatedProgress.displayedSeconds
+      : quest.progressSeconds;
+  const displayedProgressRatio = isDone
+    ? 1
+    : quest.taskTargetSeconds > 0
+      ? Math.min(
+          displayedPercent >= 100 ? 1 : 0.99,
+          Math.max(0, displayedProgressSeconds / quest.taskTargetSeconds),
+        )
+      : displayedPercent / 100;
 
   const progressHeading = isClaimed
     ? 'Reward claimed'
@@ -186,9 +206,17 @@ function QuestDetailModalDialog({
           <div className="rounded-[10px] border border-white/[0.08] bg-[#181920] p-3.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span
-                className={isDone ? 'font-medium text-[#46d984]' : 'font-medium text-[#dbdee1]'}
+                className={`inline-flex items-center gap-1.5 font-medium ${
+                  isDone ? 'text-[#46d984]' : 'text-[#dbdee1]'
+                }`}
               >
-                {progressHeading}
+                {isCompleting && !isDone ? (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[#5865f2] motion-reduce:animate-none"
+                  />
+                ) : null}
+                <span>{progressHeading}</span>
               </span>
               <span className="font-mono text-[#949ba4] tabular-nums">
                 {formatQuestDuration(displayedProgressSeconds)} /{' '}
@@ -208,7 +236,7 @@ function QuestDetailModalDialog({
                 className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                   isDone ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
                 }`}
-                style={{ transform: `scaleX(${displayedPercent / 100})` }}
+                style={{ transform: `scaleX(${displayedProgressRatio})` }}
               />
             </div>
           </div>

@@ -3,6 +3,8 @@ import {
   MAX_CONSECUTIVE_QUEUE_FAILURES,
   normalizeDiscordQuest,
   QUEST_COMPLETE_ALL_DELAY_MS,
+  type DiscordQuestUserStatus,
+  type NormalizedQuest,
   type QuestCompletionResponse,
   type QuestExecutionMode,
 } from '@discord-utils/shared';
@@ -10,6 +12,13 @@ import { ApiClientError, completeQuest, fetchLiveQuests } from '@/lib/api-client
 import { DiscordLocalError, fetchQuestsLocally } from '@/lib/discord-local-client';
 import { completeQuestLocally } from '@/lib/local-quest-runner';
 import { clearCachedLocalToken, resolveLocalAccountToken } from '@/lib/local-token-store';
+import {
+  advanceSimulatedQuestProgress,
+  createSimulatedQuestProgress,
+  reconcileSimulatedQuestProgress,
+  SIMULATED_PROGRESS_TICK_MS,
+  type SimulatedQuestProgressEntry,
+} from '@/lib/quest-simulated-progress';
 import {
   patchCachedQuestUserStatus,
   readCachedLiveQuests,
@@ -40,7 +49,13 @@ export interface QuestCompletionStoreSnapshot {
   readonly completingKeys: ReadonlySet<string>;
   readonly completedKeys: ReadonlySet<string>;
   readonly queuesByAccount: ReadonlyMap<string, AccountQuestQueueSnapshot>;
+  readonly simulatedProgressByKey: ReadonlyMap<string, SimulatedQuestProgressEntry>;
   readonly lastNotification: QuestCompletionNotification | null;
+}
+
+export interface StartQuestCompletionOptions {
+  readonly initialProgressSeconds?: number;
+  readonly targetSeconds?: number;
 }
 
 export interface StartCompleteAllOptions {
@@ -62,11 +77,13 @@ interface ActiveAccountQueueRuntime {
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
 const EMPTY_QUEUES_MAP: ReadonlyMap<string, AccountQuestQueueSnapshot> = new Map();
+const EMPTY_SIMULATED_PROGRESS_MAP: ReadonlyMap<string, SimulatedQuestProgressEntry> = new Map();
 
 const EMPTY_SNAPSHOT: QuestCompletionStoreSnapshot = {
   completingKeys: EMPTY_SET,
   completedKeys: EMPTY_SET,
   queuesByAccount: EMPTY_QUEUES_MAP,
+  simulatedProgressByKey: EMPTY_SIMULATED_PROGRESS_MAP,
   lastNotification: null,
 };
 
@@ -75,9 +92,11 @@ let completedKeys = new Set<string>();
 let lastNotification: QuestCompletionNotification | null = null;
 let notificationSeq = 0;
 let currentSnapshot: QuestCompletionStoreSnapshot = EMPTY_SNAPSHOT;
+let simulatedProgressTimer: ReturnType<typeof setInterval> | null = null;
 
 const activeControllers = new Map<string, AbortController>();
 const activeQueues = new Map<string, ActiveAccountQueueRuntime>();
+const simulatedProgressByKey = new Map<string, SimulatedQuestProgressEntry>();
 const listeners = new Set<() => void>();
 
 export function buildQuestAccountKey(accountId: string, questId: string): string {
@@ -119,16 +138,208 @@ function buildQueuesSnapshotMap(): ReadonlyMap<string, AccountQuestQueueSnapshot
   return map;
 }
 
+function buildSimulatedProgressSnapshotMap(): ReadonlyMap<string, SimulatedQuestProgressEntry> {
+  if (simulatedProgressByKey.size === 0) {
+    return EMPTY_SIMULATED_PROGRESS_MAP;
+  }
+
+  return new Map(simulatedProgressByKey);
+}
+
 function emitSnapshot(): void {
   currentSnapshot = {
     completingKeys: new Set(completingKeys),
     completedKeys: new Set(completedKeys),
     queuesByAccount: buildQueuesSnapshotMap(),
+    simulatedProgressByKey: buildSimulatedProgressSnapshotMap(),
     lastNotification,
   };
   for (const listener of listeners) {
     listener();
   }
+}
+
+function stopSimulatedProgressTimerIfIdle(): void {
+  if (simulatedProgressByKey.size === 0 && simulatedProgressTimer !== null) {
+    clearInterval(simulatedProgressTimer);
+    simulatedProgressTimer = null;
+  }
+}
+
+function ensureSimulatedProgressTimer(): void {
+  if (simulatedProgressByKey.size === 0) {
+    stopSimulatedProgressTimerIfIdle();
+    return;
+  }
+
+  if (simulatedProgressTimer !== null) {
+    return;
+  }
+
+  simulatedProgressTimer = setInterval(() => {
+    if (simulatedProgressByKey.size === 0) {
+      stopSimulatedProgressTimerIfIdle();
+      return;
+    }
+
+    const nowMs = Date.now();
+    let changed = false;
+
+    for (const [key, entry] of simulatedProgressByKey.entries()) {
+      const next = advanceSimulatedQuestProgress(entry, nowMs);
+      if (next !== entry) {
+        simulatedProgressByKey.set(key, next);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      emitSnapshot();
+    }
+  }, SIMULATED_PROGRESS_TICK_MS);
+}
+
+function resolveCachedQuestProgressMetadata(
+  accountId: string,
+  questId: string,
+): { realSeconds: number; targetSeconds: number } | null {
+  const cached = readCachedLiveQuests(accountId);
+  const quest = cached?.quests.find((entry) => entry.id === questId);
+  if (!quest) {
+    return null;
+  }
+
+  try {
+    const normalized = normalizeDiscordQuest(quest);
+    return {
+      realSeconds: normalized.progressSeconds,
+      targetSeconds: normalized.taskTargetSeconds,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function extractFallbackProgressFromUserStatus(userStatus: DiscordQuestUserStatus): number {
+  let best = 0;
+
+  if (userStatus.progress) {
+    for (const entry of Object.values(userStatus.progress)) {
+      const value = entry.value ?? 0;
+      if (Number.isFinite(value) && value > best) {
+        best = value;
+      }
+    }
+  }
+
+  if (
+    best === 0 &&
+    typeof userStatus.stream_progress_seconds === 'number' &&
+    Number.isFinite(userStatus.stream_progress_seconds) &&
+    userStatus.stream_progress_seconds > 0
+  ) {
+    best = userStatus.stream_progress_seconds;
+  }
+
+  return best;
+}
+
+function startSimulatedProgressForQuest(
+  accountId: string,
+  questId: string,
+  options?: StartQuestCompletionOptions,
+): void {
+  const cachedMeta = resolveCachedQuestProgressMetadata(accountId, questId);
+  const targetSeconds = options?.targetSeconds ?? cachedMeta?.targetSeconds ?? 0;
+  if (!Number.isFinite(targetSeconds) || targetSeconds <= 0) {
+    return;
+  }
+
+  const realSeconds = options?.initialProgressSeconds ?? cachedMeta?.realSeconds ?? 0;
+  const key = buildQuestAccountKey(accountId, questId);
+  simulatedProgressByKey.set(
+    key,
+    createSimulatedQuestProgress({
+      realSeconds,
+      targetSeconds,
+      nowMs: Date.now(),
+    }),
+  );
+  ensureSimulatedProgressTimer();
+}
+
+function stopSimulatedProgressForKey(key: string): boolean {
+  const removed = simulatedProgressByKey.delete(key);
+  stopSimulatedProgressTimerIfIdle();
+  return removed;
+}
+
+function clearSimulatedProgressForAccount(accountId: string): boolean {
+  const prefix = `${accountId}:`;
+  let removed = false;
+  for (const key of Array.from(simulatedProgressByKey.keys())) {
+    if (key.startsWith(prefix) && simulatedProgressByKey.delete(key)) {
+      removed = true;
+    }
+  }
+  stopSimulatedProgressTimerIfIdle();
+  return removed;
+}
+
+function clearAllSimulatedProgress(): boolean {
+  if (simulatedProgressByKey.size === 0) {
+    stopSimulatedProgressTimerIfIdle();
+    return false;
+  }
+  simulatedProgressByKey.clear();
+  stopSimulatedProgressTimerIfIdle();
+  return true;
+}
+
+function reconcileSimulatedProgressFromUserStatus(
+  accountId: string,
+  questId: string,
+  userStatus: DiscordQuestUserStatus,
+): void {
+  const key = buildQuestAccountKey(accountId, questId);
+  if (!completingKeys.has(key)) {
+    return;
+  }
+
+  const existing = simulatedProgressByKey.get(key);
+  const cachedMeta = resolveCachedQuestProgressMetadata(accountId, questId);
+
+  const targetSeconds = cachedMeta?.targetSeconds ?? existing?.targetSeconds ?? 0;
+  if (targetSeconds <= 0) {
+    return;
+  }
+
+  const realSeconds = cachedMeta
+    ? cachedMeta.realSeconds
+    : userStatus.completed_at || userStatus.claimed_at
+      ? targetSeconds
+      : extractFallbackProgressFromUserStatus(userStatus);
+
+  const nowMs = Date.now();
+  if (existing) {
+    const next = reconcileSimulatedQuestProgress(existing, realSeconds, nowMs, targetSeconds);
+    if (next !== existing) {
+      simulatedProgressByKey.set(key, next);
+      emitSnapshot();
+    }
+    return;
+  }
+
+  simulatedProgressByKey.set(
+    key,
+    createSimulatedQuestProgress({
+      realSeconds,
+      targetSeconds,
+      nowMs,
+    }),
+  );
+  ensureSimulatedProgressTimer();
+  emitSnapshot();
 }
 
 function pushNotification(
@@ -266,6 +477,76 @@ export function getQuestQueuePosition(
   return queue.queuePositions.get(questId) ?? null;
 }
 
+export function getSimulatedQuestProgress(
+  snapshot: QuestCompletionStoreSnapshot,
+  accountId: string,
+  questId: string,
+): SimulatedQuestProgressEntry | null {
+  return snapshot.simulatedProgressByKey.get(buildQuestAccountKey(accountId, questId)) ?? null;
+}
+
+/**
+ * Reconciles active local-only simulated progress timers against freshly fetched
+ * Discord quest progress (for example after a manual refresh or completion sync).
+ */
+export function syncSimulatedProgressFromQuests(
+  accountId: string,
+  quests: readonly Pick<
+    NormalizedQuest,
+    'id' | 'progressSeconds' | 'taskTargetSeconds' | 'isCompleted' | 'isClaimed'
+  >[],
+): void {
+  if (completingKeys.size === 0 && simulatedProgressByKey.size === 0) {
+    return;
+  }
+
+  const nowMs = Date.now();
+  let changed = false;
+
+  for (const quest of quests) {
+    const key = buildQuestAccountKey(accountId, quest.id);
+    if (!completingKeys.has(key)) {
+      continue;
+    }
+
+    if (quest.isCompleted || quest.isClaimed) {
+      if (simulatedProgressByKey.delete(key)) {
+        changed = true;
+      }
+      continue;
+    }
+
+    const existing = simulatedProgressByKey.get(key);
+    if (existing) {
+      const next = reconcileSimulatedQuestProgress(
+        existing,
+        quest.progressSeconds,
+        nowMs,
+        quest.taskTargetSeconds,
+      );
+      if (next !== existing) {
+        simulatedProgressByKey.set(key, next);
+        changed = true;
+      }
+    } else if (quest.taskTargetSeconds > 0) {
+      simulatedProgressByKey.set(
+        key,
+        createSimulatedQuestProgress({
+          realSeconds: quest.progressSeconds,
+          targetSeconds: quest.taskTargetSeconds,
+          nowMs,
+        }),
+      );
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    ensureSimulatedProgressTimer();
+    emitSnapshot();
+  }
+}
+
 export function reconcileCompletedQuests(
   accountId: string,
   quests: readonly { id: string; isCompleted: boolean; isClaimed: boolean }[],
@@ -310,6 +591,7 @@ export function cancelCompleteAllForAccount(accountId: string, notify = false): 
     }
   }
   completingKeys = nextCompleting;
+  clearSimulatedProgressForAccount(accountId);
 
   if (notify) {
     pushNotification(
@@ -347,6 +629,10 @@ export function cancelQuestCompletionsForAccount(accountId: string): void {
     }
   }
 
+  if (clearSimulatedProgressForAccount(accountId)) {
+    changed = true;
+  }
+
   if (changed) {
     completingKeys = nextCompleting;
     emitSnapshot();
@@ -374,6 +660,10 @@ export function cancelAllActiveQuestCompletions(): void {
     changed = true;
   }
 
+  if (clearAllSimulatedProgress()) {
+    changed = true;
+  }
+
   if (changed) {
     emitSnapshot();
   }
@@ -394,6 +684,7 @@ async function refreshAccountQuestsCache(
       });
       const normalized = quests.map((quest, index) => normalizeDiscordQuest(quest, index));
       reconcileCompletedQuests(accountId, normalized);
+      syncSimulatedProgressFromQuests(accountId, normalized);
       return;
     }
 
@@ -406,6 +697,7 @@ async function refreshAccountQuestsCache(
       });
       const normalized = response.quests.map((quest, index) => normalizeDiscordQuest(quest, index));
       reconcileCompletedQuests(accountId, normalized);
+      syncSimulatedProgressFromQuests(accountId, normalized);
     }
   } catch (caught: unknown) {
     if (mode === 'local' && caught instanceof DiscordLocalError && caught.isAuthError) {
@@ -432,6 +724,7 @@ async function runQuestCompletionForMode(
       signal,
       onStatusUpdate: (userStatus) => {
         patchCachedQuestUserStatus(accountId, questId, userStatus);
+        reconcileSimulatedProgressFromUserStatus(accountId, questId, userStatus);
       },
     });
   } catch (caught: unknown) {
@@ -446,6 +739,7 @@ export function startQuestCompletion(
   accountId: string,
   questId: string,
   mode: QuestExecutionMode = 'local',
+  options?: StartQuestCompletionOptions,
 ): boolean {
   if (activeQueues.has(accountId)) {
     return false;
@@ -459,6 +753,7 @@ export function startQuestCompletion(
   const controller = new AbortController();
   activeControllers.set(key, controller);
   completingKeys = new Set(completingKeys).add(key);
+  startSimulatedProgressForQuest(accountId, questId, options);
   emitSnapshot();
 
   void runQuestCompletionForMode(accountId, questId, mode, controller.signal)
@@ -469,6 +764,7 @@ export function startQuestCompletion(
       if (result.status === 'completed' || result.status === 'already_completed') {
         completedKeys = new Set(completedKeys).add(key);
       }
+      stopSimulatedProgressForKey(key);
       pushNotification(accountId, questId, result.message, false);
       emitSnapshot();
       void refreshAccountQuestsCache(accountId, mode);
@@ -477,6 +773,7 @@ export function startQuestCompletion(
       if (controller.signal.aborted || isAbortError(caught)) {
         return;
       }
+      stopSimulatedProgressForKey(key);
       const message =
         caught instanceof DiscordLocalError || caught instanceof ApiClientError
           ? caught.message
@@ -489,10 +786,13 @@ export function startQuestCompletion(
       if (activeControllers.get(key) === controller) {
         activeControllers.delete(key);
       }
+      const removedSimulated = stopSimulatedProgressForKey(key);
       if (completingKeys.has(key)) {
         const next = new Set(completingKeys);
         next.delete(key);
         completingKeys = next;
+        emitSnapshot();
+      } else if (removedSimulated) {
         emitSnapshot();
       }
     });
@@ -528,6 +828,7 @@ async function runCompleteAllQueue(
 
       activeControllers.set(key, questController);
       completingKeys = new Set(completingKeys).add(key);
+      startSimulatedProgressForQuest(accountId, questId);
       runtime.currentQuestId = questId;
       runtime.cooldownEndsAtMs = null;
       emitSnapshot();
@@ -561,6 +862,7 @@ async function runCompleteAllQueue(
           next.delete(key);
           completingKeys = next;
         }
+        stopSimulatedProgressForKey(key);
         runtime.currentQuestId = null;
 
         pushNotification(
@@ -599,6 +901,7 @@ async function runCompleteAllQueue(
           next.delete(key);
           completingKeys = next;
         }
+        stopSimulatedProgressForKey(key);
         runtime.currentQuestId = null;
 
         if (controller.signal.aborted || isAbortError(caught)) {
@@ -657,6 +960,7 @@ async function runCompleteAllQueue(
           next.delete(key);
           completingKeys = next;
         }
+        stopSimulatedProgressForKey(key);
       }
 
       if (runtime.pendingQuestIds.length > 0 && !controller.signal.aborted) {
@@ -775,6 +1079,7 @@ export function resetQuestCompletionStoreForTests(): void {
     controller.abort();
   }
   activeControllers.clear();
+  clearAllSimulatedProgress();
   completingKeys = new Set<string>();
   completedKeys = new Set<string>();
   lastNotification = null;
