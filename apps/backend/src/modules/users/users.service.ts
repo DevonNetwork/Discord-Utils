@@ -31,31 +31,17 @@ export class UsersService {
     input: UpsertDiscordUserInput,
     now: Date = new Date(),
   ): Promise<UserDocument> {
-    const trimmedGlobalName = input.globalName?.trim() || null;
-    const displayName = trimmedGlobalName ?? input.username;
-    const avatarUrl = buildDiscordAvatarUrl(input.discordId, input.avatar, input.discriminator);
+    const profileFields = this.buildDiscordProfileFields(input);
 
     return this.userModel
       .findOneAndUpdate(
         { discordId: input.discordId },
         {
           $set: {
-            username: input.username,
-            globalName: trimmedGlobalName,
-            displayName,
-            discriminator: input.discriminator,
-            avatar: input.avatar,
-            avatarUrl,
-            banner: input.banner,
-            accentColor: input.accentColor,
-            email: input.email,
-            verified: input.verified,
-            locale: input.locale,
-            flags: input.flags,
-            publicFlags: input.publicFlags,
-            premiumType: input.premiumType,
+            ...profileFields,
             lastLoginAt: now,
             lastActiveAt: now,
+            profileSyncedAt: now,
           },
           $setOnInsert: {
             discordId: input.discordId,
@@ -71,6 +57,29 @@ export class UsersService {
       .exec();
   }
 
+  async syncFromDiscord(
+    input: UpsertDiscordUserInput,
+    now: Date = new Date(),
+  ): Promise<UserDocument | null> {
+    const profileFields = this.buildDiscordProfileFields(input);
+
+    return this.userModel
+      .findOneAndUpdate(
+        { discordId: input.discordId },
+        {
+          $set: {
+            ...profileFields,
+            lastActiveAt: now,
+            profileSyncedAt: now,
+          },
+        },
+        {
+          returnDocument: 'after',
+        },
+      )
+      .exec();
+  }
+
   async findById(userId: string | Types.ObjectId): Promise<UserDocument | null> {
     return this.userModel.findById(userId).exec();
   }
@@ -81,5 +90,28 @@ export class UsersService {
 
   async touchLastActive(userId: string | Types.ObjectId, now: Date = new Date()): Promise<void> {
     await this.userModel.updateOne({ _id: userId }, { $set: { lastActiveAt: now } }).exec();
+  }
+
+  private buildDiscordProfileFields(input: UpsertDiscordUserInput) {
+    const trimmedGlobalName = input.globalName?.trim() || null;
+    const displayName = trimmedGlobalName ?? input.username;
+    const avatarUrl = buildDiscordAvatarUrl(input.discordId, input.avatar, input.discriminator);
+
+    return {
+      username: input.username,
+      globalName: trimmedGlobalName,
+      displayName,
+      discriminator: input.discriminator,
+      avatar: input.avatar,
+      avatarUrl,
+      banner: input.banner,
+      accentColor: input.accentColor,
+      email: input.email,
+      verified: input.verified,
+      locale: input.locale,
+      flags: input.flags,
+      publicFlags: input.publicFlags,
+      premiumType: input.premiumType,
+    };
   }
 }

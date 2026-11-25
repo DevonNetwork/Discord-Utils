@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { buildDiscordAvatarPngUrl, type AuthUser } from '@discord-utils/shared';
+import { useOptionalDashboardAuth } from './dashboard-auth-context';
 
 interface UserAvatarProps {
   user: Pick<AuthUser, 'discordId' | 'avatar' | 'avatarUrl' | 'displayName' | 'username'>;
@@ -20,10 +21,18 @@ function extractInitials(displayName: string, username: string): string {
 }
 
 export function UserAvatar({ user, size, className = '' }: UserAvatarProps) {
+  const dashboardAuth = useOptionalDashboardAuth();
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const avatar4kPngUrl = buildDiscordAvatarPngUrl(user.discordId, user.avatar, user.avatarUrl);
   const hasFailed = failedUrl === avatar4kPngUrl;
   const initials = extractInitials(user.displayName, user.username);
+
+  const handleImageError = () => {
+    setFailedUrl(avatar4kPngUrl);
+    if (dashboardAuth && user.avatar && user.discordId === dashboardAuth.user.discordId) {
+      void dashboardAuth.refreshProfile();
+    }
+  };
 
   return (
     <span
@@ -44,7 +53,7 @@ export function UserAvatar({ user, size, className = '' }: UserAvatarProps) {
           width={size}
           height={size}
           unoptimized
-          onError={() => setFailedUrl(avatar4kPngUrl)}
+          onError={handleImageError}
           className="h-full w-full rounded-full object-cover ring-1 ring-white/15"
         />
       )}

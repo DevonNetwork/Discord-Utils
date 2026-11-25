@@ -352,4 +352,71 @@ describe('AccountsService', () => {
       service.issueLocalToken(ownerUserId, new Types.ObjectId().toString(), now),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('syncs a matching connected account profile snapshot when listing accounts', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+    const now = new Date('2026-11-25T10:00:00.000Z');
+
+    const staleConnectedDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      username: 'devon',
+      globalName: 'Devon',
+      displayName: 'Devon',
+      avatar: 'old_avatar_hash',
+      avatarUrl:
+        'https://cdn.discordapp.com/avatars/175928847299117063/old_avatar_hash.png?size=128',
+      banner: null,
+      accentColor: 0x5865f2,
+      encryptedToken: 'v1:iv:tag:secret',
+      isActive: true,
+      addedAt: now,
+      lastUsedAt: now,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      find: vi.fn().mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          exec: vi.fn().mockResolvedValue([staleConnectedDoc]),
+        }),
+      }),
+      updateOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) }),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const service = new AccountsService(
+      model,
+      {} as TokenCryptoService,
+      {} as DiscordAccountClient,
+    );
+
+    const listed = await service.listForOwner(ownerUserId, {
+      discordId: '175928847299117063',
+      username: 'devon',
+      globalName: 'Devon Updated',
+      displayName: 'Devon Updated',
+      avatar: 'new_avatar_hash',
+      avatarUrl:
+        'https://cdn.discordapp.com/avatars/175928847299117063/new_avatar_hash.png?size=128',
+      banner: 'new_banner_hash',
+      accentColor: 0x5865f2,
+    });
+
+    expect(model.updateOne).toHaveBeenCalledWith(
+      { _id: accountId, ownerUserId },
+      {
+        $set: expect.objectContaining({
+          avatar: 'new_avatar_hash',
+          avatarUrl:
+            'https://cdn.discordapp.com/avatars/175928847299117063/new_avatar_hash.png?size=128',
+          banner: 'new_banner_hash',
+          displayName: 'Devon Updated',
+        }),
+      },
+    );
+    expect(listed.accounts[0]?.avatar).toBe('new_avatar_hash');
+    expect(listed.accounts[0]?.banner).toBe('new_banner_hash');
+    expect(listed.accounts[0]?.displayName).toBe('Devon Updated');
+  });
 });

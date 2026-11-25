@@ -29,6 +29,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
     isLoggingOut,
     logoutError,
     clearLogoutError,
+    refreshProfile,
     connectedAccounts,
     activeConnectedAccount,
     isMutatingAccount,
@@ -226,7 +227,12 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     alt=""
                     fill
                     unoptimized
-                    onError={() => setFailedBannerUrl(bannerUrl)}
+                    onError={() => {
+                      setFailedBannerUrl(bannerUrl);
+                      if (displayedAccount.discordId === user.discordId) {
+                        void refreshProfile();
+                      }
+                    }}
                     className="object-cover"
                   />
                 ) : null}

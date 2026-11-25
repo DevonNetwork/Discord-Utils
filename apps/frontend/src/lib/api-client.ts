@@ -92,16 +92,29 @@ export async function fetchApiHealth(signal?: AbortSignal): Promise<HealthRespon
   return HealthResponseSchema.parse(json);
 }
 
+export interface FetchCurrentUserOptions {
+  signal?: AbortSignal;
+  refresh?: boolean;
+}
+
 /**
  * Returns the currently signed-in user and active session, or null if not signed in (401).
  */
-export async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthMeResponse | null> {
-  const response = await fetch(`${getApiBaseUrl()}/auth/me`, {
+export async function fetchCurrentUser(
+  signalOrOptions?: AbortSignal | FetchCurrentUserOptions,
+): Promise<AuthMeResponse | null> {
+  const options: FetchCurrentUserOptions =
+    signalOrOptions && typeof (signalOrOptions as AbortSignal).aborted === 'boolean'
+      ? { signal: signalOrOptions as AbortSignal }
+      : ((signalOrOptions as FetchCurrentUserOptions | undefined) ?? {});
+
+  const query = options.refresh ? '?refresh=true' : '';
+  const response = await fetch(`${getApiBaseUrl()}/auth/me${query}`, {
     method: 'GET',
     headers: { Accept: 'application/json' },
     credentials: 'include',
     cache: 'no-store',
-    signal,
+    signal: options.signal,
   });
 
   if (response.status === 401) {

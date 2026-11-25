@@ -14,6 +14,14 @@ export interface UpsertDiscordOAuthInput {
   expiresAt: Date;
 }
 
+export interface DecryptedDiscordOAuthTokens {
+  accessToken: string;
+  refreshToken: string | null;
+  tokenType: string;
+  scopes: string[];
+  expiresAt: Date;
+}
+
 @Injectable()
 export class OAuthService {
   constructor(
@@ -60,5 +68,20 @@ export class OAuthService {
 
   async findByDiscordId(discordId: string): Promise<OAuthDocument | null> {
     return this.oauthModel.findOne({ provider: 'discord', discordId }).exec();
+  }
+
+  async findDecryptedDiscordTokens(discordId: string): Promise<DecryptedDiscordOAuthTokens | null> {
+    const record = await this.findByDiscordId(discordId);
+    if (!record) {
+      return null;
+    }
+
+    return {
+      accessToken: this.tokenCrypto.decrypt(record.accessToken),
+      refreshToken: record.refreshToken ? this.tokenCrypto.decrypt(record.refreshToken) : null,
+      tokenType: record.tokenType,
+      scopes: record.scopes,
+      expiresAt: record.expiresAt,
+    };
   }
 }

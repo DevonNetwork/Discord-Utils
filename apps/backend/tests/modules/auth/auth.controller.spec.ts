@@ -225,4 +225,48 @@ describe('AuthController', () => {
     );
     expect(authServiceMock.logout).toHaveBeenCalledWith('active-token', '203.0.113.55');
   });
+
+  it('forwards forceRefresh when /auth/me is called with refresh=true or refresh=1', async () => {
+    const authServiceMock = {
+      getAuthenticatedProfile: vi.fn().mockResolvedValue({ authenticated: true }),
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AuthController],
+      providers: [
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: ConfigService, useValue: createConfigValueMap() },
+      ],
+    }).compile();
+
+    const controller = moduleRef.get(AuthController);
+    const reply = createReplyStub();
+    const request = {
+      cookies: { du_session: 'active-token' },
+      ip: '127.0.0.1',
+      headers: {},
+    } as unknown as FastifyRequest;
+
+    await controller.getCurrentUser(request, reply, 'true');
+    await controller.getCurrentUser(request, reply, '1');
+    await controller.getCurrentUser(request, reply, 'false');
+
+    expect(authServiceMock.getAuthenticatedProfile).toHaveBeenNthCalledWith(
+      1,
+      'active-token',
+      '127.0.0.1',
+      { forceRefresh: true },
+    );
+    expect(authServiceMock.getAuthenticatedProfile).toHaveBeenNthCalledWith(
+      2,
+      'active-token',
+      '127.0.0.1',
+      { forceRefresh: true },
+    );
+    expect(authServiceMock.getAuthenticatedProfile).toHaveBeenNthCalledWith(
+      3,
+      'active-token',
+      '127.0.0.1',
+    );
+  });
 });

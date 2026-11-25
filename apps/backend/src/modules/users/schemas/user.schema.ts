@@ -60,6 +60,9 @@ export class User {
   @Prop({ type: Date, required: true })
   lastActiveAt: Date;
 
+  @Prop({ type: Date, default: null })
+  profileSyncedAt: Date | null;
+
   createdAt?: Date;
   updatedAt?: Date;
 }

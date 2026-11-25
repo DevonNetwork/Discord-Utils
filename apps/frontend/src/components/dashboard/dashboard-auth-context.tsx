@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -34,6 +35,8 @@ import {
 } from '@/lib/quest-completion-store';
 import { clearCachedLiveQuests } from '@/lib/quests-storage';
 
+const PROFILE_REFRESH_COOLDOWN_MS = 15_000;
+
 export type DashboardAuthStatus =
   | { status: 'loading' }
   | { status: 'ready'; data: AuthMeResponse }
@@ -46,6 +49,7 @@ interface DashboardAuthContextValue {
   logoutError: string | null;
   logout: () => Promise<void>;
   clearLogoutError: () => void;
+  refreshProfile: () => Promise<void>;
   connectedAccounts: readonly ConnectedAccount[];
   activeConnectedAccount: ConnectedAccount | null;
   isLoadingAccounts: boolean;
@@ -68,6 +72,8 @@ export function useDashboardSessionLoader() {
   const [reloadKey, setReloadKey] = useState(0);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const inFlightRefreshRef = useRef<Promise<void> | null>(null);
+  const lastRefreshAttemptRef = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,6 +107,36 @@ export function useDashboardSessionLoader() {
     setReloadKey((current) => current + 1);
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    if (inFlightRefreshRef.current) {
+      return inFlightRefreshRef.current;
+    }
+
+    const now = Date.now();
+    if (now - lastRefreshAttemptRef.current < PROFILE_REFRESH_COOLDOWN_MS) {
+      return;
+    }
+    lastRefreshAttemptRef.current = now;
+
+    const request = fetchCurrentUser({ refresh: true })
+      .then((result) => {
+        if (!result) {
+          router.replace('/login');
+          return;
+        }
+        setState({ status: 'ready', data: result });
+      })
+      .catch(() => {
+        // Keep the current session state if a background profile refresh fails.
+      })
+      .finally(() => {
+        inFlightRefreshRef.current = null;
+      });
+
+    inFlightRefreshRef.current = request;
+    return request;
+  }, [router]);
+
   const logout = useCallback(async () => {
     setLogoutError(null);
     setIsLoggingOut(true);
@@ -123,6 +159,7 @@ export function useDashboardSessionLoader() {
   return {
     state,
     retry,
+    refreshProfile,
     logout,
     isLoggingOut,
     logoutError,
@@ -136,6 +173,7 @@ interface DashboardAuthProviderProps {
   logoutError: string | null;
   logout: () => Promise<void>;
   clearLogoutError: () => void;
+  refreshProfile: () => Promise<void>;
   children: ReactNode;
 }
 
@@ -145,6 +183,7 @@ export function DashboardAuthProvider({
   logoutError,
   logout,
   clearLogoutError,
+  refreshProfile,
   children,
 }: DashboardAuthProviderProps) {
   const [connectedAccounts, setConnectedAccounts] = useState<ConnectedAccount[]>([]);
@@ -242,12 +281,31 @@ export function DashboardAuthProvider({
     }
   }, []);
 
+  const syncedConnectedAccounts = useMemo<readonly ConnectedAccount[]>(
+    () =>
+      connectedAccounts.map((account) =>
+        account.discordId === data.user.discordId
+          ? {
+              ...account,
+              username: data.user.username,
+              globalName: data.user.globalName,
+              displayName: data.user.displayName,
+              avatar: data.user.avatar,
+              avatarUrl: data.user.avatarUrl,
+              banner: data.user.banner,
+              accentColor: data.user.accentColor,
+            }
+          : account,
+      ),
+    [connectedAccounts, data.user],
+  );
+
   const activeConnectedAccount = useMemo<ConnectedAccount | null>(() => {
-    if (connectedAccounts.length === 0 || !activeAccountId) {
+    if (syncedConnectedAccounts.length === 0 || !activeAccountId) {
       return null;
     }
-    return connectedAccounts.find((account) => account.id === activeAccountId) ?? null;
-  }, [connectedAccounts, activeAccountId]);
+    return syncedConnectedAccounts.find((account) => account.id === activeAccountId) ?? null;
+  }, [syncedConnectedAccounts, activeAccountId]);
 
   const value = useMemo<DashboardAuthContextValue>(
     () => ({
@@ -257,7 +315,8 @@ export function DashboardAuthProvider({
       logoutError,
       logout,
       clearLogoutError,
-      connectedAccounts,
+      refreshProfile,
+      connectedAccounts: syncedConnectedAccounts,
       activeConnectedAccount,
       isLoadingAccounts,
       isMutatingAccount,
@@ -277,7 +336,8 @@ export function DashboardAuthProvider({
       logoutError,
       logout,
       clearLogoutError,
-      connectedAccounts,
+      refreshProfile,
+      syncedConnectedAccounts,
       activeConnectedAccount,
       isLoadingAccounts,
       isMutatingAccount,
@@ -293,6 +353,10 @@ export function DashboardAuthProvider({
   );
 
   return <DashboardAuthContext.Provider value={value}>{children}</DashboardAuthContext.Provider>;
+}
+
+export function useOptionalDashboardAuth(): DashboardAuthContextValue | null {
+  return useContext(DashboardAuthContext);
 }
 
 export function useDashboardAuth(): DashboardAuthContextValue {

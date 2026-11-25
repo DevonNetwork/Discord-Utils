@@ -71,29 +71,20 @@ export class DiscordOAuthClient {
       redirect_uri: redirectUri,
     });
 
-    const response = await fetch(DISCORD_TOKEN_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
-      },
-      body: body.toString(),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    return this.requestToken(body, 'Discord token exchange');
+  }
+
+  async refreshAccessToken(refreshToken: string): Promise<DiscordTokenResponse> {
+    const { clientId, clientSecret } = this.requireCredentials();
+
+    const body = new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
     });
 
-    if (!response.ok) {
-      throw new UnauthorizedException(
-        `Discord token exchange failed with status ${response.status}`,
-      );
-    }
-
-    const payload: unknown = await response.json();
-    const parsed = DiscordTokenResponseSchema.safeParse(payload);
-    if (!parsed.success) {
-      throw new UnauthorizedException('Received an unexpected token response from Discord');
-    }
-
-    return parsed.data;
+    return this.requestToken(body, 'Discord token refresh');
   }
 
   async fetchCurrentUser(accessToken: string): Promise<DiscordUserProfile> {
@@ -106,8 +97,12 @@ export class DiscordOAuthClient {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
+    if (response.status === 401) {
+      throw new UnauthorizedException('Discord profile lookup failed with status 401');
+    }
+
     if (!response.ok) {
-      throw new UnauthorizedException(
+      throw new ServiceUnavailableException(
         `Discord profile lookup failed with status ${response.status}`,
       );
     }
@@ -115,7 +110,36 @@ export class DiscordOAuthClient {
     const payload: unknown = await response.json();
     const parsed = DiscordUserProfileSchema.safeParse(payload);
     if (!parsed.success) {
-      throw new UnauthorizedException('Received an unexpected user profile payload from Discord');
+      throw new ServiceUnavailableException(
+        'Received an unexpected user profile payload from Discord',
+      );
+    }
+
+    return parsed.data;
+  }
+
+  private async requestToken(
+    body: URLSearchParams,
+    errorLabel: string,
+  ): Promise<DiscordTokenResponse> {
+    const response = await fetch(DISCORD_TOKEN_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+      },
+      body: body.toString(),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      throw new UnauthorizedException(`${errorLabel} failed with status ${response.status}`);
+    }
+
+    const payload: unknown = await response.json();
+    const parsed = DiscordTokenResponseSchema.safeParse(payload);
+    if (!parsed.success) {
+      throw new UnauthorizedException('Received an unexpected token response from Discord');
     }
 
     return parsed.data;

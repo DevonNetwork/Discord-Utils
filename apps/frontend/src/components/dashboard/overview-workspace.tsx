@@ -25,7 +25,7 @@ function formatMemberSince(isoTimestamp: string): string {
 }
 
 export function OverviewWorkspace() {
-  const { user } = useDashboardAuth();
+  const { user, refreshProfile } = useDashboardAuth();
   const [bannerFailedUrl, setBannerFailedUrl] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
 
@@ -69,7 +69,10 @@ export function OverviewWorkspace() {
               fill
               unoptimized
               priority
-              onError={() => setBannerFailedUrl(bannerUrl)}
+              onError={() => {
+                setBannerFailedUrl(bannerUrl);
+                void refreshProfile();
+              }}
               className="object-cover"
             />
           ) : (

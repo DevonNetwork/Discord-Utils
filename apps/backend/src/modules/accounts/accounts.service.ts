@@ -25,6 +25,17 @@ export interface ResolvedConnectedAccountToken {
   token: string;
 }
 
+export interface SyncConnectedAccountProfileInput {
+  discordId: string;
+  username: string;
+  globalName: string | null;
+  displayName: string;
+  avatar: string | null;
+  avatarUrl: string;
+  banner: string | null;
+  accentColor: number | null;
+}
+
 @Injectable()
 export class AccountsService {
   constructor(
@@ -34,11 +45,44 @@ export class AccountsService {
     private readonly discordAccountClient: DiscordAccountClient,
   ) {}
 
-  async listForOwner(ownerUserId: Types.ObjectId): Promise<ConnectedAccountsListResponse> {
+  async listForOwner(
+    ownerUserId: Types.ObjectId,
+    syncedOwnerProfile?: SyncConnectedAccountProfileInput,
+  ): Promise<ConnectedAccountsListResponse> {
     const docs = await this.connectedAccountModel
       .find({ ownerUserId })
       .sort({ isActive: -1, addedAt: -1 })
       .exec();
+
+    if (syncedOwnerProfile) {
+      const matchingDoc = docs.find((doc) => doc.discordId === syncedOwnerProfile.discordId);
+      if (matchingDoc && this.hasProfileMismatch(matchingDoc, syncedOwnerProfile)) {
+        await this.connectedAccountModel
+          .updateOne(
+            { _id: matchingDoc._id, ownerUserId },
+            {
+              $set: {
+                username: syncedOwnerProfile.username,
+                globalName: syncedOwnerProfile.globalName,
+                displayName: syncedOwnerProfile.displayName,
+                avatar: syncedOwnerProfile.avatar,
+                avatarUrl: syncedOwnerProfile.avatarUrl,
+                banner: syncedOwnerProfile.banner,
+                accentColor: syncedOwnerProfile.accentColor,
+              },
+            },
+          )
+          .exec();
+
+        matchingDoc.username = syncedOwnerProfile.username;
+        matchingDoc.globalName = syncedOwnerProfile.globalName;
+        matchingDoc.displayName = syncedOwnerProfile.displayName;
+        matchingDoc.avatar = syncedOwnerProfile.avatar;
+        matchingDoc.avatarUrl = syncedOwnerProfile.avatarUrl;
+        matchingDoc.banner = syncedOwnerProfile.banner;
+        matchingDoc.accentColor = syncedOwnerProfile.accentColor;
+      }
+    }
 
     const accounts = docs.map((doc) => this.toPublicAccount(doc));
     const active = accounts.find((item) => item.isActive) ?? null;
@@ -254,6 +298,21 @@ export class AccountsService {
       account: this.toAccountSummary(doc),
       token,
     };
+  }
+
+  private hasProfileMismatch(
+    doc: ConnectedAccountDocument,
+    profile: SyncConnectedAccountProfileInput,
+  ): boolean {
+    return (
+      doc.username !== profile.username ||
+      doc.globalName !== profile.globalName ||
+      doc.displayName !== profile.displayName ||
+      doc.avatar !== profile.avatar ||
+      doc.avatarUrl !== profile.avatarUrl ||
+      (doc.banner ?? null) !== profile.banner ||
+      (doc.accentColor ?? null) !== profile.accentColor
+    );
   }
 
   private parseObjectId(value: string): Types.ObjectId {

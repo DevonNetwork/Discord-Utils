@@ -1,12 +1,23 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import type { AuthMeResponse, LogoutResponse } from '@discord-utils/shared';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import type {
+  AuthMeResponse,
+  AuthSessionSummary,
+  AuthUser,
+  LogoutResponse,
+} from '@discord-utils/shared';
 import { OAuthService } from '../oauth/oauth.service';
 import type { SessionDocument } from '../sessions/schemas/session.schema';
 import { SessionsService } from '../sessions/sessions.service';
 import type { UserDocument } from '../users/schemas/user.schema';
-import { UsersService } from '../users/users.service';
-import { DiscordOAuthClient } from './discord-oauth.client';
+import { UsersService, type UpsertDiscordUserInput } from '../users/users.service';
+import { DiscordOAuthClient, type DiscordUserProfile } from './discord-oauth.client';
+
+const PROFILE_SYNC_TTL_MS = 5 * 60 * 1000;
+const FORCE_REFRESH_COOLDOWN_MS = 15 * 1000;
+const FAILED_SYNC_BACKOFF_MS = 60 * 1000;
+const TOKEN_EXPIRY_SKEW_MS = 60 * 1000;
+const MAX_TRACKED_FAILED_SYNCS = 1_000;
 
 export interface AuthenticatedContext {
   user: UserDocument;
@@ -28,8 +39,16 @@ export interface CompletedLoginResult {
   auth: AuthMeResponse;
 }
 
+export interface GetAuthenticatedProfileOptions {
+  forceRefresh?: boolean;
+}
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  private readonly inFlightProfileSyncs = new Map<string, Promise<UserDocument>>();
+  private readonly lastFailedSyncAt = new Map<string, number>();
+
   constructor(
     private readonly discordOAuthClient: DiscordOAuthClient,
     private readonly usersService: UsersService,
@@ -73,28 +92,9 @@ export class AuthService {
     );
 
     const user = await this.usersService.upsertFromDiscord(
-      {
-        discordId: discordProfile.id,
-        username: discordProfile.username,
-        globalName: discordProfile.global_name ?? null,
-        discriminator: discordProfile.discriminator ?? null,
-        avatar: discordProfile.avatar ?? null,
-        banner: discordProfile.banner ?? null,
-        accentColor: discordProfile.accent_color ?? null,
-        email: discordProfile.email ?? null,
-        verified: discordProfile.verified ?? null,
-        locale: discordProfile.locale ?? null,
-        flags: discordProfile.flags ?? null,
-        publicFlags: discordProfile.public_flags ?? null,
-        premiumType: discordProfile.premium_type ?? null,
-      },
+      this.mapDiscordProfile(discordProfile),
       now,
     );
-
-    const scopes = tokenResponse.scope
-      .split(/\s+/)
-      .map((scope) => scope.trim())
-      .filter(Boolean);
 
     await this.oauthService.upsertDiscordTokens(
       {
@@ -103,11 +103,13 @@ export class AuthService {
         accessToken: tokenResponse.access_token,
         refreshToken: tokenResponse.refresh_token ?? null,
         tokenType: tokenResponse.token_type,
-        scopes,
+        scopes: this.parseScopes(tokenResponse.scope),
         expiresAt: new Date(now.getTime() + tokenResponse.expires_in * 1000),
       },
       now,
     );
+
+    this.lastFailedSyncAt.delete(discordProfile.id);
 
     const { rawToken, session } = await this.sessionsService.createSession(
       {
@@ -123,27 +125,8 @@ export class AuthService {
       rawToken,
       auth: {
         authenticated: true,
-        user: {
-          id: user._id.toString(),
-          discordId: user.discordId,
-          username: user.username,
-          globalName: user.globalName,
-          displayName: user.displayName,
-          avatar: user.avatar,
-          avatarUrl: user.avatarUrl,
-          banner: user.banner ?? null,
-          accentColor: user.accentColor ?? null,
-          firstLoginAt: user.firstLoginAt.toISOString(),
-          lastLoginAt: user.lastLoginAt.toISOString(),
-        },
-        session: {
-          sessionId: session.sessionId,
-          isActive: session.isActive,
-          status: session.status,
-          firstLoginAt: session.firstLoginAt.toISOString(),
-          lastActiveAt: session.lastActiveAt.toISOString(),
-          expiresAt: session.expiresAt.toISOString(),
-        },
+        user: this.toAuthUser(user),
+        session: this.toAuthSessionSummary(session),
       },
     };
   }
@@ -175,32 +158,19 @@ export class AuthService {
   async getAuthenticatedProfile(
     rawToken: string | undefined,
     clientIp: string | null,
+    options?: GetAuthenticatedProfileOptions,
   ): Promise<AuthMeResponse> {
     const { user, session } = await this.resolveAuthenticatedContext(rawToken, clientIp);
+    const syncedUser = await this.syncDiscordProfileIfNeeded(
+      user,
+      new Date(),
+      options?.forceRefresh === true,
+    );
 
     return {
       authenticated: true,
-      user: {
-        id: user._id.toString(),
-        discordId: user.discordId,
-        username: user.username,
-        globalName: user.globalName,
-        displayName: user.displayName,
-        avatar: user.avatar,
-        avatarUrl: user.avatarUrl,
-        banner: user.banner ?? null,
-        accentColor: user.accentColor ?? null,
-        firstLoginAt: user.firstLoginAt.toISOString(),
-        lastLoginAt: user.lastLoginAt.toISOString(),
-      },
-      session: {
-        sessionId: session.sessionId,
-        isActive: session.isActive,
-        status: session.status,
-        firstLoginAt: session.firstLoginAt.toISOString(),
-        lastActiveAt: session.lastActiveAt.toISOString(),
-        expiresAt: session.expiresAt.toISOString(),
-      },
+      user: this.toAuthUser(syncedUser),
+      session: this.toAuthSessionSummary(session),
     };
   }
 
@@ -214,6 +184,184 @@ export class AuthService {
     return {
       success: true,
       loggedOutAt: now.toISOString(),
+    };
+  }
+
+  private async syncDiscordProfileIfNeeded(
+    user: UserDocument,
+    now: Date,
+    forceRefresh: boolean,
+  ): Promise<UserDocument> {
+    const nowMs = now.getTime();
+    const lastSyncedMs = user.profileSyncedAt?.getTime() ?? null;
+    const syncAgeMs = lastSyncedMs === null ? Number.POSITIVE_INFINITY : nowMs - lastSyncedMs;
+    const minAgeMs = forceRefresh ? FORCE_REFRESH_COOLDOWN_MS : PROFILE_SYNC_TTL_MS;
+
+    if (syncAgeMs < minAgeMs) {
+      return user;
+    }
+
+    const failedAt = this.lastFailedSyncAt.get(user.discordId);
+    const failureCooldownMs = forceRefresh ? FORCE_REFRESH_COOLDOWN_MS : FAILED_SYNC_BACKOFF_MS;
+    if (failedAt !== undefined && nowMs - failedAt < failureCooldownMs) {
+      return user;
+    }
+
+    const existingSync = this.inFlightProfileSyncs.get(user.discordId);
+    if (existingSync) {
+      return existingSync;
+    }
+
+    const syncPromise = this.performDiscordProfileSync(user, now).finally(() => {
+      this.inFlightProfileSyncs.delete(user.discordId);
+    });
+
+    this.inFlightProfileSyncs.set(user.discordId, syncPromise);
+    return syncPromise;
+  }
+
+  private async performDiscordProfileSync(user: UserDocument, now: Date): Promise<UserDocument> {
+    try {
+      const tokens = await this.oauthService.findDecryptedDiscordTokens(user.discordId);
+      if (!tokens) {
+        return user;
+      }
+
+      let accessToken = tokens.accessToken;
+      let refreshedInThisSync = false;
+
+      if (tokens.expiresAt.getTime() <= now.getTime() + TOKEN_EXPIRY_SKEW_MS) {
+        if (!tokens.refreshToken || !this.discordOAuthClient.isConfigured()) {
+          return user;
+        }
+        accessToken = await this.refreshAndPersistTokens(user, tokens.refreshToken, now);
+        refreshedInThisSync = true;
+      }
+
+      let discordProfile: DiscordUserProfile;
+      try {
+        discordProfile = await this.discordOAuthClient.fetchCurrentUser(accessToken);
+      } catch (error: unknown) {
+        if (
+          !(error instanceof UnauthorizedException) ||
+          refreshedInThisSync ||
+          !tokens.refreshToken ||
+          !this.discordOAuthClient.isConfigured()
+        ) {
+          throw error;
+        }
+
+        const refreshedAccessToken = await this.refreshAndPersistTokens(
+          user,
+          tokens.refreshToken,
+          now,
+        );
+        discordProfile = await this.discordOAuthClient.fetchCurrentUser(refreshedAccessToken);
+      }
+
+      const updatedUser = await this.usersService.syncFromDiscord(
+        this.mapDiscordProfile(discordProfile),
+        now,
+      );
+      this.lastFailedSyncAt.delete(user.discordId);
+
+      return updatedUser ?? user;
+    } catch (error: unknown) {
+      this.recordFailedSync(user.discordId, now.getTime());
+      const reason = error instanceof Error ? error.message : 'Unknown Discord profile sync error';
+      this.logger.warn(
+        `Skipping Discord profile sync for user ${user.discordId}; returning cached profile: ${reason}`,
+      );
+      return user;
+    }
+  }
+
+  private async refreshAndPersistTokens(
+    user: UserDocument,
+    refreshToken: string,
+    now: Date,
+  ): Promise<string> {
+    const refreshed = await this.discordOAuthClient.refreshAccessToken(refreshToken);
+
+    await this.oauthService.upsertDiscordTokens(
+      {
+        userId: user._id,
+        discordId: user.discordId,
+        accessToken: refreshed.access_token,
+        refreshToken: refreshed.refresh_token ?? refreshToken,
+        tokenType: refreshed.token_type,
+        scopes: this.parseScopes(refreshed.scope),
+        expiresAt: new Date(now.getTime() + refreshed.expires_in * 1000),
+      },
+      now,
+    );
+
+    return refreshed.access_token;
+  }
+
+  private recordFailedSync(discordId: string, nowMs: number): void {
+    if (this.lastFailedSyncAt.size >= MAX_TRACKED_FAILED_SYNCS) {
+      for (const [key, timestamp] of this.lastFailedSyncAt.entries()) {
+        if (nowMs - timestamp >= FAILED_SYNC_BACKOFF_MS) {
+          this.lastFailedSyncAt.delete(key);
+        }
+      }
+      if (this.lastFailedSyncAt.size >= MAX_TRACKED_FAILED_SYNCS) {
+        this.lastFailedSyncAt.clear();
+      }
+    }
+    this.lastFailedSyncAt.set(discordId, nowMs);
+  }
+
+  private mapDiscordProfile(profile: DiscordUserProfile): UpsertDiscordUserInput {
+    return {
+      discordId: profile.id,
+      username: profile.username,
+      globalName: profile.global_name ?? null,
+      discriminator: profile.discriminator ?? null,
+      avatar: profile.avatar ?? null,
+      banner: profile.banner ?? null,
+      accentColor: profile.accent_color ?? null,
+      email: profile.email ?? null,
+      verified: profile.verified ?? null,
+      locale: profile.locale ?? null,
+      flags: profile.flags ?? null,
+      publicFlags: profile.public_flags ?? null,
+      premiumType: profile.premium_type ?? null,
+    };
+  }
+
+  private parseScopes(scopeString: string): string[] {
+    return scopeString
+      .split(/\s+/)
+      .map((scope) => scope.trim())
+      .filter(Boolean);
+  }
+
+  private toAuthUser(user: UserDocument): AuthUser {
+    return {
+      id: user._id.toString(),
+      discordId: user.discordId,
+      username: user.username,
+      globalName: user.globalName,
+      displayName: user.displayName,
+      avatar: user.avatar,
+      avatarUrl: user.avatarUrl,
+      banner: user.banner ?? null,
+      accentColor: user.accentColor ?? null,
+      firstLoginAt: user.firstLoginAt.toISOString(),
+      lastLoginAt: user.lastLoginAt.toISOString(),
+    };
+  }
+
+  private toAuthSessionSummary(session: SessionDocument): AuthSessionSummary {
+    return {
+      sessionId: session.sessionId,
+      isActive: session.isActive,
+      status: session.status,
+      firstLoginAt: session.firstLoginAt.toISOString(),
+      lastActiveAt: session.lastActiveAt.toISOString(),
+      expiresAt: session.expiresAt.toISOString(),
     };
   }
 }

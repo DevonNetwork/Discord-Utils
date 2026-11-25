@@ -42,7 +42,7 @@ Checks the `state`, exchanges the authorization code, saves the user, encrypted 
 
 ### `GET /auth/me`
 
-Reads the session cookie, bumps `lastActiveAt`, and returns the user plus a session summary. Returns `401` without a valid active session.
+Reads the session cookie, bumps `lastActiveAt`, automatically refreshes stale Discord profile metadata (including avatar and banner hashes) using the stored encrypted OAuth tokens (rotating via `refresh_token` if needed), and returns the user plus a session summary. Accepts an optional `?refresh=true` query flag to bypass the 5-minute sync TTL (with a short cooldown) when an avatar or banner asset fails to load. Returns `401` without a valid active session.
 
 ### `POST /auth/logout`
 

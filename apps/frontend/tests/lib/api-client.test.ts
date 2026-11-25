@@ -7,6 +7,7 @@ import {
   completeQuest,
   deactivateConnectedAccount,
   fetchAccountQrSession,
+  fetchCurrentUser,
   fetchLocalAccountToken,
   sendQuestHeartbeatProxy,
   startAccountQrSession,
@@ -245,5 +246,44 @@ describe('completeQuest', () => {
       applicationName: 'Test Game',
       terminal: false,
     });
+  });
+
+  it('fetches /auth/me normally and appends refresh=true when force refreshing profile', async () => {
+    const authPayload = {
+      authenticated: true,
+      user: {
+        id: 'user-1',
+        discordId: '175928847299117063',
+        username: 'devon',
+        globalName: 'Devon',
+        displayName: 'Devon',
+        avatar: 'fresh_hash',
+        avatarUrl: 'https://cdn.discordapp.com/avatars/175928847299117063/fresh_hash.png?size=128',
+        banner: null,
+        accentColor: null,
+        firstLoginAt: '2026-11-23T04:00:00.000Z',
+        lastLoginAt: '2026-11-23T05:00:00.000Z',
+      },
+      session: {
+        sessionId: 'session-1',
+        isActive: true,
+        status: 'active',
+        firstLoginAt: '2026-11-23T05:00:00.000Z',
+        lastActiveAt: '2026-11-25T10:00:00.000Z',
+        expiresAt: '2026-11-30T05:00:00.000Z',
+      },
+    };
+
+    fetchMock
+      .mockResolvedValueOnce(Response.json(authPayload))
+      .mockResolvedValueOnce(Response.json(authPayload));
+
+    const normal = await fetchCurrentUser();
+    const forced = await fetchCurrentUser({ refresh: true });
+
+    expect(normal?.user.avatar).toBe('fresh_hash');
+    expect(forced?.user.avatar).toBe('fresh_hash');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/\/auth\/me$/);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toMatch(/\/auth\/me\?refresh=true$/);
   });
 });

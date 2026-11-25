@@ -2,6 +2,7 @@ import type {} from '@fastify/cookie';
 import {
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Logger,
@@ -126,22 +127,28 @@ export class AuthController {
   }
 
   @Get('me')
+  @Header('Cache-Control', 'no-store, private')
   @ApiOperation({
     summary: 'Get the currently signed-in user and active session',
     description:
-      'Validates the HTTP-only session cookie against MongoDB, updates lastActiveAt, and returns the user profile.',
+      'Validates the HTTP-only session cookie against MongoDB, refreshes stale Discord profile metadata (including avatar and banner hashes) using stored OAuth tokens, updates lastActiveAt, and returns the user profile. Pass refresh=true to bypass the normal sync TTL when an avatar or banner asset fails to load.',
   })
   @ApiOkResponse({ description: 'Authenticated user and active session summary' })
   @ApiUnauthorizedResponse({ description: 'Missing, logged out, or expired session' })
   async getCurrentUser(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Query('refresh') refresh?: string,
   ): Promise<AuthMeResponse> {
     const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
     const rawToken = request.cookies?.[sessionCookieName];
+    const forceRefresh = refresh === 'true' || refresh === '1';
 
     try {
-      return await this.authService.getAuthenticatedProfile(rawToken, extractClientIp(request));
+      const clientIp = extractClientIp(request);
+      return await (forceRefresh
+        ? this.authService.getAuthenticatedProfile(rawToken, clientIp, { forceRefresh: true })
+        : this.authService.getAuthenticatedProfile(rawToken, clientIp));
     } catch (error: unknown) {
       if (error instanceof UnauthorizedException && rawToken) {
         this.clearSessionCookie(reply);

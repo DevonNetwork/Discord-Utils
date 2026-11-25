@@ -44,7 +44,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
     setDragSidebarWidth(null);
   }, []);
 
-  const { state, retry, logout, isLoggingOut, logoutError, clearLogoutError } =
+  const { state, retry, refreshProfile, logout, isLoggingOut, logoutError, clearLogoutError } =
     useDashboardSessionLoader();
 
   if (state.status === 'loading') {
@@ -62,6 +62,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
       logoutError={logoutError}
       logout={logout}
       clearLogoutError={clearLogoutError}
+      refreshProfile={refreshProfile}
     >
       <div className="flex min-h-dvh bg-[#16171d] text-white">
         <SidebarNav

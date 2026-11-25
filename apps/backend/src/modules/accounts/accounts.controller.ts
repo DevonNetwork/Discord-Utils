@@ -54,7 +54,16 @@ export class AccountsController {
   @ApiUnauthorizedResponse({ description: 'Missing or invalid session' })
   async listAccounts(@Req() request: FastifyRequest): Promise<ConnectedAccountsListResponse> {
     const { user } = await this.authenticateRequest(request);
-    return this.accountsService.listForOwner(user._id);
+    return this.accountsService.listForOwner(user._id, {
+      discordId: user.discordId,
+      username: user.username,
+      globalName: user.globalName,
+      displayName: user.displayName,
+      avatar: user.avatar,
+      avatarUrl: user.avatarUrl,
+      banner: user.banner ?? null,
+      accentColor: user.accentColor ?? null,
+    });
   }
 
   @Post()
