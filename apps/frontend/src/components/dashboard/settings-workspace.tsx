@@ -109,9 +109,11 @@ export function SettingsWorkspace() {
             </div>
 
             <p className="text-xs leading-relaxed text-[#867e8e]">
-              Enabled by default. Sends Discord Quest lookups, enrollments, video progress, and play
-              heartbeats directly from your browser using your own IP address so location-specific
-              quests appear and Discord does not flag another server location entering your account.
+              Enabled by default. Sends Discord token checks, quest lookups, enrollments, and video
+              progress directly from your browser using your own IP address so region-specific
+              quests appear. Only play-quest heartbeats use an Electron desktop-header relay (with
+              your browser locale, timezone, and session ID) because browsers cannot set desktop
+              User-Agent headers.
             </p>
           </div>
 

@@ -367,7 +367,7 @@ describe('QuestCompletionService', () => {
     });
   });
 
-  it('relays Local Mode play-quest heartbeats using the owner account token', async () => {
+  it('relays Local Mode play-quest heartbeats using the owner account token and forwarded browser telemetry', async () => {
     vi.mocked(completionClient.sendHeartbeat).mockResolvedValue({
       quest_id: QUEST_ID,
       progress: { PLAY_ON_DESKTOP: { value: 30 } },
@@ -377,6 +377,10 @@ describe('QuestCompletionService', () => {
       accountId: 'account-1',
       applicationId: APP_ID,
       applicationName: 'Test App',
+      executablePath: 'win64/localgame.exe',
+      locale: 'tr-TR',
+      timezone: 'Europe/Istanbul',
+      clientSessionId: '11111111-2222-4333-8444-555555555555',
       terminal: false,
     });
 
@@ -384,6 +388,10 @@ describe('QuestCompletionService', () => {
     expect(completionClient.sendHeartbeat).toHaveBeenCalledWith(TOKEN, QUEST_ID, {
       applicationId: APP_ID,
       applicationName: 'Test App',
+      executablePath: 'win64/localgame.exe',
+      locale: 'tr-TR',
+      timezone: 'Europe/Istanbul',
+      clientSessionId: '11111111-2222-4333-8444-555555555555',
       terminal: false,
     });
     expect(userStatus?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(30);

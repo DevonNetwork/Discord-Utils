@@ -19,20 +19,15 @@ import type {
 } from '@discord-utils/shared';
 import {
   activateConnectedAccount,
-  addConnectedAccount,
   deactivateConnectedAccount,
   fetchConnectedAccounts,
   fetchCurrentUser,
   logoutCurrentSession,
   removeConnectedAccount,
 } from '@/lib/api-client';
-import { verifyTokenLocally } from '@/lib/discord-local-client';
+import { connectAccountWithBrowserVerification } from '@/lib/connect-account-token';
 import { getClientExecutionModeSnapshot } from '@/lib/execution-mode-storage';
-import {
-  clearAllCachedLocalTokens,
-  clearCachedLocalToken,
-  setCachedLocalToken,
-} from '@/lib/local-token-store';
+import { clearAllCachedLocalTokens, clearCachedLocalToken } from '@/lib/local-token-store';
 import {
   cancelAllActiveQuestCompletions,
   cancelQuestCompletionsForAccount,
@@ -196,27 +191,7 @@ export function DashboardAuthProvider({
     setIsMutatingAccount(true);
     try {
       const mode = getClientExecutionModeSnapshot();
-      const response =
-        mode === 'local'
-          ? await addConnectedAccount(token, {
-              verifiedProfile: await verifyTokenLocally(token),
-            })
-          : await addConnectedAccount(token);
-
-      if (mode === 'local') {
-        setCachedLocalToken(
-          {
-            id: response.account.id,
-            discordId: response.account.discordId,
-            username: response.account.username,
-            globalName: response.account.globalName,
-            displayName: response.account.displayName,
-            avatar: response.account.avatar,
-            avatarUrl: response.account.avatarUrl,
-          },
-          token,
-        );
-      }
+      const response = await connectAccountWithBrowserVerification(token, mode);
 
       setConnectedAccounts(response.accounts);
       setActiveAccountId(response.activeAccountId);

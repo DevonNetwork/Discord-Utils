@@ -128,6 +128,40 @@ describe('QuestCompletionClient', () => {
     expect(status?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(12);
   });
 
+  it('skips server-side /applications/public lookup and forwards browser telemetry when provided on heartbeats', async () => {
+    queue.push(Response.json({ quest_id: QUEST_ID, progress: { PLAY_ON_DESKTOP: { value: 30 } } }));
+    const sessionId = '11111111-2222-4333-8444-555555555555';
+
+    const status = await new QuestCompletionClient().sendHeartbeat(TOKEN, QUEST_ID, {
+      applicationId: APP_ID,
+      applicationName: 'Test Game',
+      executablePath: 'win64/browser-resolved.exe',
+      locale: 'tr-TR',
+      timezone: 'Europe/Istanbul',
+      clientSessionId: sessionId,
+    });
+
+    expect(
+      fetchMock.mock.calls.some((entry) => String(entry[0]).includes('/applications/public')),
+    ).toBe(false);
+    const { init } = callFor(`/quests/${QUEST_ID}/heartbeat`);
+    expect(JSON.parse(String(init.body))).toEqual({
+      application_id: APP_ID,
+      terminal: false,
+      executable_path: 'win64/browser-resolved.exe',
+    });
+
+    const headers = init.headers as Record<string, string>;
+    expect(headers['x-discord-locale']).toBe('tr-TR');
+    expect(headers['x-discord-timezone']).toBe('Europe/Istanbul');
+    const superProps = JSON.parse(
+      Buffer.from(headers['x-super-properties'] ?? '', 'base64').toString('utf8'),
+    ) as Record<string, unknown>;
+    expect(superProps.client_launch_id).toBe(sessionId);
+    expect(superProps.client_heartbeat_session_id).toBe(sessionId);
+    expect(status?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(30);
+  });
+
   it('completes achievement quests through the activity app proxy', async () => {
     queue.push(
       Response.json({ location: `https://discord.com/oauth2/authorized?code=abc123` }),

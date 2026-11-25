@@ -272,6 +272,44 @@ describe('AccountsService', () => {
     expect(result.account.username).toBe('local_user');
   });
 
+  it('rejects a browser-verified profile whose Discord ID does not match the token embedded Snowflake ID', async () => {
+    const encodedDifferentUserId = Buffer.from('999999999999999999', 'utf8')
+      .toString('base64')
+      .replace(/=+$/, '');
+    const discordClient = {
+      verifyTokenAndFetchProfile: vi.fn(),
+    } as unknown as DiscordAccountClient;
+    const tokenCrypto = {
+      encrypt: vi.fn(),
+    } as unknown as TokenCryptoService;
+
+    const service = new AccountsService(
+      {} as Model<ConnectedAccountDocument>,
+      tokenCrypto,
+      discordClient,
+    );
+
+    await expect(
+      service.addAccount(
+        new Types.ObjectId(),
+        `${encodedDifferentUserId}.G1a2b3.hmac_signature_value`,
+        new Date('2026-11-24T12:00:00.000Z'),
+        {
+          id: '175928847299117063',
+          username: 'local_user',
+          global_name: 'Local User',
+          discriminator: '0',
+          avatar: null,
+          banner: null,
+          accent_color: null,
+        },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(discordClient.verifyTokenAndFetchProfile).not.toHaveBeenCalled();
+    expect(tokenCrypto.encrypt).not.toHaveBeenCalled();
+  });
+
   it('issues decrypted local token only for accounts owned by the caller', async () => {
     const ownerUserId = new Types.ObjectId();
     const accountId = new Types.ObjectId();

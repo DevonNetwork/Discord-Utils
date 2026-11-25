@@ -218,6 +218,10 @@ export class QuestCompletionService {
     return this.completionClient.sendHeartbeat(resolved.token, questId, {
       applicationId: payload.applicationId,
       applicationName: payload.applicationName,
+      executablePath: payload.executablePath,
+      locale: payload.locale,
+      timezone: payload.timezone,
+      clientSessionId: payload.clientSessionId,
       terminal: payload.terminal ?? false,
     });
   }

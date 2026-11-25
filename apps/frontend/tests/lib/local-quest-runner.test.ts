@@ -68,6 +68,12 @@ function makeDeps(overrides: Partial<LocalQuestRunnerDeps> = {}): LocalQuestRunn
     }),
     sendHeartbeat: vi.fn().mockResolvedValue(null),
     sendHeartbeatProxy: vi.fn().mockResolvedValue({ userStatus: null }),
+    resolveExecutablePath: vi.fn().mockResolvedValue('win64/testgame.exe'),
+    getClientContext: () => ({
+      locale: 'en-US',
+      timezone: 'Europe/Istanbul',
+      clientSessionId: '11111111-2222-4333-8444-555555555555',
+    }),
     requestApplicationAuthCode: vi.fn().mockResolvedValue('Code123'),
     requestProxyTicket: vi.fn().mockResolvedValue('ticket-123'),
     completeAchievementProxy: vi.fn().mockResolvedValue({ completed: true }),
@@ -188,6 +194,8 @@ describe('local-quest-runner', () => {
 
     expect(result.status).toBe('completed');
     expect(deps.enrollQuest).toHaveBeenCalledTimes(1);
+    expect(deps.resolveExecutablePath).toHaveBeenCalledTimes(1);
+    expect(deps.resolveExecutablePath).toHaveBeenCalledWith(TOKEN, APP_ID, 'Test Game', undefined);
     expect(deps.sendHeartbeat).not.toHaveBeenCalled();
     expect(deps.sendHeartbeatProxy).toHaveBeenCalledTimes(3);
     expect(deps.sendHeartbeatProxy).toHaveBeenNthCalledWith(
@@ -197,6 +205,10 @@ describe('local-quest-runner', () => {
         accountId: 'acc-1',
         applicationId: APP_ID,
         applicationName: 'Test Game',
+        executablePath: 'win64/testgame.exe',
+        locale: 'en-US',
+        timezone: 'Europe/Istanbul',
+        clientSessionId: '11111111-2222-4333-8444-555555555555',
         terminal: false,
       },
       undefined,
@@ -207,6 +219,10 @@ describe('local-quest-runner', () => {
         accountId: 'acc-1',
         applicationId: APP_ID,
         applicationName: 'Test Game',
+        executablePath: 'win64/testgame.exe',
+        locale: 'en-US',
+        timezone: 'Europe/Istanbul',
+        clientSessionId: '11111111-2222-4333-8444-555555555555',
         terminal: true,
       },
       undefined,

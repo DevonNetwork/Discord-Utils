@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class QuestHeartbeatProxyDto {
   @ApiPropertyOptional({
@@ -24,6 +24,39 @@ export class QuestHeartbeatProxyDto {
   @IsString()
   @MaxLength(200)
   applicationName?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional executable path resolved locally by the user browser to avoid an extra backend Discord API call.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(260)
+  executablePath?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional browser locale forwarded to keep X-Discord-Locale consistent.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(35)
+  locale?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional browser IANA timezone forwarded to keep X-Discord-Timezone consistent.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  timezone?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional browser session UUID forwarded so client_launch_id and client_heartbeat_session_id match Local Mode.',
+  })
+  @IsOptional()
+  @IsUUID()
+  clientSessionId?: string;
 
   @ApiPropertyOptional({
     description: 'Whether this heartbeat closes the active play session.',

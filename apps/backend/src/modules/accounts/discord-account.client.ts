@@ -69,14 +69,15 @@ export class DiscordAccountClient {
     if (this.isDevLogging) {
       this.logger.debug(`Discord -> GET ${DISCORD_USER_ME_URL}`);
     }
+    const headers = await buildDiscordDesktopHeaders(token, {
+      includeContentType: false,
+      referrerCurrent: 'https://discord.com/channels/@me',
+    });
     let response: Response;
     try {
       response = await fetch(DISCORD_USER_ME_URL, {
         method: 'GET',
-        headers: {
-          Authorization: token,
-          Accept: 'application/json',
-        },
+        headers,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error: unknown) {
@@ -88,6 +89,8 @@ export class DiscordAccountClient {
         'Could not reach Discord to verify that account token. Please try again.',
       );
     }
+
+    recordDiscordServerDate(response.headers.get('date'));
 
     if (response.status === 401 || response.status === 403) {
       await this.logUnexpectedResponse('GET', DISCORD_USER_ME_URL, response, 'verify token');

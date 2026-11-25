@@ -2,9 +2,11 @@ import { DiscordQuestRewardType } from '@discord-utils/shared';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   buildBrowserDiscordHeaders,
+  buildBrowserWebDiscordHeaders,
   DiscordLocalError,
   enrollQuestLocally,
   fetchQuestsLocally,
+  getLocalBrowserClientContext,
   reportVideoProgressLocally,
   requestApplicationAuthCodeLocally,
   requestProxyTicketLocally,
@@ -88,7 +90,7 @@ describe('discord-local-client', () => {
     expect(String(decoded.browser_user_agent)).toContain('Electron/');
   });
 
-  it('verifies a token directly against Discord /users/@me with credentials omitted', async () => {
+  it('verifies a token directly against Discord /users/@me with browser web X-Super-Properties and credentials omitted', async () => {
     fetchMock.mockResolvedValue(
       Response.json({
         id: '175928847299117063',
@@ -108,6 +110,26 @@ describe('discord-local-client', () => {
     expect(String(url)).toBe('https://discord.com/api/v9/users/@me');
     expect(init?.credentials).toBe('omit');
     expect(init?.cache).toBe('no-store');
+
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    expect(headers.Authorization).toBe(TOKEN);
+    expect(headers['X-Discord-Locale']).toBeTruthy();
+    expect(headers['X-Discord-Timezone']).toBeTruthy();
+    expect(headers['X-Super-Properties']).toBeTruthy();
+    expect(headers['Content-Type']).toBeUndefined();
+    expect(headers.Origin).toBeUndefined();
+    expect(headers.Referer).toBeUndefined();
+    expect(headers['User-Agent']).toBeUndefined();
+
+    const decoded = JSON.parse(
+      Buffer.from(headers['X-Super-Properties'] ?? '', 'base64').toString('utf8'),
+    ) as Record<string, unknown>;
+    expect(decoded.browser).not.toBe('Discord Client');
+    expect(decoded.referrer_current).toBe('https://discord.com/channels/@me');
+    expect(decoded.client_launch_id).toBe(getLocalBrowserClientContext().clientSessionId);
+
+    const webHeaders = buildBrowserWebDiscordHeaders(TOKEN, { includeContentType: false });
+    expect(webHeaders['X-Super-Properties']).toBeTruthy();
   });
 
   it('fetches quests directly from /quests/@me and skips unrecognized entries', async () => {

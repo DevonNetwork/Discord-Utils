@@ -34,11 +34,14 @@ import {
   DiscordLocalError,
   enrollQuestLocally,
   fetchQuestsLocally,
+  getLocalBrowserClientContext,
   getLocalDiscordServerNowMs,
   reportVideoProgressLocally,
   requestApplicationAuthCodeLocally,
   requestProxyTicketLocally,
+  resolveExecutablePathLocally,
   sendHeartbeatLocally,
+  type LocalBrowserClientContext,
 } from '@/lib/discord-local-client';
 import { clearCachedLocalToken, resolveLocalAccountToken } from '@/lib/local-token-store';
 
@@ -67,6 +70,13 @@ export interface LocalQuestRunnerDeps {
     payload: QuestHeartbeatProxyRequest,
     signal?: AbortSignal,
   ) => Promise<QuestHeartbeatProxyResponse>;
+  resolveExecutablePath: (
+    token: string,
+    applicationId: string,
+    applicationName?: string,
+    signal?: AbortSignal,
+  ) => Promise<string>;
+  getClientContext: () => LocalBrowserClientContext;
   requestApplicationAuthCode: (
     token: string,
     applicationId: string,
@@ -124,6 +134,8 @@ const DEFAULT_DEPS: LocalQuestRunnerDeps = {
   reportVideoProgress: reportVideoProgressLocally,
   sendHeartbeat: sendHeartbeatLocally,
   sendHeartbeatProxy: sendQuestHeartbeatProxy,
+  resolveExecutablePath: resolveExecutablePathLocally,
+  getClientContext: getLocalBrowserClientContext,
   requestApplicationAuthCode: requestApplicationAuthCodeLocally,
   requestProxyTicket: requestProxyTicketLocally,
   completeAchievementProxy,
@@ -429,8 +441,20 @@ async function runLocalPlayTask(
 
   // Discord rejects browser-direct /quests/:id/heartbeat requests with 401
   // because browsers cannot override the forbidden `User-Agent` header to
-  // include `Electron`. Relay only the heartbeat step via the backend when an
-  // accountId is available while keeping quest discovery and enrollment local.
+  // include `Electron`. Resolve the executable path locally on the user's IP
+  // and forward the browser's locale, timezone, and session ID so the relayed
+  // heartbeat stays aligned without making extra backend Discord calls.
+  const clientContext = accountId ? deps.getClientContext() : null;
+  const resolvedExecutablePath =
+    accountId && task.applicationId
+      ? await deps.resolveExecutablePath(
+          token,
+          task.applicationId,
+          task.applicationName ?? undefined,
+          signal,
+        )
+      : undefined;
+
   const heartbeat = async (terminal: boolean): Promise<DiscordQuestUserStatus | null> => {
     if (accountId) {
       const response = await deps.sendHeartbeatProxy(
@@ -439,6 +463,10 @@ async function runLocalPlayTask(
           accountId,
           applicationId: task.applicationId ?? undefined,
           applicationName: task.applicationName ?? undefined,
+          executablePath: resolvedExecutablePath,
+          locale: clientContext?.locale,
+          timezone: clientContext?.timezone,
+          clientSessionId: clientContext?.clientSessionId,
           terminal,
         },
         signal,

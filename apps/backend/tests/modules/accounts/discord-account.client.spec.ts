@@ -102,4 +102,35 @@ describe('DiscordAccountClient', () => {
     expect(headers['user-agent']).toContain('discord/');
     expect(headers['content-type']).toBeUndefined();
   });
+
+  it('verifies tokens against /users/@me with Discord desktop headers instead of bare client headers', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === 'https://discord.com/app') {
+        return new Response('<script>BUILD_NUMBER:"123456"</script>', { status: 200 });
+      }
+      return Response.json({
+        id: '175928847299117063',
+        username: 'devon',
+        global_name: 'Devon',
+        discriminator: '0',
+        avatar: 'abc123',
+        banner: null,
+        accent_color: 0x5865f2,
+      });
+    });
+
+    const profile = await new DiscordAccountClient().verifyTokenAndFetchProfile(TOKEN);
+    expect(profile.username).toBe('devon');
+
+    const meCall = fetchMock.mock.calls.find((entry) => String(entry[0]).includes('/users/@me'));
+    expect(meCall).toBeDefined();
+    const headers = (meCall?.[1]?.headers ?? {}) as Record<string, string>;
+    expect(headers.authorization).toBe(TOKEN);
+    expect(headers['user-agent']).toContain('discord/');
+    expect(headers['x-super-properties']).toBeTruthy();
+    expect(headers.origin).toBe('https://discord.com');
+    expect(headers.referer).toBe('https://discord.com/channels/@me');
+    expect(headers['content-type']).toBeUndefined();
+  });
 });

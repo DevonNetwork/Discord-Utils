@@ -58,6 +58,20 @@ export const QuestHeartbeatProxyRequestSchema = z.object({
   accountId: z.string().trim().min(1).max(64).optional(),
   applicationId: SnowflakeIdSchema.optional(),
   applicationName: z.string().trim().min(1).max(200).optional(),
+  executablePath: z.string().trim().min(1).max(260).optional(),
+  locale: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'Invalid locale identifier.')
+    .max(35)
+    .optional(),
+  timezone: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)*$/, 'Invalid timezone identifier.')
+    .max(64)
+    .optional(),
+  clientSessionId: z.string().uuid().optional(),
   terminal: z.boolean().optional(),
 });
 export type QuestHeartbeatProxyRequest = z.infer<typeof QuestHeartbeatProxyRequestSchema>;

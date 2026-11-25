@@ -87,3 +87,66 @@ export function sanitizeDiscordTokenInput(raw: string): string {
 
   return cleaned;
 }
+
+const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function decodeBase64Ascii(encoded: string): string | null {
+  const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/');
+  const paddingNeeded = (4 - (normalized.length % 4)) % 4;
+  const padded = `${normalized}${'='.repeat(paddingNeeded)}`;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(padded)) {
+    return null;
+  }
+
+  let output = '';
+  for (let index = 0; index < padded.length; index += 4) {
+    const c1 = BASE64_ALPHABET.indexOf(padded.charAt(index));
+    const c2 = BASE64_ALPHABET.indexOf(padded.charAt(index + 1));
+    const ch3 = padded.charAt(index + 2);
+    const ch4 = padded.charAt(index + 3);
+    const c3 = ch3 === '=' ? 0 : BASE64_ALPHABET.indexOf(ch3);
+    const c4 = ch4 === '=' ? 0 : BASE64_ALPHABET.indexOf(ch4);
+
+    if (c1 < 0 || c2 < 0 || c3 < 0 || c4 < 0) {
+      return null;
+    }
+
+    const triple = (c1 << 18) | (c2 << 12) | (c3 << 6) | c4;
+    output += String.fromCharCode((triple >> 16) & 0xff);
+    if (ch3 !== '=') {
+      output += String.fromCharCode((triple >> 8) & 0xff);
+    }
+    if (ch4 !== '=') {
+      output += String.fromCharCode(triple & 0xff);
+    }
+  }
+
+  return output;
+}
+
+/**
+ * Extracts the embedded Discord user Snowflake ID from a standard 3-segment
+ * Discord user token (`base64(userId).timestamp.hmac`) without contacting
+ * Discord. Returns `null` for `mfa.*` tokens or tokens whose first segment
+ * does not decode to a valid Discord Snowflake.
+ */
+export function extractDiscordUserIdFromToken(rawToken: string): string | null {
+  const sanitized = sanitizeDiscordTokenInput(rawToken);
+  const segments = sanitized.split('.');
+  if (segments.length !== 3) {
+    return null;
+  }
+
+  const firstSegment = segments[0];
+  if (!firstSegment || firstSegment.toLowerCase() === 'mfa') {
+    return null;
+  }
+
+  const decoded = decodeBase64Ascii(firstSegment);
+  if (!decoded) {
+    return null;
+  }
+
+  const parsed = SnowflakeIdSchema.safeParse(decoded);
+  return parsed.success ? parsed.data : null;
+}

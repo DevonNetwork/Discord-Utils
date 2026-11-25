@@ -161,19 +161,150 @@ function resolveBrowserTimezone(): string {
   return 'UTC';
 }
 
+function detectBrowserWebClient(): {
+  os: string;
+  osVersion: string;
+  browser: string;
+  browserVersion: string;
+  userAgent: string;
+} {
+  const fallbackUa =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
+  const ua =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.userAgent === 'string' &&
+    navigator.userAgent.trim().length > 0
+      ? navigator.userAgent.trim()
+      : fallbackUa;
+
+  let os = 'Windows';
+  let osVersion = '10';
+  if (/Mac OS X|Macintosh/i.test(ua)) {
+    os = 'Mac OS X';
+    const match = ua.match(/Mac OS X\s+([\d_]+)/i);
+    osVersion = match?.[1] ? match[1].replace(/_/g, '.') : '10.15.7';
+  } else if (/Android/i.test(ua)) {
+    os = 'Android';
+    const match = ua.match(/Android\s+([\d.]+)/i);
+    osVersion = match?.[1] ?? '';
+  } else if (/iPhone|iPad|iPod/i.test(ua)) {
+    os = 'iOS';
+    const match = ua.match(/OS\s+([\d_]+)/i);
+    osVersion = match?.[1] ? match[1].replace(/_/g, '.') : '';
+  } else if (/Linux/i.test(ua)) {
+    os = 'Linux';
+    osVersion = '';
+  }
+
+  let browser = 'Chrome';
+  let browserVersion = '136.0.0.0';
+  const edgeMatch = ua.match(/Edg\/([\d.]+)/);
+  const operaMatch = ua.match(/OPR\/([\d.]+)/);
+  const firefoxMatch = ua.match(/Firefox\/([\d.]+)/);
+  const chromeMatch = ua.match(/Chrome\/([\d.]+)/);
+  const safariMatch = ua.match(/Version\/([\d.]+).*Safari\//);
+
+  if (edgeMatch?.[1]) {
+    browser = 'Edge';
+    browserVersion = edgeMatch[1];
+  } else if (operaMatch?.[1]) {
+    browser = 'Opera';
+    browserVersion = operaMatch[1];
+  } else if (firefoxMatch?.[1]) {
+    browser = 'Firefox';
+    browserVersion = firefoxMatch[1];
+  } else if (chromeMatch?.[1]) {
+    browser = 'Chrome';
+    browserVersion = chromeMatch[1];
+  } else if (safariMatch?.[1]) {
+    browser = 'Safari';
+    browserVersion = safariMatch[1];
+  }
+
+  return { os, osVersion, browser, browserVersion, userAgent: ua };
+}
+
+export interface LocalBrowserClientContext {
+  locale: string;
+  timezone: string;
+  clientSessionId: string;
+}
+
 /**
- * Builds CORS-safe Discord API headers for direct browser-to-Discord requests.
+ * Returns the browser tab's locale, IANA timezone, and session UUID so relayed
+ * play-quest heartbeats stay aligned with Local Mode browser requests.
+ */
+export function getLocalBrowserClientContext(): LocalBrowserClientContext {
+  return {
+    locale: resolveBrowserLocale(),
+    timezone: resolveBrowserTimezone(),
+    clientSessionId: getSessionUuid(),
+  };
+}
+
+/**
+ * Builds CORS-safe Web-client Discord headers whose `X-Super-Properties` match
+ * the user's actual browser `User-Agent`, browser version, OS, locale, and
+ * timezone. Used for `/users/@me` token verification so Discord sees a
+ * consistent browser identity instead of bare unfingerprinted requests.
+ */
+export function buildBrowserWebDiscordHeaders(
+  token: string,
+  options: { includeContentType?: boolean; referrerCurrent?: string } = {},
+): Record<string, string> {
+  const { locale, timezone, clientSessionId } = getLocalBrowserClientContext();
+  const webClient = detectBrowserWebClient();
+  const referrerCurrent = options.referrerCurrent ?? 'https://discord.com/channels/@me';
+
+  const superProperties = encodeBase64Utf8(
+    JSON.stringify({
+      os: webClient.os,
+      browser: webClient.browser,
+      device: '',
+      system_locale: locale,
+      has_client_mods: false,
+      browser_user_agent: webClient.userAgent,
+      browser_version: webClient.browserVersion,
+      os_version: webClient.osVersion,
+      referrer: 'https://discord.com/',
+      referring_domain: 'discord.com',
+      referrer_current: referrerCurrent,
+      referring_domain_current: 'discord.com',
+      release_channel: 'stable',
+      client_build_number: FALLBACK_BUILD_NUMBER,
+      client_event_source: null,
+      client_launch_id: clientSessionId,
+      client_app_state: 'focused',
+      client_heartbeat_session_id: clientSessionId,
+    }),
+  );
+
+  const headers: Record<string, string> = {
+    Authorization: token,
+    'X-Discord-Locale': locale,
+    'X-Discord-Timezone': timezone,
+    'X-Super-Properties': superProperties,
+  };
+
+  if (options.includeContentType !== false) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  return headers;
+}
+
+/**
+ * Builds CORS-safe Discord API headers for direct browser-to-Discord quest requests.
  * Forbidden Fetch headers (Origin, Referer, User-Agent, Sec-*) are intentionally
  * omitted because the browser controls them automatically.
  */
 export function buildBrowserDiscordHeaders(
   token: string,
-  options: { includeContentType?: boolean } = {},
+  options: { includeContentType?: boolean; referrerCurrent?: string } = {},
 ): Record<string, string> {
-  const locale = resolveBrowserLocale();
-  const timezone = resolveBrowserTimezone();
+  const { locale, timezone, clientSessionId } = getLocalBrowserClientContext();
   const platform = detectClientPlatform();
-  const sessionId = getSessionUuid();
+  const referrerCurrent = options.referrerCurrent ?? 'https://discord.com/quests';
 
   const superProperties = encodeBase64Utf8(
     JSON.stringify({
@@ -187,14 +318,14 @@ export function buildBrowserDiscordHeaders(
       os_version: platform.osVersion,
       referrer: 'https://discord.com/',
       referring_domain: 'discord.com',
-      referrer_current: 'https://discord.com/quests',
+      referrer_current: referrerCurrent,
       referring_domain_current: 'discord.com',
       release_channel: 'stable',
       client_build_number: FALLBACK_BUILD_NUMBER,
       client_event_source: null,
-      client_launch_id: sessionId,
+      client_launch_id: clientSessionId,
       client_app_state: 'focused',
-      client_heartbeat_session_id: sessionId,
+      client_heartbeat_session_id: clientSessionId,
     }),
   );
 
@@ -384,7 +515,8 @@ async function requestDiscordJson(
 
 /**
  * Verifies a user-supplied Discord account token directly from the browser via
- * `GET /users/@me` so Discord sees the user's own IP instead of the server IP.
+ * `GET /users/@me` with consistent browser `X-Super-Properties` so Discord sees
+ * the user's own IP and real browser fingerprint instead of the server IP.
  */
 export async function verifyTokenLocally(
   token: string,
@@ -392,10 +524,10 @@ export async function verifyTokenLocally(
 ): Promise<DiscordAccountProfile> {
   const payload = await requestDiscordJson(`${DISCORD_API_BASE}/users/@me`, {
     method: 'GET',
-    headers: {
-      Authorization: token,
-      Accept: 'application/json',
-    },
+    headers: buildBrowserWebDiscordHeaders(token, {
+      includeContentType: false,
+      referrerCurrent: 'https://discord.com/channels/@me',
+    }),
     action: 'verify that account token',
     authErrorMessage:
       'Discord rejected that account token. Double-check that it is valid and has not expired.',
@@ -477,7 +609,7 @@ export async function reportVideoProgressLocally(
   return extractDiscordQuestUserStatus(payload);
 }
 
-async function resolveExecutablePathLocally(
+export async function resolveExecutablePathLocally(
   token: string,
   applicationId: string,
   applicationName?: string,

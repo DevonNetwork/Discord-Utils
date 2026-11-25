@@ -80,11 +80,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
       if (caught instanceof DiscordLocalError || caught instanceof ApiClientError) {
         setError(caught.message);
       } else {
-        setError(
-          executionMode === 'local'
-            ? 'Could not verify your token directly from your browser. Try again or switch to Server Mode.'
-            : 'Could not connect to the backend to verify your token. Try again.',
-        );
+        setError('Could not verify your token directly from your browser. Try again.');
       }
     } finally {
       setSubmitting(false);
@@ -249,8 +245,8 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
 
               <p className="text-[12px] leading-relaxed text-[#80848e]">
                 {executionMode === 'local'
-                  ? 'Local Mode is on: your token is verified directly from your browser using your own IP, encrypted at rest on the backend, and kept only in browser memory.'
-                  : 'Tokens are verified directly with Discord, encrypted at rest on the backend, and never logged or stored in your browser.'}
+                  ? 'Your token is verified directly from your browser using your own IP, encrypted at rest on the backend, and kept only in browser memory.'
+                  : 'Your token is verified directly from your browser using your own IP, encrypted at rest on the backend, and never stored in your browser.'}
               </p>
             </div>
 

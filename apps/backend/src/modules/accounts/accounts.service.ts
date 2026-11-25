@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import {
   AddConnectedAccountRequestSchema,
   buildDiscordAvatarUrl,
+  extractDiscordUserIdFromToken,
   type AddConnectedAccountResponse,
   type ConnectedAccount as ConnectedAccountDto,
   type ConnectedAccountsListResponse,
@@ -65,6 +66,15 @@ export class AccountsService {
     }
 
     const sanitizedToken = parsed.data.token;
+    if (parsed.data.verifiedProfile) {
+      const embeddedUserId = extractDiscordUserIdFromToken(sanitizedToken);
+      if (embeddedUserId && embeddedUserId !== parsed.data.verifiedProfile.id) {
+        throw new BadRequestException(
+          'The verified Discord profile does not match the supplied account token.',
+        );
+      }
+    }
+
     const profile =
       parsed.data.verifiedProfile ??
       (await this.discordAccountClient.verifyTokenAndFetchProfile(sanitizedToken));

@@ -3,6 +3,7 @@ import {
   AddConnectedAccountRequestSchema,
   ConnectedAccountsListResponseSchema,
   DiscordAccountProfileSchema,
+  extractDiscordUserIdFromToken,
   LocalAccountTokenResponseSchema,
   sanitizeDiscordTokenInput,
 } from './accounts';
@@ -91,5 +92,19 @@ describe('connected accounts shared schemas and helpers', () => {
       token: 'sample.discord.token.value.1234567890',
     });
     expect(parsed.success).toBe(true);
+  });
+
+  it('extracts embedded Discord Snowflake user IDs from standard tokens and returns null for mfa or opaque tokens', () => {
+    // Base64("175928847299117063") === "MTc1OTI4ODQ3Mjk5MTE3MDYz"
+    const encodedId = 'MTc1OTI4ODQ3Mjk5MTE3MDYz';
+    expect(extractDiscordUserIdFromToken(`${encodedId}.G1a2b3.hmac_signature_value`)).toBe(
+      '175928847299117063',
+    );
+    expect(
+      extractDiscordUserIdFromToken(`  "Bearer ${encodedId}.G1a2b3.hmac_signature_value"  `),
+    ).toBe('175928847299117063');
+    expect(extractDiscordUserIdFromToken('mfa.example_mfa_token_value_1234567890')).toBeNull();
+    expect(extractDiscordUserIdFromToken('sample.discord.token.value.1234567890')).toBeNull();
+    expect(extractDiscordUserIdFromToken('not-base64!!!.part2.part3')).toBeNull();
   });
 });

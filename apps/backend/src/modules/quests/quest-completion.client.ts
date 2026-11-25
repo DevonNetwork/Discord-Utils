@@ -37,6 +37,7 @@ import {
   buildDiscordDesktopHeaders,
   DISCORD_API_BASE,
   recordDiscordServerDate,
+  type DiscordDesktopHeaderOptions,
   type DiscordRequestHeaders,
 } from '../accounts/discord-desktop-headers';
 
@@ -102,15 +103,26 @@ export class QuestCompletionClient {
   async sendHeartbeat(
     token: string,
     questId: string,
-    options: { applicationId?: string; applicationName?: string; terminal?: boolean } = {},
+    options: {
+      applicationId?: string;
+      applicationName?: string;
+      executablePath?: string;
+      locale?: string;
+      timezone?: string;
+      clientSessionId?: string;
+      terminal?: boolean;
+    } = {},
   ): Promise<DiscordQuestUserStatus | null> {
     const id = this.parseSnowflake(questId, 'quest');
     const applicationId = options.applicationId
       ? this.parseSnowflake(options.applicationId, 'application')
       : undefined;
-    const executablePath = applicationId
-      ? await this.resolveExecutablePath(token, applicationId, options.applicationName)
-      : undefined;
+    const providedExecutablePath = options.executablePath?.trim();
+    const executablePath = providedExecutablePath
+      ? providedExecutablePath
+      : applicationId
+        ? await this.resolveExecutablePath(token, applicationId, options.applicationName)
+        : undefined;
 
     const payload = await this.postDiscord(
       `${DISCORD_API_BASE}/quests/${id}/heartbeat`,
@@ -121,6 +133,11 @@ export class QuestCompletionClient {
         executable_path: executablePath ?? 'win64/game.exe',
       },
       'send a quest heartbeat',
+      {
+        locale: options.locale,
+        timezone: options.timezone,
+        clientSessionId: options.clientSessionId,
+      },
     );
 
     return extractDiscordQuestUserStatus(payload);
@@ -272,8 +289,15 @@ export class QuestCompletionClient {
     token: string,
     body: Record<string, unknown>,
     action: string,
+    headerOptions?: DiscordDesktopHeaderOptions,
   ): Promise<unknown> {
-    return this.request(url, body, await buildDiscordDesktopHeaders(token), action, true);
+    return this.request(
+      url,
+      body,
+      await buildDiscordDesktopHeaders(token, headerOptions),
+      action,
+      true,
+    );
   }
 
   private async postExternal(

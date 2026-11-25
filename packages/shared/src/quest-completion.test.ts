@@ -198,6 +198,10 @@ describe('shared quest completion helpers', () => {
         accountId: 'acc-1',
         applicationId: '545364944258990091',
         applicationName: 'Test Game',
+        executablePath: 'win64/testgame.exe',
+        locale: 'en-US',
+        timezone: 'Europe/Istanbul',
+        clientSessionId: '11111111-2222-4333-8444-555555555555',
         terminal: false,
       }).success,
     ).toBe(true);
@@ -205,6 +209,24 @@ describe('shared quest completion helpers', () => {
     expect(
       QuestHeartbeatProxyRequestSchema.safeParse({
         applicationId: 'not-a-snowflake',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      QuestHeartbeatProxyRequestSchema.safeParse({
+        locale: 'invalid locale!',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      QuestHeartbeatProxyRequestSchema.safeParse({
+        timezone: 'Bad Timezone/Space',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      QuestHeartbeatProxyRequestSchema.safeParse({
+        clientSessionId: 'not-a-uuid',
       }).success,
     ).toBe(false);
 

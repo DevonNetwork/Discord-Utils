@@ -4,27 +4,27 @@ All routes are served by the backend under `/api/v1`. With the default config th
 
 ## Endpoints
 
-| Method   | Path                                 | Auth    | Description                                                                   |
-| -------- | ------------------------------------ | ------- | ----------------------------------------------------------------------------- |
-| `GET`    | `/health`                            | none    | Service status, version, environment and uptime                               |
-| `GET`    | `/snowflake/:id`                     | none    | Decode a Discord Snowflake ID                                                 |
-| `GET`    | `/auth/discord`                      | none    | Start Discord sign-in                                                         |
-| `GET`    | `/auth/discord/callback`             | none    | Finish sign-in, set the session cookie, redirect                              |
-| `GET`    | `/auth/me`                           | session | Current user and session summary                                              |
-| `POST`   | `/auth/logout`                       | session | End the current session                                                       |
-| `GET`    | `/accounts`                          | session | List connected Discord token accounts (metadata only)                         |
-| `POST`   | `/accounts`                          | session | Verify a user-supplied Discord token and connect the account                  |
-| `POST`   | `/accounts/qr`                       | session | Start a Discord Remote Auth v2 QR session and return the QR URL               |
-| `GET`    | `/accounts/qr/:sessionId`            | session | Poll status and scanned preview for an active QR session                      |
-| `DELETE` | `/accounts/qr/:sessionId`            | session | Cancel an active QR session and close its Discord WebSocket                   |
-| `POST`   | `/accounts/deactivate`               | session | Clear the active token account and return to the main account                 |
-| `POST`   | `/accounts/:id/activate`             | session | Switch the active connected Discord account                                   |
-| `POST`   | `/accounts/:id/local-token`          | session | Issue decrypted token into browser memory for Local Mode (`no-store`)         |
-| `DELETE` | `/accounts/:id`                      | session | Remove a connected Discord account and its encrypted token                    |
-| `GET`    | `/quests`                            | session | Fetch live Discord quests for the active (or specified) account (Server Mode) |
-| `POST`   | `/quests/:questId/complete`          | session | Complete a live quest using the Questify completion flow (Server Mode)        |
-| `POST`   | `/quests/:questId/heartbeat`         | session | Relay a play-quest heartbeat with desktop Electron headers for Local Mode     |
-| `POST`   | `/quests/:questId/achievement-proxy` | session | Relay activity OAuth code to `discordsays.com` for Local Mode achievements    |
+| Method   | Path                                 | Auth    | Description                                                                      |
+| -------- | ------------------------------------ | ------- | -------------------------------------------------------------------------------- |
+| `GET`    | `/health`                            | none    | Service status, version, environment and uptime                                  |
+| `GET`    | `/snowflake/:id`                     | none    | Decode a Discord Snowflake ID                                                    |
+| `GET`    | `/auth/discord`                      | none    | Start Discord sign-in                                                            |
+| `GET`    | `/auth/discord/callback`             | none    | Finish sign-in, set the session cookie, redirect                                 |
+| `GET`    | `/auth/me`                           | session | Current user and session summary                                                 |
+| `POST`   | `/auth/logout`                       | session | End the current session                                                          |
+| `GET`    | `/accounts`                          | session | List connected Discord token accounts (metadata only)                            |
+| `POST`   | `/accounts`                          | session | Save a connected Discord account (accepts browser-verified profile from user IP) |
+| `POST`   | `/accounts/qr`                       | session | Start a Discord Remote Auth v2 QR session and return the QR URL                  |
+| `GET`    | `/accounts/qr/:sessionId`            | session | Poll status and scanned preview for an active QR session                         |
+| `DELETE` | `/accounts/qr/:sessionId`            | session | Cancel an active QR session and close its Discord WebSocket                      |
+| `POST`   | `/accounts/deactivate`               | session | Clear the active token account and return to the main account                    |
+| `POST`   | `/accounts/:id/activate`             | session | Switch the active connected Discord account                                      |
+| `POST`   | `/accounts/:id/local-token`          | session | Issue decrypted token into browser memory for Local Mode (`no-store`)            |
+| `DELETE` | `/accounts/:id`                      | session | Remove a connected Discord account and its encrypted token                       |
+| `GET`    | `/quests`                            | session | Fetch live Discord quests for the active (or specified) account (Server Mode)    |
+| `POST`   | `/quests/:questId/complete`          | session | Complete a live quest using the Questify completion flow (Server Mode)           |
+| `POST`   | `/quests/:questId/heartbeat`         | session | Relay a play-quest heartbeat with desktop Electron headers for Local Mode        |
+| `POST`   | `/quests/:questId/achievement-proxy` | session | Relay activity OAuth code to `discordsays.com` for Local Mode achievements       |
 
 ## Details
 
@@ -62,7 +62,7 @@ Owner-authenticated, rate-limited endpoint returning `{ account, token }` with `
 
 ### `POST /quests/:questId/heartbeat`
 
-Owner-authenticated relay used by Local Mode for play quests (`PLAY_ON_DESKTOP`, `PLAY_ON_XBOX`, `PLAY_ON_PLAYSTATION`, `PLAY_ACTIVITY`). Discord's `/quests/{id}/heartbeat` endpoint requires an `Electron` desktop `User-Agent` header, which browsers cannot set via Fetch (`User-Agent` is a forbidden header name). While Local Mode still fetches quests and enrolls directly from the user's browser IP, each 30-second play heartbeat is relayed through this endpoint using the backend's desktop Electron headers and the account's encrypted token. Returns `{ userStatus }` so the browser updates quest progress in real time.
+Owner-authenticated relay used by Local Mode for play quests (`PLAY_ON_DESKTOP`, `PLAY_ON_XBOX`, `PLAY_ON_PLAYSTATION`, `PLAY_ACTIVITY`). Discord's `/quests/{id}/heartbeat` endpoint requires an `Electron` desktop `User-Agent` header, which browsers cannot set via Fetch (`User-Agent` is a forbidden header name). While Local Mode fetches quests, enrolls, and resolves the game `executablePath` directly from the user's browser IP, each 30-second play heartbeat is relayed through this endpoint with desktop Electron headers and the browser's forwarded `locale`, `timezone`, and `clientSessionId` (so the backend skips `/applications/public` and avoids cross-account session correlation). Returns `{ userStatus }` so the browser updates quest progress in real time.
 
 ### `POST /quests/:questId/achievement-proxy`
 
