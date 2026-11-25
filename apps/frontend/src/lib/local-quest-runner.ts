@@ -1,7 +1,9 @@
 import {
   buildQuestCompletionResponse,
+  filterActiveDiscordQuests,
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_STALL_TIMEOUT_MS,
+  isDiscordQuestExpired,
   MAX_CONSECUTIVE_HEARTBEAT_ERRORS,
   MAX_CONSECUTIVE_VIDEO_BAD_REQUESTS,
   resolveExistingQuestProgress,
@@ -160,7 +162,8 @@ export async function fetchQuestsForMode(
 
   const resolved = await resolveLocalAccountToken(account.id, signal);
   try {
-    const quests = await fetchQuestsLocally(resolved.token, signal);
+    const rawQuests = await fetchQuestsLocally(resolved.token, signal);
+    const quests = filterActiveDiscordQuests(rawQuests, getLocalDiscordServerNowMs());
     return {
       source: 'discord',
       account: resolved.account,
@@ -203,6 +206,15 @@ export async function completeQuestLocally(
     );
   }
 
+  if (quest.user_status?.completed_at) {
+    return buildQuestCompletionResponse(
+      questId,
+      'already_completed',
+      task.type,
+      'This quest is already completed.',
+    );
+  }
+
   if (quest.preview) {
     return buildQuestCompletionResponse(
       questId,
@@ -212,12 +224,12 @@ export async function completeQuestLocally(
     );
   }
 
-  if (quest.user_status?.completed_at) {
+  if (isDiscordQuestExpired(quest, deps.getServerNowMs())) {
     return buildQuestCompletionResponse(
       questId,
-      'already_completed',
+      'failed',
       task.type,
-      'This quest is already completed.',
+      'This quest has expired on Discord and can no longer be completed.',
     );
   }
 
@@ -234,7 +246,7 @@ export async function completeQuestLocally(
       }
     } catch (caught: unknown) {
       const fallbackOptions =
-        caught instanceof DiscordLocalError && caught.isNotFound
+        caught instanceof DiscordLocalError && caught.isNotFound && !caught.isQuestExpired
           ? resolveFallbackQuestEnrollOptions(quest, task)
           : null;
       if (!fallbackOptions) {

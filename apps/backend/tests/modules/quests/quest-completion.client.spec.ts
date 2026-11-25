@@ -1,8 +1,11 @@
-import { BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { AppEnv } from '../../../src/config/env.validation';
-import { QuestCompletionClient } from '../../../src/modules/quests/quest-completion.client';
+import {
+  QuestCompletionClient,
+  QuestExpiredException,
+} from '../../../src/modules/quests/quest-completion.client';
 
 const QUEST_ID = '1553154139435835392';
 const APP_ID = '545364944258990091';
@@ -79,10 +82,16 @@ describe('QuestCompletionClient', () => {
     );
     const client = new QuestCompletionClient();
 
-    await expect(client.enrollQuest(TOKEN, QUEST_ID)).rejects.toThrow(
+    const expiredError = await client.enrollQuest(TOKEN, QUEST_ID).catch((err: unknown) => err);
+    expect(expiredError).toBeInstanceOf(QuestExpiredException);
+    expect(expiredError).toBeInstanceOf(NotFoundException);
+    expect((expiredError as Error).message).toBe(
       'Could not enroll in the quest: This quest has expired on Discord (status 404).',
     );
-    await expect(client.enrollQuest(TOKEN, QUEST_ID)).rejects.toThrow(
+    const unknownError = await client.enrollQuest(TOKEN, QUEST_ID).catch((err: unknown) => err);
+    expect(unknownError).toBeInstanceOf(NotFoundException);
+    expect(unknownError).not.toBeInstanceOf(QuestExpiredException);
+    expect((unknownError as Error).message).toBe(
       'Could not enroll in the quest: Discord reported this quest is unavailable or no longer active (status 404).',
     );
   });

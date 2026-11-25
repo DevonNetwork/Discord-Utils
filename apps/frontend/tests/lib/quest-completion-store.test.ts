@@ -704,6 +704,48 @@ describe('quest-completion-store', () => {
         'Completed all 2 queued quests.',
       );
     });
+
+    it('skips queued quests that expired in cache without calling Discord', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-25T10:00:00.000Z'));
+
+      const expiredQuest = makeSampleQuest(null, 'quest-expired');
+      expiredQuest.config.expires_at = '2026-11-25T09:59:00+00:00';
+      const activeQuest = makeSampleQuest(null, 'quest-active');
+
+      writeCachedLiveQuests('acc-1', {
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T09:30:00.000Z',
+        quests: [expiredQuest, activeQuest],
+      });
+
+      mockCompleteQuest.mockResolvedValueOnce({
+        questId: 'quest-active',
+        status: 'completed',
+        taskType: 'PLAY_ON_DESKTOP',
+        message: 'Completed active quest.',
+      });
+      mockFetchLiveQuests.mockResolvedValue({
+        source: 'discord',
+        account: SAMPLE_ACCOUNT,
+        fetchedAt: '2026-11-25T10:01:00.000Z',
+        quests: [makeSampleQuest('2026-11-25T10:01:00.000Z', 'quest-active')],
+      });
+
+      startCompleteAllQuests('acc-1', ['quest-expired', 'quest-active'], 'server');
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+      expect(mockCompleteQuest).toHaveBeenCalledWith(
+        'quest-active',
+        'acc-1',
+        expect.any(AbortSignal),
+      );
+      expect(hasActiveQueueForAccount(getClientQuestCompletionSnapshot(), 'acc-1')).toBe(false);
+      expect(getClientQuestCompletionSnapshot().lastNotification?.message).toBe(
+        'Complete All finished: 1 completed, 1 skipped or failed.',
+      );
+    });
   });
 
   describe('local-only simulated progress', () => {

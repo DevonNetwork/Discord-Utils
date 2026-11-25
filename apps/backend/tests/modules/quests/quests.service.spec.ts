@@ -107,7 +107,7 @@ describe('QuestsService', () => {
     } as unknown as DiscordAccountClient;
 
     const service = new QuestsService(accountsService, discordClient);
-    const now = new Date('2026-11-23T20:05:00.000Z');
+    const now = new Date('2026-10-20T20:05:00.000Z');
     const result = await service.fetchQuestsForOwner(ownerUserId, undefined, now);
 
     expect(discordClient.fetchAvailableQuests).toHaveBeenCalledWith('decrypted-discord-token');
@@ -117,7 +117,30 @@ describe('QuestsService', () => {
     expect(result.quests[0]?.id).toBe(SAMPLE_LIVE_QUEST.id);
   });
 
-  it('returns every quest supplied by Discord without date filtering', async () => {
+  it('filters out expired uncompleted and preview quests while keeping active and completed quests', async () => {
+    const activeQuest: DiscordQuest = {
+      ...SAMPLE_LIVE_QUEST,
+      id: '1553154139435835393',
+      config: {
+        ...SAMPLE_LIVE_QUEST.config,
+        id: '1553154139435835393',
+        expires_at: '2026-11-30T00:00:00+00:00',
+      },
+    };
+    const expiredCompletedQuest: DiscordQuest = {
+      ...SAMPLE_LIVE_QUEST,
+      id: '1553154139435835394',
+      user_status: {
+        enrolled_at: '2026-10-15T00:00:00+00:00',
+        completed_at: '2026-10-15T00:05:00+00:00',
+      },
+    };
+    const previewQuest: DiscordQuest = {
+      ...activeQuest,
+      id: '1553154139435835395',
+      preview: true,
+    };
+
     const accountsService = {
       resolveDecryptedAccount: vi.fn().mockResolvedValue({
         account: { id: '660000000000000000000001' },
@@ -125,13 +148,19 @@ describe('QuestsService', () => {
       }),
     } as unknown as AccountsService;
     const discordClient = {
-      fetchAvailableQuests: vi.fn().mockResolvedValue([SAMPLE_LIVE_QUEST]),
+      fetchAvailableQuests: vi
+        .fn()
+        .mockResolvedValue([SAMPLE_LIVE_QUEST, activeQuest, expiredCompletedQuest, previewQuest]),
     } as unknown as DiscordAccountClient;
 
     const service = new QuestsService(accountsService, discordClient);
-    const result = await service.fetchQuestsForOwner(new Types.ObjectId());
+    const now = new Date('2026-11-23T20:05:00.000Z');
+    const result = await service.fetchQuestsForOwner(new Types.ObjectId(), undefined, now);
 
     expect(result.source).toBe('discord');
-    expect(result.quests).toEqual([SAMPLE_LIVE_QUEST]);
+    expect(result.quests.map((quest) => quest.id)).toEqual([
+      activeQuest.id,
+      expiredCompletedQuest.id,
+    ]);
   });
 });

@@ -5,9 +5,13 @@ import {
   DiscordQuestRewardType,
   DiscordQuestSchema,
   DiscordQuestsResponseSchema,
+  filterActiveDiscordQuests,
   filterAndSortQuests,
   formatQuestDuration,
   formatQuestEndsLabel,
+  isDiscordQuestCompleted,
+  isDiscordQuestExpired,
+  isQuestExpired,
   normalizeDiscordQuest,
   type DiscordQuest,
 } from './quests';
@@ -465,5 +469,57 @@ describe('Discord quests schemas and normalization helpers', () => {
     expect(formatQuestDuration(60)).toBe('1m');
     expect(formatQuestDuration(142)).toBe('2m 22s');
     expect(formatQuestDuration(900)).toBe('15m');
+  });
+
+  it('detects expired quests and filters out uncompleted expired or preview quests while preserving completed ones', () => {
+    const nowMs = Date.parse('2026-11-20T12:00:00.000Z');
+    expect(isQuestExpired('2026-10-29T00:00:00+00:00', nowMs)).toBe(true);
+    expect(isQuestExpired('2026-11-20T12:00:00.000Z', nowMs)).toBe(true);
+    expect(isQuestExpired('2026-11-25T23:59:00+00:00', nowMs)).toBe(false);
+    expect(isQuestExpired('not-a-timestamp', nowMs)).toBe(false);
+
+    expect(isDiscordQuestExpired(FIREFOX_QUEST, nowMs)).toBe(true);
+    expect(isDiscordQuestExpired(PLAY_QUEST, nowMs)).toBe(false);
+    expect(isDiscordQuestCompleted(FIREFOX_QUEST)).toBe(false);
+
+    const completedExpired: DiscordQuest = {
+      ...FIREFOX_QUEST,
+      id: '1553154139435835399',
+      user_status: {
+        enrolled_at: '2026-10-15T12:00:00+00:00',
+        completed_at: '2026-10-15T12:05:00+00:00',
+      },
+    };
+    const previewQuest: DiscordQuest = {
+      ...DECORATION_QUEST,
+      id: '1559001000000000099',
+      preview: true,
+    };
+
+    expect(isDiscordQuestCompleted(completedExpired)).toBe(true);
+
+    const filteredRaw = filterActiveDiscordQuests(
+      [FIREFOX_QUEST, PLAY_QUEST, completedExpired, previewQuest],
+      nowMs,
+    );
+    expect(filteredRaw.map((quest) => quest.id)).toEqual([PLAY_QUEST.id, completedExpired.id]);
+
+    const normalized = [FIREFOX_QUEST, PLAY_QUEST, completedExpired, previewQuest].map(
+      (quest, index) => normalizeDiscordQuest(quest, index),
+    );
+    const filteredNormalized = filterAndSortQuests(
+      normalized,
+      {
+        rewardCategories: [],
+        taskCategories: [],
+        hideExpiredUncompleted: true,
+        nowMs,
+      },
+      'suggested',
+    );
+    expect(filteredNormalized.map((quest) => quest.id)).toEqual([
+      PLAY_QUEST.id,
+      completedExpired.id,
+    ]);
   });
 });

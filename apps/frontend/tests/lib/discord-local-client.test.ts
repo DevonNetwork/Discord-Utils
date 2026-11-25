@@ -162,6 +162,18 @@ describe('discord-local-client', () => {
       status: 404,
       code: 260017,
       isNotFound: true,
+      isQuestExpired: true,
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ code: 260008, message: 'Unknown Quest' }, { status: 404 }),
+    );
+    await expect(enrollQuestLocally(TOKEN, QUEST_ID)).rejects.toMatchObject({
+      name: 'DiscordLocalError',
+      status: 404,
+      code: 260008,
+      isNotFound: true,
+      isQuestExpired: false,
     });
 
     fetchMock.mockResolvedValueOnce(

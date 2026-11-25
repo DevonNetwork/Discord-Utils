@@ -329,4 +329,42 @@ describe('local-quest-runner', () => {
     });
     expect(previewResult.status).toBe('failed');
   });
+
+  it('skips enrollment when the quest is already expired on Discord server time', async () => {
+    const expiredQuest = makeQuest({ PLAY_ON_DESKTOP: { type: 'PLAY_ON_DESKTOP', target: 900 } });
+    expiredQuest.config.expires_at = '2026-11-23T23:59:00+00:00';
+    const deps = makeDeps({
+      fetchQuests: vi.fn().mockResolvedValue([expiredQuest]),
+    });
+
+    const result = await completeQuestLocally(TOKEN, QUEST_ID, { deps });
+
+    expect(result.status).toBe('failed');
+    expect(result.message).toContain('expired');
+    expect(deps.enrollQuest).not.toHaveBeenCalled();
+  });
+
+  it('does not retry enrollment with fallback options when Discord returns 404 code 260017', async () => {
+    const quest = makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 6 } });
+    quest.targeted_content = [19];
+    quest.traffic_metadata_sealed = 'sealed-xyz';
+
+    const deps = makeDeps({
+      fetchQuests: vi.fn().mockResolvedValue([quest]),
+      enrollQuest: vi
+        .fn()
+        .mockRejectedValueOnce(
+          new DiscordLocalError(
+            'Could not enroll in the quest: This quest has expired on Discord (status 404).',
+            404,
+            260017,
+          ),
+        ),
+    });
+
+    await expect(completeQuestLocally(TOKEN, QUEST_ID, { deps })).rejects.toThrow(
+      'This quest has expired on Discord (status 404).',
+    );
+    expect(deps.enrollQuest).toHaveBeenCalledTimes(1);
+  });
 });

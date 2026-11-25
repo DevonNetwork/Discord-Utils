@@ -55,6 +55,10 @@ export class DiscordLocalError extends Error {
     return this.status === 404;
   }
 
+  get isQuestExpired(): boolean {
+    return this.status === 404 && this.code === DISCORD_ERROR_QUEST_EXPIRED;
+  }
+
   get isRateLimited(): boolean {
     return this.status === 429;
   }

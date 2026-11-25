@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   DiscordQuestSchema,
   DiscordQuestUserStatusSchema,
+  isDiscordQuestCompleted,
   resolveQuestTaskType,
   type DiscordQuest,
   type DiscordQuestUserStatus,
@@ -109,6 +110,7 @@ export interface ParsedDiscordQuestsPayload {
 
 const RawQuestsEnvelopeSchema = z.object({
   quests: z.array(z.unknown()),
+  excluded_quests: z.array(z.unknown()).nullable().optional(),
 });
 
 const QUEST_TASK_PRIORITY: Record<string, number> = {
@@ -252,12 +254,22 @@ export function parseDiscordQuestsPayload(payload: unknown): ParsedDiscordQuests
     return null;
   }
 
+  const excludedIds = new Set<string>();
+  for (const entry of envelope.data.excluded_quests ?? []) {
+    if (isRecord(entry) && typeof entry.id === 'string' && entry.id.trim().length > 0) {
+      excludedIds.add(entry.id.trim());
+    }
+  }
+
   const quests: DiscordQuest[] = [];
   const skippedIssues: string[] = [];
 
   for (const [index, entry] of envelope.data.quests.entries()) {
     const parsed = DiscordQuestSchema.safeParse(entry);
     if (parsed.success) {
+      if (excludedIds.has(parsed.data.id) && !isDiscordQuestCompleted(parsed.data)) {
+        continue;
+      }
       quests.push(parsed.data);
     } else {
       const issueSummary = parsed.error.issues

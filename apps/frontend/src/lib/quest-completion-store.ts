@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import {
+  filterActiveDiscordQuests,
+  isDiscordQuestCompleted,
+  isDiscordQuestExpired,
   MAX_CONSECUTIVE_QUEUE_FAILURES,
   normalizeDiscordQuest,
   QUEST_COMPLETE_ALL_DELAY_MS,
@@ -9,7 +12,11 @@ import {
   type QuestExecutionMode,
 } from '@discord-utils/shared';
 import { ApiClientError, completeQuest, fetchLiveQuests } from '@/lib/api-client';
-import { DiscordLocalError, fetchQuestsLocally } from '@/lib/discord-local-client';
+import {
+  DiscordLocalError,
+  fetchQuestsLocally,
+  getLocalDiscordServerNowMs,
+} from '@/lib/discord-local-client';
 import { completeQuestLocally } from '@/lib/local-quest-runner';
 import { clearCachedLocalToken, resolveLocalAccountToken } from '@/lib/local-token-store';
 import {
@@ -412,7 +419,21 @@ function isQuestAlreadyDoneInCache(accountId: string, questId: string): boolean 
   }
   const cached = readCachedLiveQuests(accountId);
   const quest = cached?.quests.find((entry) => entry.id === questId);
-  return Boolean(quest?.user_status?.completed_at || quest?.user_status?.claimed_at);
+  return Boolean(quest && isDiscordQuestCompleted(quest));
+}
+
+function isQuestExpiredInCache(
+  accountId: string,
+  questId: string,
+  mode: QuestExecutionMode,
+): boolean {
+  const cached = readCachedLiveQuests(accountId);
+  const quest = cached?.quests.find((entry) => entry.id === questId);
+  if (!quest || isDiscordQuestCompleted(quest)) {
+    return false;
+  }
+  const nowMs = mode === 'local' ? getLocalDiscordServerNowMs() : Date.now();
+  return isDiscordQuestExpired(quest, nowMs);
 }
 
 export function getServerQuestCompletionSnapshot(): QuestCompletionStoreSnapshot {
@@ -676,7 +697,8 @@ async function refreshAccountQuestsCache(
   try {
     if (mode === 'local') {
       const resolved = await resolveLocalAccountToken(accountId);
-      const quests = await fetchQuestsLocally(resolved.token);
+      const rawQuests = await fetchQuestsLocally(resolved.token);
+      const quests = filterActiveDiscordQuests(rawQuests, getLocalDiscordServerNowMs());
       writeCachedLiveQuests(accountId, {
         account: resolved.account,
         fetchedAt: new Date().toISOString(),
@@ -690,12 +712,13 @@ async function refreshAccountQuestsCache(
 
     const response = await fetchLiveQuests(accountId);
     if (response.source === 'discord' && response.account) {
+      const quests = filterActiveDiscordQuests(response.quests);
       writeCachedLiveQuests(accountId, {
         account: response.account,
         fetchedAt: response.fetchedAt,
-        quests: response.quests,
+        quests,
       });
-      const normalized = response.quests.map((quest, index) => normalizeDiscordQuest(quest, index));
+      const normalized = quests.map((quest, index) => normalizeDiscordQuest(quest, index));
       reconcileCompletedQuests(accountId, normalized);
       syncSimulatedProgressFromQuests(accountId, normalized);
     }
@@ -817,6 +840,18 @@ async function runCompleteAllQueue(
       if (isQuestAlreadyDoneInCache(accountId, questId)) {
         runtime.completedCount += 1;
         runtime.consecutiveFailures = 0;
+        emitSnapshot();
+        continue;
+      }
+
+      if (isQuestExpiredInCache(accountId, questId, mode)) {
+        runtime.failedCount += 1;
+        pushNotification(
+          accountId,
+          questId,
+          'Skipped a queued quest because it expired on Discord.',
+          false,
+        );
         emitSnapshot();
         continue;
       }

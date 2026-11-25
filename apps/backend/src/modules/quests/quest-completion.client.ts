@@ -46,6 +46,12 @@ const REQUEST_TIMEOUT_MS = 30_000;
 export type EnrollQuestOptions = QuestEnrollOptions;
 
 /**
+ * Thrown when Discord responds with HTTP 404 and error code 260017
+ * (`DISCORD_ERROR_QUEST_EXPIRED`), indicating the quest is no longer active.
+ */
+export class QuestExpiredException extends NotFoundException {}
+
+/**
  * Low-level Discord HTTP calls used to complete quests. The endpoints, request
  * bodies and activity-app proxy flow mirror the Equicord Questify plugin:
  * enrol, report video timestamps, send play heartbeats, and for achievement
@@ -409,7 +415,7 @@ export class QuestCompletionClient {
       }
       if (isDiscord && response.status === 404) {
         if (errorDetail.code === DISCORD_ERROR_QUEST_EXPIRED) {
-          throw new NotFoundException(
+          throw new QuestExpiredException(
             `Could not ${action}: This quest has expired on Discord (status 404).`,
           );
         }

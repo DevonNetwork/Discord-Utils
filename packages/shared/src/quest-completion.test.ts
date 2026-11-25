@@ -135,12 +135,18 @@ describe('shared quest completion helpers', () => {
     });
   });
 
-  it('parses Discord quests payloads while skipping malformed entries', () => {
+  it('parses Discord quests payloads while skipping malformed and excluded uncompleted entries', () => {
     const valid = makeQuest();
-    const parsed = parseDiscordQuestsPayload({
-      quests: [valid, { broken: true }],
+    const excludedUncompleted = makeQuest({ id: '1553154139435835393' });
+    const excludedCompleted = makeQuest({
+      id: '1553154139435835394',
+      user_status: { completed_at: '2026-11-24T00:00:00Z' },
     });
-    expect(parsed?.quests).toHaveLength(1);
+    const parsed = parseDiscordQuestsPayload({
+      quests: [valid, excludedUncompleted, excludedCompleted, { broken: true }],
+      excluded_quests: [{ id: excludedUncompleted.id }, { id: excludedCompleted.id }, 'ignored'],
+    });
+    expect(parsed?.quests.map((quest) => quest.id)).toEqual([valid.id, excludedCompleted.id]);
     expect(parsed?.skippedIssues).toHaveLength(1);
     expect(parseDiscordQuestsPayload({ invalid: true })).toBeNull();
   });

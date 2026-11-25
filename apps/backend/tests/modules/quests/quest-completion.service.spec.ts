@@ -4,7 +4,10 @@ import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountsService } from '../../../src/modules/accounts/accounts.service';
 import type { DiscordAccountClient } from '../../../src/modules/accounts/discord-account.client';
-import type { QuestCompletionClient } from '../../../src/modules/quests/quest-completion.client';
+import {
+  QuestExpiredException,
+  type QuestCompletionClient,
+} from '../../../src/modules/quests/quest-completion.client';
 import { QuestCompletionService } from '../../../src/modules/quests/quest-completion.service';
 
 const QUEST_ID = '1553154139435835392';
@@ -264,6 +267,35 @@ describe('QuestCompletionService', () => {
     expect(result.status).toBe('failed');
     expect(result.message).toContain('preview');
     expect(completionClient.enrollQuest).not.toHaveBeenCalled();
+  });
+
+  it('skips enrollment when the quest has already expired on Discord server time', async () => {
+    const expiredQuest = makeQuest({ PLAY_ON_DESKTOP: { type: 'PLAY_ON_DESKTOP', target: 900 } });
+    expiredQuest.config.expires_at = '2026-11-23T23:59:59+00:00';
+    setQuest(expiredQuest);
+
+    const result = await service.completeQuestForOwner(OWNER_ID, QUEST_ID);
+
+    expect(result.status).toBe('failed');
+    expect(result.message).toContain('expired');
+    expect(completionClient.enrollQuest).not.toHaveBeenCalled();
+  });
+
+  it('does not retry enrollment with fallback options when Discord returns QuestExpiredException', async () => {
+    const targetedQuest = makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 6 } });
+    targetedQuest.targeted_content = [24];
+    targetedQuest.traffic_metadata_sealed = 'sealed-token';
+    setQuest(targetedQuest);
+    vi.mocked(completionClient.enrollQuest).mockRejectedValueOnce(
+      new QuestExpiredException(
+        'Could not enroll in the quest: This quest has expired on Discord (status 404).',
+      ),
+    );
+
+    await expect(service.completeQuestForOwner(OWNER_ID, QUEST_ID)).rejects.toThrow(
+      QuestExpiredException,
+    );
+    expect(completionClient.enrollQuest).toHaveBeenCalledTimes(1);
   });
 
   it('resumes already-enrolled video quests from their existing Discord progress', async () => {

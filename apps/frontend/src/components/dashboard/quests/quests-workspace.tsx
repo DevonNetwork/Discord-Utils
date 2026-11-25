@@ -17,7 +17,7 @@ import {
 } from '@discord-utils/shared';
 import { AddAccountGlyph, CloseCrossGlyph } from '@/components/icons/nav-icons';
 import { ApiClientError } from '@/lib/api-client';
-import { DiscordLocalError } from '@/lib/discord-local-client';
+import { DiscordLocalError, getLocalDiscordServerNowMs } from '@/lib/discord-local-client';
 import { useExecutionMode, writeExecutionMode } from '@/lib/execution-mode-storage';
 import { fetchQuestsForMode } from '@/lib/local-quest-runner';
 import { clearAllCachedLocalTokens } from '@/lib/local-token-store';
@@ -39,8 +39,10 @@ import type { SimulatedQuestProgressEntry } from '@/lib/quest-simulated-progress
 import {
   getClientQuestPreferencesSnapshot,
   getClientQuestsCacheSnapshot,
+  getFreshCachedQuestsFromStore,
   getServerQuestPreferencesSnapshot,
   getServerQuestsCacheSnapshot,
+  QUESTS_CACHE_TTL_MS,
   readCachedLiveQuests,
   subscribeQuestPreferences,
   subscribeQuestsCache,
@@ -110,6 +112,7 @@ export function QuestsWorkspace() {
   const [forceRefresh, setForceRefresh] = useState<ForceRefreshRequest | null>(null);
   const [fetchError, setFetchError] = useState<QuestsFetchError | null>(null);
   const [previewStaticAccountId, setPreviewStaticAccountId] = useState<string | null>(null);
+  const [expiryTickMs, setExpiryTickMs] = useState<number>(() => Date.now());
 
   const activeAccountSummary = useMemo<ConnectedAccountSummary | null>(() => {
     if (!activeConnectedAccount) {
@@ -126,7 +129,19 @@ export function QuestsWorkspace() {
     };
   }, [activeConnectedAccount]);
 
-  const cachedEntry = activeAccountSummary ? (questsCache[activeAccountSummary.id] ?? null) : null;
+  const cachedEntry = useMemo(() => {
+    if (!activeAccountSummary) {
+      return null;
+    }
+    const rawEntry = questsCache[activeAccountSummary.id];
+    if (!rawEntry) {
+      return null;
+    }
+    const checkNowMs = Math.max(expiryTickMs, rawEntry.cachedAt);
+    return getFreshCachedQuestsFromStore(questsCache, activeAccountSummary.id, checkNowMs);
+  }, [activeAccountSummary, expiryTickMs, questsCache]);
+
+  const hasFreshCache = cachedEntry !== null;
 
   const normalizedCachedQuests = useMemo<readonly NormalizedQuest[] | null>(() => {
     if (!cachedEntry) {
@@ -212,7 +227,7 @@ export function QuestsWorkspace() {
     return () => {
       controller.abort();
     };
-  }, [activeAccountSummary, executionMode, forceRefresh, isLoadingAccounts]);
+  }, [activeAccountSummary, executionMode, forceRefresh, hasFreshCache, isLoadingAccounts]);
 
   const hasActiveCompletionForAccount = Boolean(
     activeAccountSummary && hasCompletingQuestsForAccount(completionState, activeAccountSummary.id),
@@ -304,15 +319,58 @@ export function QuestsWorkspace() {
     return sourceQuests.find((quest) => quest.id === selectedQuestId) ?? null;
   }, [selectedQuestId, sourceQuests]);
 
-  const filterCriteria = useMemo<QuestFilterCriteria>(
-    () => ({
+  const isLiveQuestsView = loadState.status === 'live' && !previewStaticFallback;
+
+  useEffect(() => {
+    if (!isLiveQuestsView || !cachedEntry) {
+      return;
+    }
+
+    const nowMs = executionMode === 'local' ? getLocalDiscordServerNowMs() : Date.now();
+    let nextBoundaryMs = cachedEntry.cachedAt + QUESTS_CACHE_TTL_MS;
+
+    for (const quest of loadState.quests) {
+      if (quest.isCompleted || quest.isClaimed || quest.isPreview) {
+        continue;
+      }
+      const expiresAtMs = Date.parse(quest.expiresAt);
+      if (Number.isFinite(expiresAtMs) && expiresAtMs > nowMs && expiresAtMs < nextBoundaryMs) {
+        nextBoundaryMs = expiresAtMs;
+      }
+    }
+
+    const MAX_TIMER_MS = 24 * 60 * 60 * 1000;
+    const delayMs = Math.min(MAX_TIMER_MS, Math.max(1_000, nextBoundaryMs - nowMs + 500));
+    const timerId = window.setTimeout(() => {
+      setExpiryTickMs(executionMode === 'local' ? getLocalDiscordServerNowMs() : Date.now());
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [cachedEntry, executionMode, isLiveQuestsView, loadState]);
+
+  const filterCriteria = useMemo<QuestFilterCriteria>(() => {
+    const liveNowMs =
+      isLiveQuestsView && cachedEntry ? Math.max(expiryTickMs, cachedEntry.cachedAt) : undefined;
+
+    return {
       rewardCategories: preferences.rewardFilters,
       taskCategories: preferences.taskFilters,
       hideActivityQuests: preferences.hideActivityQuests,
+      hideExpiredUncompleted: isLiveQuestsView,
+      nowMs: liveNowMs,
       hiddenIds,
-    }),
-    [preferences.rewardFilters, preferences.taskFilters, preferences.hideActivityQuests, hiddenIds],
-  );
+    };
+  }, [
+    cachedEntry,
+    expiryTickMs,
+    hiddenIds,
+    isLiveQuestsView,
+    preferences.hideActivityQuests,
+    preferences.rewardFilters,
+    preferences.taskFilters,
+  ]);
 
   const visibleQuests = useMemo(
     () => filterAndSortQuests(sourceQuests, filterCriteria, preferences.sortBy),

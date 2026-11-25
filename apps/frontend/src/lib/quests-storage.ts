@@ -46,6 +46,7 @@ const preferencesListeners = new Set<() => void>();
 
 let cachedQuestsRaw: string | null | undefined;
 let cachedQuestsSnapshot: CachedQuestsStore = EMPTY_QUESTS_CACHE;
+let cachedQuestsPrunedAtMs: number | undefined;
 
 let cachedPrefsRaw: string | null | undefined;
 let cachedPrefsSnapshot: PersistedQuestPreferences = DEFAULT_QUEST_PREFERENCES;
@@ -153,7 +154,21 @@ export function getServerQuestsCacheSnapshot(): CachedQuestsStore {
   return EMPTY_QUESTS_CACHE;
 }
 
-export function getClientQuestsCacheSnapshot(): CachedQuestsStore {
+function pruneExpiredCachedEntries(store: CachedQuestsStore, nowMs: number): CachedQuestsStore {
+  const nextStore: Record<string, CachedQuestsEntry> = {};
+  let kept = 0;
+
+  for (const [accountId, entry] of Object.entries(store)) {
+    if (isCachedQuestsEntryFresh(entry, nowMs)) {
+      nextStore[accountId] = entry;
+      kept += 1;
+    }
+  }
+
+  return kept === 0 ? EMPTY_QUESTS_CACHE : nextStore;
+}
+
+export function getClientQuestsCacheSnapshot(nowMs: number = Date.now()): CachedQuestsStore {
   if (typeof window === 'undefined') {
     return EMPTY_QUESTS_CACHE;
   }
@@ -161,10 +176,24 @@ export function getClientQuestsCacheSnapshot(): CachedQuestsStore {
   try {
     const raw = window.localStorage.getItem(QUESTS_CACHE_STORAGE_KEY);
     if (raw === cachedQuestsRaw) {
+      if (cachedQuestsPrunedAtMs !== undefined && nowMs < cachedQuestsPrunedAtMs) {
+        cachedQuestsSnapshot = parseQuestsCacheStore(raw, nowMs);
+        cachedQuestsPrunedAtMs = nowMs;
+        return cachedQuestsSnapshot;
+      }
+      const hasExpired = Object.values(cachedQuestsSnapshot).some(
+        (entry) => !isCachedQuestsEntryFresh(entry, nowMs),
+      );
+      if (!hasExpired) {
+        return cachedQuestsSnapshot;
+      }
+      cachedQuestsSnapshot = pruneExpiredCachedEntries(cachedQuestsSnapshot, nowMs);
+      cachedQuestsPrunedAtMs = nowMs;
       return cachedQuestsSnapshot;
     }
     cachedQuestsRaw = raw;
-    cachedQuestsSnapshot = parseQuestsCacheStore(raw, Date.now());
+    cachedQuestsSnapshot = parseQuestsCacheStore(raw, nowMs);
+    cachedQuestsPrunedAtMs = nowMs;
     return cachedQuestsSnapshot;
   } catch {
     return EMPTY_QUESTS_CACHE;
@@ -175,7 +204,7 @@ export function readCachedLiveQuests(
   accountId: string,
   nowMs: number = Date.now(),
 ): CachedQuestsEntry | null {
-  return getFreshCachedQuestsFromStore(getClientQuestsCacheSnapshot(), accountId, nowMs);
+  return getFreshCachedQuestsFromStore(getClientQuestsCacheSnapshot(nowMs), accountId, nowMs);
 }
 
 export function writeCachedLiveQuests(
@@ -184,10 +213,11 @@ export function writeCachedLiveQuests(
     account: ConnectedAccountSummary;
     fetchedAt: string;
     quests: readonly DiscordQuest[];
+    cachedAt?: number;
   },
   nowMs: number = Date.now(),
 ): void {
-  const existing = getClientQuestsCacheSnapshot();
+  const existing = getClientQuestsCacheSnapshot(nowMs);
   const nextStore: Record<string, CachedQuestsEntry> = {};
 
   for (const [key, entry] of Object.entries(existing)) {
@@ -197,7 +227,7 @@ export function writeCachedLiveQuests(
   }
 
   nextStore[accountId] = {
-    cachedAt: nowMs,
+    cachedAt: payload.cachedAt ?? nowMs,
     account: payload.account,
     fetchedAt: payload.fetchedAt,
     quests: [...payload.quests],
@@ -206,6 +236,7 @@ export function writeCachedLiveQuests(
   const serialized = JSON.stringify(nextStore);
   cachedQuestsRaw = serialized;
   cachedQuestsSnapshot = nextStore;
+  cachedQuestsPrunedAtMs = nowMs;
 
   if (typeof window !== 'undefined') {
     try {
@@ -226,7 +257,11 @@ export function patchCachedQuestUserStatus(
   userStatus: DiscordQuestUserStatus,
   nowMs: number = Date.now(),
 ): void {
-  const existing = getFreshCachedQuestsFromStore(getClientQuestsCacheSnapshot(), accountId, nowMs);
+  const existing = getFreshCachedQuestsFromStore(
+    getClientQuestsCacheSnapshot(nowMs),
+    accountId,
+    nowMs,
+  );
   if (!existing) {
     return;
   }
@@ -255,7 +290,8 @@ export function patchCachedQuestUserStatus(
     accountId,
     {
       account: existing.account,
-      fetchedAt: new Date(nowMs).toISOString(),
+      fetchedAt: existing.fetchedAt,
+      cachedAt: existing.cachedAt,
       quests: updatedQuests,
     },
     nowMs,
@@ -266,6 +302,7 @@ export function clearCachedLiveQuests(accountId?: string): void {
   if (!accountId) {
     cachedQuestsRaw = null;
     cachedQuestsSnapshot = EMPTY_QUESTS_CACHE;
+    cachedQuestsPrunedAtMs = undefined;
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.removeItem(QUESTS_CACHE_STORAGE_KEY);
@@ -274,7 +311,17 @@ export function clearCachedLiveQuests(accountId?: string): void {
       }
     }
   } else {
-    const existing = getClientQuestsCacheSnapshot();
+    const raw =
+      typeof window !== 'undefined'
+        ? (() => {
+            try {
+              return window.localStorage.getItem(QUESTS_CACHE_STORAGE_KEY);
+            } catch {
+              return null;
+            }
+          })()
+        : null;
+    const existing = raw !== null ? parseQuestsCacheStore(raw) : cachedQuestsSnapshot;
     if (!(accountId in existing)) {
       return;
     }
@@ -287,6 +334,7 @@ export function clearCachedLiveQuests(accountId?: string): void {
     const serialized = JSON.stringify(nextStore);
     cachedQuestsRaw = serialized;
     cachedQuestsSnapshot = nextStore;
+    cachedQuestsPrunedAtMs = undefined;
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.setItem(QUESTS_CACHE_STORAGE_KEY, serialized);

@@ -11,6 +11,7 @@ import {
   buildQuestCompletionResponse,
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_STALL_TIMEOUT_MS,
+  isDiscordQuestExpired,
   MAX_CONSECUTIVE_HEARTBEAT_ERRORS,
   MAX_CONSECUTIVE_VIDEO_BAD_REQUESTS,
   resolveExistingQuestProgress,
@@ -34,7 +35,7 @@ import type { AppEnv } from '../../config/env.validation';
 import { AccountsService } from '../accounts/accounts.service';
 import { DiscordAccountClient } from '../accounts/discord-account.client';
 import { getDiscordServerNowMs } from '../accounts/discord-desktop-headers';
-import { QuestCompletionClient } from './quest-completion.client';
+import { QuestCompletionClient, QuestExpiredException } from './quest-completion.client';
 
 /**
  * Completes a quest with the same flow as the Equicord Questify plugin: ensure
@@ -92,6 +93,15 @@ export class QuestCompletionService {
       );
     }
 
+    if (quest.user_status?.completed_at) {
+      return buildQuestCompletionResponse(
+        questId,
+        'already_completed',
+        task.type,
+        'This quest is already completed.',
+      );
+    }
+
     if (quest.preview) {
       return buildQuestCompletionResponse(
         questId,
@@ -101,12 +111,12 @@ export class QuestCompletionService {
       );
     }
 
-    if (quest.user_status?.completed_at) {
+    if (isDiscordQuestExpired(quest, this.getServerNowMs())) {
       return buildQuestCompletionResponse(
         questId,
-        'already_completed',
+        'failed',
         task.type,
-        'This quest is already completed.',
+        'This quest has expired on Discord and can no longer be completed.',
       );
     }
 
@@ -127,7 +137,7 @@ export class QuestCompletionService {
           currentStatus;
       } catch (error: unknown) {
         const fallbackOptions =
-          error instanceof NotFoundException
+          error instanceof NotFoundException && !(error instanceof QuestExpiredException)
             ? resolveFallbackQuestEnrollOptions(quest, task)
             : null;
         if (!fallbackOptions) {

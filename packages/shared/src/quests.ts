@@ -265,6 +265,7 @@ export interface NormalizedQuest {
   isEnrolled: boolean;
   isCompleted: boolean;
   isClaimed: boolean;
+  isPreview: boolean;
   suggestedRank: number;
 }
 
@@ -272,7 +273,58 @@ export interface QuestFilterCriteria {
   rewardCategories: readonly QuestRewardCategory[];
   taskCategories: readonly QuestTaskCategory[];
   hideActivityQuests?: boolean;
+  hideExpiredUncompleted?: boolean;
+  nowMs?: number;
   hiddenIds?: ReadonlySet<string>;
+}
+
+/**
+ * Returns true when an ISO expiration timestamp is valid and has elapsed at or
+ * before `nowMs`. Invalid timestamps return false so malformed metadata never
+ * hides a quest unexpectedly.
+ */
+export function isQuestExpired(expiresAt: string, nowMs: number = Date.now()): boolean {
+  const expiresAtMs = Date.parse(expiresAt);
+  return Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs;
+}
+
+/**
+ * Returns true when the user has already completed or claimed a Discord quest.
+ */
+export function isDiscordQuestCompleted(quest: Pick<DiscordQuest, 'user_status'>): boolean {
+  return Boolean(quest.user_status?.completed_at || quest.user_status?.claimed_at);
+}
+
+/**
+ * Returns true when a raw Discord quest's `config.expires_at` has elapsed at or
+ * before `nowMs`.
+ */
+export function isDiscordQuestExpired(
+  quest: Pick<DiscordQuest, 'config'>,
+  nowMs: number = Date.now(),
+): boolean {
+  return isQuestExpired(quest.config.expires_at, nowMs);
+}
+
+/**
+ * Filters raw Discord `/quests/@me` quests to exclude uncompleted quests that
+ * have already expired or are still in preview and therefore cannot be enrolled
+ * in. Completed and claimed quests are retained so they remain visible in the
+ * Completed Quests section.
+ */
+export function filterActiveDiscordQuests(
+  quests: readonly DiscordQuest[],
+  nowMs: number = Date.now(),
+): DiscordQuest[] {
+  return quests.filter((quest) => {
+    if (isDiscordQuestCompleted(quest)) {
+      return true;
+    }
+    if (quest.preview) {
+      return false;
+    }
+    return !isDiscordQuestExpired(quest, nowMs);
+  });
 }
 
 /**
@@ -619,6 +671,7 @@ export function normalizeDiscordQuest(quest: DiscordQuest, suggestedRank = 0): N
     isEnrolled,
     isCompleted,
     isClaimed,
+    isPreview: Boolean(quest.preview),
     suggestedRank,
   };
 }
@@ -651,6 +704,15 @@ export function filterAndSortQuests(
 ): NormalizedQuest[] {
   const filtered = quests.filter((quest) => {
     if (criteria.hiddenIds?.has(quest.id)) {
+      return false;
+    }
+
+    if (
+      criteria.hideExpiredUncompleted &&
+      !quest.isCompleted &&
+      !quest.isClaimed &&
+      (quest.isPreview || isQuestExpired(quest.expiresAt, criteria.nowMs))
+    ) {
       return false;
     }
 
