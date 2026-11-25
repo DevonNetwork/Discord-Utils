@@ -40,10 +40,10 @@ Run these from the repo root.
 
 ### Frontend (`apps/frontend/.env.local`)
 
-| Variable               | Default                        | Notes                                                                        |
-| ---------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_API_URL`  | `http://localhost:4000/api/v1` | Public. Never put secrets here                                               |
-| `BACKEND_INTERNAL_URL` | unset                          | Optional build-time origin (e.g. `http://127.0.0.1:4000`) for `/api/*` proxy |
+| Variable               | Default                        | Notes                                                                                        |
+| ---------------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`  | `http://localhost:4000/api/v1` | Public. Never put secrets here                                                               |
+| `BACKEND_INTERNAL_URL` | unset                          | Optional build-time origin (e.g. `http://127.0.0.1:4000`) for `/api/*` proxy                 |
 
 ### Backend (`apps/backend/.env`)
 

@@ -10,6 +10,7 @@ import { validateEnv, type AppEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BadgesModule } from './modules/badges/badges.module';
 import { HealthModule } from './modules/health/health.module';
 import { QuestsModule } from './modules/quests/quests.module';
 import { RemoteAuthModule } from './modules/remote-auth/remote-auth.module';
@@ -37,6 +38,7 @@ import { SnowflakeModule } from './modules/snowflake/snowflake.module';
     AccountsModule,
     RemoteAuthModule,
     QuestsModule,
+    BadgesModule,
     HealthModule,
     SnowflakeModule,
   ],

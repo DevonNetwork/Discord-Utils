@@ -57,7 +57,7 @@ export function SnowflakeInspector() {
     : '';
 
   return (
-    <div className="rounded-xl border border-[#3b3440] bg-[#111111] p-6 sm:p-7">
+    <div className="rounded-xl bg-[#111111] p-6 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label htmlFor="discord-id-input" className="text-sm font-medium text-white">
           Discord ID
@@ -79,7 +79,7 @@ export function SnowflakeInspector() {
         value={input}
         onChange={(event) => setInput(event.target.value)}
         placeholder="Paste a user, server, or message ID"
-        className="mt-3 w-full rounded-lg border border-[#3b3440] bg-[#16171d] px-4 py-3 font-mono text-sm text-white placeholder-[#867e8e] outline-none transition focus:border-[#b39aff]"
+        className="mt-3 h-11 w-full rounded-lg bg-[#19191d] px-4 font-mono text-sm text-white placeholder-[#867e8e] outline-none transition focus:bg-[#1e1e23]"
       />
 
       {result.error ? (
@@ -89,7 +89,7 @@ export function SnowflakeInspector() {
       ) : null}
 
       {result.decoded ? (
-        <div className="mt-5 divide-y divide-[#2e2e32] rounded-lg border border-[#2e2e32] bg-[#16171d]">
+        <div className="mt-5 divide-y divide-[#2e2e32] rounded-lg bg-[#16171d]">
           <ResultRow
             label="Created on"
             value={readableDate}
@@ -140,7 +140,7 @@ function ResultRow({ label, value, mono = false, copied, onCopy }: ResultRowProp
       <button
         type="button"
         onClick={onCopy}
-        className="shrink-0 rounded-md border border-[#3b3440] px-2.5 py-1 font-mono text-xs text-[#d4d0dc] transition hover:border-white hover:text-white active:scale-[0.98]"
+        className="shrink-0 rounded-md px-2.5 py-1 font-mono text-xs text-[#d4d0dc] transition hover:text-white active:scale-[0.98]"
       >
         {copied ? 'Copied' : 'Copy'}
       </button>

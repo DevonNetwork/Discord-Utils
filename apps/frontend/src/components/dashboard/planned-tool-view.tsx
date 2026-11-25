@@ -17,9 +17,9 @@ export function PlannedToolView({ tool }: PlannedToolViewProps) {
         <p className="max-w-2xl text-sm text-[#867e8e]">{tool.summary}</p>
       </header>
 
-      <section className="rounded-xl border border-white/[0.08] bg-[#121318] p-6 sm:p-8">
+      <section className="rounded-xl bg-[#121318] p-6 sm:p-8">
         <div className="max-w-lg space-y-5">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.09] bg-[#1a1b22] text-[#cbb8ff]">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#1a1b22] text-[#cbb8ff]">
             <Icon className="h-5 w-5" />
           </span>
 
@@ -34,13 +34,13 @@ export function PlannedToolView({ tool }: PlannedToolViewProps) {
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <Link
               href="/dashboard/snowflake"
-              className="rounded-lg border border-white/[0.12] bg-[#1c1d26] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:border-white/25 hover:bg-[#23242f]"
+              className="rounded-lg bg-[#1c1d26] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#23242f]"
             >
               Open Snowflake ID
             </Link>
             <Link
               href="/dashboard/timestamps"
-              className="rounded-lg border border-white/[0.09] px-3.5 py-2 text-xs font-medium text-[#c8c3d4] transition-colors hover:border-white/20 hover:text-white"
+              className="rounded-lg px-3.5 py-2 text-xs font-medium text-[#c8c3d4] transition-colors hover:text-white"
             >
               Open Timestamps
             </Link>

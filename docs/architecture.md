@@ -36,7 +36,7 @@ Discord-Utils/
 │       │   ├── config/           # Zod env validation at startup
 │       │   ├── database/         # Mongoose connection
 │       │   ├── common/           # exception filter, logging interceptor
-│       │   └── modules/          # auth, accounts, remote-auth, quests, users, sessions, oauth, health, snowflake
+│       │   └── modules/          # auth, accounts, remote-auth, quests, badges, users, sessions, oauth, health, snowflake
 │       └── tests/                # unit specs mirroring src/
 ├── packages/
 │   └── shared/                   # Zod schemas, DTOs, pure helpers
@@ -82,13 +82,20 @@ Sign-in uses Discord's OAuth2 authorization code flow.
 2. `GET /auth/discord/callback` verifies the state, exchanges the code, and stores the result.
 3. A random session ID is set as an HTTP-only cookie.
 
-Three MongoDB collections back this:
+Core auth collections:
 
 | Collection | Holds                                                                                  |
 | ---------- | -------------------------------------------------------------------------------------- |
 | `users`    | Discord profile data for each person who has signed in                                 |
 | `oauth`    | Discord access and refresh tokens, encrypted with AES-256-GCM                          |
 | `sessions` | One row per login. Logging out flips `isActive` to `false` instead of deleting the row |
+
+Badge progress is stored separately per connected Discord account:
+
+| Collection                  | Holds                                                                    |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `account_quest_completions` | Unique `(connectedAccountId, questId)` rows for completed Discord Quests |
+| `user_badge_unlocks`        | Level (and future) badge unlocks awarded from quest milestones or sync   |
 
 ## Design decisions
 

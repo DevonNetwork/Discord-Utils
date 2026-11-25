@@ -7,6 +7,7 @@ import {
   ArrowDown2,
   ArrowUp2,
   Clock,
+  DocumentUpload,
   ExportSquare,
   Gallery,
   Link21,
@@ -23,8 +24,12 @@ import {
   buildComponentsV2Payload,
   COMPONENTS_V2_MAX_COMPONENTS,
   countV2Components,
+  createEmptyEmbedDraft,
+  createEmptyLinkButton,
   EMBED_LIMITS,
   isHttpUrl,
+  isMediaUrl,
+  MEDIA_GALLERY_ITEM_LIMIT,
   MESSAGE_CONTENT_LIMIT,
   validateClassicEmbed,
   validateComponentsV2,
@@ -36,12 +41,16 @@ import {
 } from '@/lib/discord-payloads';
 import { ChatFrame, ChatMessage, CLOCK_FORMAT, useNow } from '@/components/landing/discord-chat';
 import { DiscordMarkdown } from '@/components/landing/discord-markdown-view';
+import { DiscordTextEditor } from '@/components/ui/discord-text-editor';
 import {
   BOT_AUTHOR,
   JsonPanel,
   ToggleChip,
   ValidationStatus,
 } from '@/components/landing/builders/builder-ui';
+import { ColorField } from '@/components/dashboard/embed-builder/color-field';
+import { DiscordEmojiPreview, EmojiField } from '@/components/dashboard/embed-builder/emoji-field';
+import { ImageField } from '@/components/dashboard/embed-builder/image-field';
 
 type EmbedMode = 'classic' | 'v2';
 
@@ -57,6 +66,7 @@ const INITIAL_EMBED: EmbedDraft = {
   color: '#5865F2',
   url: 'https://discord.com',
   author: 'Discord Utils',
+  authorIconUrl: '',
   title: 'Server update 1.4',
   description: 'New **Quest tracker**, faster timestamps and a cleaner dashboard.',
   thumbnailUrl: '',
@@ -66,6 +76,7 @@ const INITIAL_EMBED: EmbedDraft = {
     { name: 'Fixed', value: 'Expired Quests hidden', inline: true },
   ],
   footer: 'Discord Utils · Patch notes',
+  footerIconUrl: '',
   timestamp: true,
 };
 
@@ -82,7 +93,9 @@ const INITIAL_V2: ComponentsV2Draft = {
       id: 'intro',
       type: 'section',
       content: '-# Discord Utils\n## Server update 1.4',
-      button: { label: 'Read more', url: 'https://discord.com' },
+      accessoryType: 'button',
+      button: { label: 'Read more', url: 'https://discord.com', emoji: null },
+      thumbnailUrl: '',
     },
     { id: 'divider', type: 'separator', divider: true, large: false },
     {
@@ -95,8 +108,8 @@ const INITIAL_V2: ComponentsV2Draft = {
       id: 'links',
       type: 'buttons',
       buttons: [
-        { label: 'Changelog', url: 'https://discord.com' },
-        { label: 'Support', url: 'https://discord.com' },
+        { label: 'Changelog', url: 'https://discord.com', emoji: '📜' },
+        { label: 'Support', url: 'https://discord.com', emoji: null },
       ],
     },
   ],
@@ -196,32 +209,19 @@ function UrlPopover({
   );
 }
 
-function ColorSwatch({
-  value,
-  onChange,
-  label,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  label: string;
-}) {
-  return (
-    <label className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md">
-      <span className="sr-only">{label}</span>
-      <span aria-hidden="true" className="absolute inset-0" style={{ backgroundColor: value }} />
-      <input
-        type="color"
-        value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#5865f2'}
-        onChange={(event) => onChange(event.target.value.toUpperCase())}
-        className="absolute inset-0 size-full cursor-pointer opacity-0"
-      />
-    </label>
-  );
-}
-
 function PreviewImage({ src, alt, className }: { src: string; alt: string; className: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  if (!isHttpUrl(src) || failedSrc === src) return null;
+  if (!isMediaUrl(src) || failedSrc === src) return null;
+
+  if (src.startsWith('blob:') || src.startsWith('data:')) {
+    return (
+      <div className={`relative overflow-hidden rounded ${className}`}>
+        {/* blob/data previews are local only */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={alt} className="absolute inset-0 size-full object-cover" />
+      </div>
+    );
+  }
 
   return (
     <div className={`relative overflow-hidden rounded ${className}`}>
@@ -233,6 +233,99 @@ function PreviewImage({ src, alt, className }: { src: string; alt: string; class
         sizes="400px"
         onError={() => setFailedSrc(src)}
         className="object-cover"
+      />
+    </div>
+  );
+}
+
+function NestedEmbedEditor({
+  draft,
+  onChange,
+}: {
+  draft: EmbedDraft;
+  onChange: (next: EmbedDraft) => void;
+}) {
+  const update = <K extends keyof EmbedDraft>(key: K, value: EmbedDraft[K]) =>
+    onChange({ ...draft, [key]: value });
+
+  return (
+    <div className="space-y-2 rounded-lg border border-white/[0.06] bg-[#0f0f12] p-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/40">
+        Nested response embed
+      </p>
+      <div className="flex items-center gap-2">
+        <ColorField
+          label="Nested embed color"
+          value={draft.color}
+          onChange={(color) => update('color', color)}
+        />
+        <input
+          aria-label="Nested author"
+          value={draft.author}
+          placeholder="Author"
+          onChange={(event) => update('author', event.target.value)}
+          className={`${BARE_INPUT} rounded-md bg-[#19191d] px-3 py-2`}
+        />
+      </div>
+      <input
+        aria-label="Nested title"
+        value={draft.title}
+        placeholder="Title"
+        onChange={(event) => update('title', event.target.value)}
+        className={`${BARE_INPUT} rounded-md bg-[#19191d] px-3 py-2 font-semibold`}
+      />
+      <textarea
+        aria-label="Nested description"
+        rows={3}
+        value={draft.description}
+        placeholder="Description"
+        onChange={(event) => update('description', event.target.value)}
+        className={`${BARE_INPUT} resize-y rounded-md bg-[#19191d] px-3 py-2 text-white/80`}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <ImageField
+          label="Nested thumbnail"
+          value={draft.thumbnailUrl}
+          onChange={(thumbnailUrl) => update('thumbnailUrl', thumbnailUrl)}
+          trigger={({ toggle, hasImage }) => (
+            <button
+              type="button"
+              onClick={toggle}
+              className={`${ROW} flex h-16 w-full items-center justify-center overflow-hidden text-white/45 outline-none hover:text-white`}
+            >
+              {hasImage ? (
+                <PreviewImage src={draft.thumbnailUrl} alt="" className="size-full" />
+              ) : (
+                <Gallery size={16} variant="Bulk" aria-hidden="true" />
+              )}
+            </button>
+          )}
+        />
+        <ImageField
+          label="Nested image"
+          value={draft.imageUrl}
+          onChange={(imageUrl) => update('imageUrl', imageUrl)}
+          trigger={({ toggle, hasImage }) => (
+            <button
+              type="button"
+              onClick={toggle}
+              className={`${ROW} flex h-16 w-full items-center justify-center overflow-hidden text-white/45 outline-none hover:text-white`}
+            >
+              {hasImage ? (
+                <PreviewImage src={draft.imageUrl} alt="" className="size-full" />
+              ) : (
+                <DocumentUpload size={16} aria-hidden="true" />
+              )}
+            </button>
+          )}
+        />
+      </div>
+      <input
+        aria-label="Nested footer"
+        value={draft.footer}
+        placeholder="Footer"
+        onChange={(event) => update('footer', event.target.value)}
+        className={`${BARE_INPUT} rounded-md bg-[#19191d] px-3 py-2 text-white/60`}
       />
     </div>
   );
@@ -258,34 +351,32 @@ function ClassicEditor({
 
   return (
     <div className="space-y-3">
-      <div className="relative rounded-md bg-[#18181b]/60 p-3">
-        <textarea
-          aria-label="Message content"
+      <div>
+        <DiscordTextEditor
+          id="embed-message-content"
+          label="Message content"
           rows={2}
           value={draft.content}
+          maxLength={MESSAGE_CONTENT_LIMIT}
           placeholder="Message content"
-          onChange={(event) => update('content', event.target.value)}
-          className={`${BARE_INPUT} resize-none pr-14 text-sm`}
+          onChange={(content) => update('content', content)}
         />
-        <span className={`${COUNTER} absolute top-3 right-3`}>
-          {draft.content.length}/{MESSAGE_CONTENT_LIMIT}
-        </span>
       </div>
 
       <div className="flex rounded-[10px] bg-[#111116]">
         <div
           aria-hidden="true"
           className="w-[3px] shrink-0 rounded-l-[10px]"
-          style={{ backgroundColor: draft.color }}
+          style={{ backgroundColor: draft.color ?? 'transparent' }}
         />
         <div className="min-w-0 flex-1 space-y-3 p-4">
           <div className="grid grid-cols-[minmax(0,1fr)_64px] gap-3">
             <div className="min-w-0 space-y-2.5">
               <div className={`${ROW} flex items-center gap-2 px-3 py-2`}>
-                <ColorSwatch
+                <ColorField
                   label="Embed color"
                   value={draft.color}
-                  onChange={(value) => update('color', value)}
+                  onChange={(color) => update('color', color)}
                 />
                 <UrlPopover
                   label="Title URL"
@@ -303,6 +394,25 @@ function ClassicEditor({
                         variant={draft.url ? 'Bold' : 'Linear'}
                         aria-hidden="true"
                       />
+                    </button>
+                  )}
+                />
+                <ImageField
+                  label="Author icon"
+                  value={draft.authorIconUrl}
+                  onChange={(authorIconUrl) => update('authorIconUrl', authorIconUrl)}
+                  trigger={({ toggle, hasImage }) => (
+                    <button
+                      type="button"
+                      aria-label="Author icon"
+                      onClick={toggle}
+                      className={`${ICON_BUTTON} overflow-hidden ${hasImage ? 'p-0' : ''}`}
+                    >
+                      {hasImage ? (
+                        <PreviewImage src={draft.authorIconUrl} alt="" className="size-7" />
+                      ) : (
+                        <Gallery size={15} variant="Bulk" aria-hidden="true" />
+                      )}
                     </button>
                   )}
                 />
@@ -331,34 +441,29 @@ function ClassicEditor({
                   {draft.title.length}/{EMBED_LIMITS.title}
                 </span>
               </div>
-              <div className={`${ROW} relative px-3 py-3`}>
-                <textarea
-                  aria-label="Description"
-                  rows={3}
-                  value={draft.description}
-                  maxLength={EMBED_LIMITS.description}
-                  placeholder="Description"
-                  onChange={(event) => update('description', event.target.value)}
-                  className={`${BARE_INPUT} resize-y pr-12 text-white/80`}
-                />
-                <span className={`${COUNTER} absolute right-3 bottom-2`}>
-                  {draft.description.length}/{EMBED_LIMITS.description}
-                </span>
-              </div>
+              <DiscordTextEditor
+                id="embed-description"
+                label="Description"
+                rows={3}
+                value={draft.description}
+                maxLength={EMBED_LIMITS.description}
+                placeholder="Description"
+                onChange={(description) => update('description', description)}
+              />
             </div>
-            <UrlPopover
-              label="Thumbnail URL"
+            <ImageField
+              label="Thumbnail"
               value={draft.thumbnailUrl}
               align="end"
-              onSave={(value) => update('thumbnailUrl', value)}
-              trigger={({ toggle }) => (
+              onChange={(thumbnailUrl) => update('thumbnailUrl', thumbnailUrl)}
+              trigger={({ toggle, hasImage }) => (
                 <button
                   type="button"
                   aria-label="Thumbnail"
                   onClick={toggle}
                   className={`${ROW} relative flex h-16 w-16 items-center justify-center overflow-hidden text-white/45 transition-colors outline-none hover:bg-[#202025] hover:text-white`}
                 >
-                  {isHttpUrl(draft.thumbnailUrl) ? (
+                  {hasImage ? (
                     <PreviewImage src={draft.thumbnailUrl} alt="" className="absolute inset-0" />
                   ) : (
                     <Gallery size={18} variant="Bulk" aria-hidden="true" />
@@ -463,23 +568,23 @@ function ClassicEditor({
             })}
           </div>
 
-          <UrlPopover
-            label="Image URL"
+          <ImageField
+            label="Image"
             value={draft.imageUrl}
-            onSave={(value) => update('imageUrl', value)}
-            trigger={({ toggle }) => (
+            onChange={(imageUrl) => update('imageUrl', imageUrl)}
+            trigger={({ toggle, hasImage }) => (
               <button
                 type="button"
                 onClick={toggle}
                 aria-label="Image"
                 className="flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-[#19191f] text-white/45 transition-colors outline-none hover:bg-[#1e1e25] hover:text-white"
               >
-                {isHttpUrl(draft.imageUrl) ? (
+                {hasImage ? (
                   <PreviewImage src={draft.imageUrl} alt="" className="size-full" />
                 ) : (
                   <span className="flex items-center gap-2 text-[11px]">
                     <Gallery size={18} variant="Bulk" aria-hidden="true" />
-                    Add image URL
+                    Add image URL or upload
                   </span>
                 )}
               </button>
@@ -496,6 +601,25 @@ function ClassicEditor({
             >
               <Clock size={14} variant={draft.timestamp ? 'Bold' : 'Linear'} aria-hidden="true" />
             </button>
+            <ImageField
+              label="Footer icon"
+              value={draft.footerIconUrl}
+              onChange={(footerIconUrl) => update('footerIconUrl', footerIconUrl)}
+              trigger={({ toggle, hasImage }) => (
+                <button
+                  type="button"
+                  aria-label="Footer icon"
+                  onClick={toggle}
+                  className={`${ICON_BUTTON} overflow-hidden ${hasImage ? 'p-0' : ''}`}
+                >
+                  {hasImage ? (
+                    <PreviewImage src={draft.footerIconUrl} alt="" className="size-7" />
+                  ) : (
+                    <Gallery size={14} variant="Bulk" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+            />
             <input
               aria-label="Footer"
               value={draft.footer}
@@ -524,13 +648,15 @@ const BLOCK_META: Record<
     create: () => ({ id: newId(), type: 'text', content: 'New text' }),
   },
   section: {
-    label: 'Section + button',
+    label: 'Section + accessory',
     Icon: SidebarRight,
     create: () => ({
       id: newId(),
       type: 'section',
       content: 'Section text',
-      button: { label: 'Open', url: 'https://discord.com' },
+      accessoryType: 'button',
+      button: createEmptyLinkButton(),
+      thumbnailUrl: '',
     }),
   },
   buttons: {
@@ -539,13 +665,40 @@ const BLOCK_META: Record<
     create: () => ({
       id: newId(),
       type: 'buttons',
-      buttons: [{ label: 'Visit', url: 'https://discord.com' }],
+      buttons: [createEmptyLinkButton()],
     }),
   },
   separator: {
     label: 'Separator',
     Icon: Minus,
     create: () => ({ id: newId(), type: 'separator', divider: true, large: false }),
+  },
+  media: {
+    label: 'Media gallery',
+    Icon: Gallery,
+    create: () => ({
+      id: newId(),
+      type: 'media',
+      items: [{ url: '', description: '' }],
+    }),
+  },
+  action: {
+    label: 'Action + nested embed',
+    Icon: ExportSquare,
+    create: () => ({
+      id: newId(),
+      type: 'action',
+      label: 'Open details',
+      emoji: '✨',
+      style: 'Primary',
+      customId: `action_${Date.now()}`,
+      responseEmbed: {
+        ...createEmptyEmbedDraft(),
+        title: 'Response embed',
+        description: 'Shown when this button is pressed.',
+        color: '#5865F2',
+      },
+    }),
   },
 };
 
@@ -565,7 +718,7 @@ function AddComponentMenu({ onAdd }: { onAdd: (block: V2Block) => void }) {
         Add Component
       </button>
       {open ? (
-        <div className="absolute bottom-full left-0 z-40 mb-2 w-52 rounded-xl bg-[#18181b] p-1.5 shadow-2xl">
+        <div className="absolute bottom-full left-0 z-40 mb-2 w-60 rounded-xl bg-[#18181b] p-1.5 shadow-2xl">
           {(Object.keys(BLOCK_META) as V2Block['type'][]).map((type) => {
             const { label, Icon, create } = BLOCK_META[type];
             return (
@@ -601,21 +754,28 @@ function ButtonInputs({
   prefix: string;
 }) {
   return (
-    <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2">
-      <input
-        aria-label={`${prefix} label`}
-        value={button.label}
-        placeholder="Label"
-        onChange={(event) => onChange({ ...button, label: event.target.value })}
-        className={`${BARE_INPUT} rounded-md bg-[#111116] px-3 py-2`}
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <EmojiField
+        label={`${prefix} emoji`}
+        value={button.emoji}
+        onChange={(emoji) => onChange({ ...button, emoji })}
       />
-      <input
-        aria-label={`${prefix} URL`}
-        value={button.url}
-        placeholder="https://…"
-        onChange={(event) => onChange({ ...button, url: event.target.value })}
-        className={`${BARE_INPUT} rounded-md bg-[#111116] px-3 py-2 font-mono text-[11px]`}
-      />
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2">
+        <input
+          aria-label={`${prefix} label`}
+          value={button.label}
+          placeholder="Label"
+          onChange={(event) => onChange({ ...button, label: event.target.value })}
+          className={`${BARE_INPUT} rounded-md bg-[#111116] px-3 py-2`}
+        />
+        <input
+          aria-label={`${prefix} URL`}
+          value={button.url}
+          placeholder="https://…"
+          onChange={(event) => onChange({ ...button, url: event.target.value })}
+          className={`${BARE_INPUT} rounded-md bg-[#111116] px-3 py-2 font-mono text-[11px]`}
+        />
+      </div>
     </div>
   );
 }
@@ -624,12 +784,12 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
   switch (block.type) {
     case 'text':
       return (
-        <textarea
-          aria-label="Text content"
+        <DiscordTextEditor
+          id={`v2-text-${block.id}`}
+          label="Text content"
           rows={3}
           value={block.content}
-          onChange={(event) => onChange({ ...block, content: event.target.value })}
-          className={`${BARE_INPUT} resize-y rounded-md bg-[#111116] px-3 py-2 text-white/85`}
+          onChange={(content) => onChange({ ...block, content })}
         />
       );
     case 'section':
@@ -642,11 +802,49 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
             onChange={(event) => onChange({ ...block, content: event.target.value })}
             className={`${BARE_INPUT} resize-y rounded-md bg-[#111116] px-3 py-2 text-white/85`}
           />
-          <ButtonInputs
-            prefix="Accessory button"
-            button={block.button}
-            onChange={(button) => onChange({ ...block, button })}
-          />
+          <div className="flex flex-wrap gap-2">
+            <ToggleChip
+              pressed={block.accessoryType === 'button'}
+              onClick={() => onChange({ ...block, accessoryType: 'button' })}
+            >
+              Button accessory
+            </ToggleChip>
+            <ToggleChip
+              pressed={block.accessoryType === 'thumbnail'}
+              onClick={() => onChange({ ...block, accessoryType: 'thumbnail' })}
+            >
+              Thumbnail accessory
+            </ToggleChip>
+          </div>
+          {block.accessoryType === 'button' ? (
+            <ButtonInputs
+              prefix="Accessory button"
+              button={block.button}
+              onChange={(button) => onChange({ ...block, button })}
+            />
+          ) : (
+            <ImageField
+              label="Section thumbnail"
+              value={block.thumbnailUrl}
+              onChange={(thumbnailUrl) => onChange({ ...block, thumbnailUrl })}
+              trigger={({ toggle, hasImage }) => (
+                <button
+                  type="button"
+                  onClick={toggle}
+                  className="flex h-20 w-full items-center justify-center overflow-hidden rounded-md bg-[#111116] text-white/45 outline-none hover:text-white"
+                >
+                  {hasImage ? (
+                    <PreviewImage src={block.thumbnailUrl} alt="" className="size-full" />
+                  ) : (
+                    <span className="flex items-center gap-2 text-[11px]">
+                      <Gallery size={16} variant="Bulk" aria-hidden="true" />
+                      Thumbnail URL or upload
+                    </span>
+                  )}
+                </button>
+              )}
+            />
+          )}
         </div>
       );
     case 'buttons':
@@ -687,7 +885,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
             onClick={() =>
               onChange({
                 ...block,
-                buttons: [...block.buttons, { label: 'Link', url: 'https://discord.com' }],
+                buttons: [...block.buttons, createEmptyLinkButton()],
               })
             }
             className="flex items-center gap-1 text-xs text-[#a78bfa] outline-none disabled:opacity-40"
@@ -712,6 +910,140 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
           >
             Large spacing
           </ToggleChip>
+        </div>
+      );
+    case 'media':
+      return (
+        <div className="space-y-2">
+          {block.items.map((item, index) => (
+            <div key={index} className="space-y-2 rounded-md bg-[#111116] p-2">
+              <div className="flex items-start gap-2">
+                <ImageField
+                  label={`Media ${index + 1}`}
+                  value={item.url}
+                  onChange={(url) =>
+                    onChange({
+                      ...block,
+                      items: block.items.map((entry, entryIndex) =>
+                        entryIndex === index ? { ...entry, url } : entry,
+                      ),
+                    })
+                  }
+                  trigger={({ toggle, hasImage }) => (
+                    <button
+                      type="button"
+                      onClick={toggle}
+                      className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#19191d] text-white/45 outline-none hover:text-white"
+                    >
+                      {hasImage ? (
+                        <PreviewImage src={item.url} alt="" className="size-full" />
+                      ) : (
+                        <Gallery size={16} variant="Bulk" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <input
+                    aria-label={`Media ${index + 1} description`}
+                    value={item.description}
+                    placeholder="Optional description"
+                    onChange={(event) =>
+                      onChange({
+                        ...block,
+                        items: block.items.map((entry, entryIndex) =>
+                          entryIndex === index
+                            ? { ...entry, description: event.target.value }
+                            : entry,
+                        ),
+                      })
+                    }
+                    className={`${BARE_INPUT} rounded-md bg-[#19191d] px-3 py-2`}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove media ${index + 1}`}
+                    onClick={() =>
+                      onChange({
+                        ...block,
+                        items: block.items.filter((_, entryIndex) => entryIndex !== index),
+                      })
+                    }
+                    className="text-[11px] text-[#f27474] outline-none"
+                  >
+                    Remove item
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            disabled={block.items.length >= MEDIA_GALLERY_ITEM_LIMIT}
+            onClick={() =>
+              onChange({
+                ...block,
+                items: [...block.items, { url: '', description: '' }],
+              })
+            }
+            className="flex items-center gap-1 text-xs text-[#a78bfa] outline-none disabled:opacity-40"
+          >
+            <Add size={14} aria-hidden="true" />
+            Add media {block.items.length}/{MEDIA_GALLERY_ITEM_LIMIT}
+          </button>
+        </div>
+      );
+    case 'action':
+      return (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <EmojiField
+              label="Action emoji"
+              value={block.emoji}
+              onChange={(emoji) => onChange({ ...block, emoji })}
+            />
+            <input
+              aria-label="Action label"
+              value={block.label}
+              placeholder="Button label"
+              onChange={(event) => onChange({ ...block, label: event.target.value })}
+              className={`${BARE_INPUT} rounded-md bg-[#111116] px-3 py-2`}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase tracking-[0.06em] text-white/35">Style</span>
+              <select
+                value={block.style}
+                onChange={(event) =>
+                  onChange({
+                    ...block,
+                    style: event.target.value as Extract<V2Block, { type: 'action' }>['style'],
+                  })
+                }
+                className="h-9 w-full rounded-md bg-[#111116] px-2 text-xs text-white outline-none"
+              >
+                <option value="Primary">Primary</option>
+                <option value="Secondary">Secondary</option>
+                <option value="Success">Success</option>
+                <option value="Danger">Danger</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase tracking-[0.06em] text-white/35">
+                custom_id
+              </span>
+              <input
+                value={block.customId}
+                onChange={(event) => onChange({ ...block, customId: event.target.value })}
+                className={`${BARE_INPUT} h-9 rounded-md bg-[#111116] px-3 font-mono text-[11px]`}
+              />
+            </label>
+          </div>
+          <NestedEmbedEditor
+            draft={block.responseEmbed}
+            onChange={(responseEmbed) => onChange({ ...block, responseEmbed })}
+          />
         </div>
       );
   }
@@ -741,16 +1073,18 @@ function ComponentsV2Editor({
         <div
           aria-hidden="true"
           className="w-[3px] shrink-0 rounded-l-[10px]"
-          style={{ backgroundColor: draft.accentColor }}
+          style={{ backgroundColor: draft.accentColor ?? 'transparent' }}
         />
         <div className="min-w-0 flex-1 space-y-2.5 p-4">
           <div className={`${ROW} flex items-center gap-2 px-3 py-2`}>
-            <ColorSwatch
+            <ColorField
               label="Container accent color"
               value={draft.accentColor}
               onChange={(accentColor) => onChange({ ...draft, accentColor })}
             />
-            <span className="flex-1 text-xs font-semibold text-white">Container</span>
+            <span className="flex-1 text-xs font-semibold text-white">
+              Container{draft.accentColor ? '' : ' · no accent'}
+            </span>
             <span className={COUNTER}>
               {countV2Components(draft)}/{COMPONENTS_V2_MAX_COMPONENTS} components
             </span>
@@ -814,9 +1148,10 @@ function ComponentsV2Editor({
   );
 }
 
-function LinkButtonPreview({ label }: { label: string }) {
+function LinkButtonPreview({ label, emoji }: { label: string; emoji?: string | null }) {
   return (
     <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#4e5058] px-3 text-sm font-medium text-white">
+      {emoji ? <DiscordEmojiPreview value={emoji} /> : null}
       {label || 'Button'}
       <ExportSquare size={14} aria-hidden="true" />
     </span>
@@ -830,13 +1165,20 @@ function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | 
     <div className="space-y-1.5">
       {draft.content.trim() ? <DiscordMarkdown source={draft.content} now={now} /> : null}
       <div
-        className="max-w-[520px] rounded-[4px] border-l-4 bg-[#232428] p-4 pr-4"
-        style={{ borderLeftColor: draft.color }}
+        className="max-w-[520px] rounded-[4px] bg-[#232428] p-4 pr-4"
+        style={{
+          borderLeftWidth: 4,
+          borderLeftStyle: 'solid',
+          borderLeftColor: draft.color ?? 'transparent',
+        }}
       >
         <div className="flex gap-4">
           <div className="min-w-0 flex-1 space-y-2">
             {draft.author.trim() ? (
-              <p className="text-sm font-semibold text-white">{draft.author}</p>
+              <div className="flex items-center gap-2">
+                <PreviewImage src={draft.authorIconUrl} alt="" className="size-6 rounded-full" />
+                <p className="text-sm font-semibold text-white">{draft.author}</p>
+              </div>
             ) : null}
             {draft.title.trim() ? (
               <p
@@ -863,11 +1205,14 @@ function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | 
         </div>
         <PreviewImage src={draft.imageUrl} alt="" className="mt-4 aspect-video w-full" />
         {draft.footer.trim() || draft.timestamp ? (
-          <p className="mt-2 text-xs text-white/60">
-            {draft.footer}
-            {draft.footer.trim() && draft.timestamp ? ' • ' : ''}
-            {draft.timestamp && now ? `Today at ${CLOCK_FORMAT.format(now)}` : ''}
-          </p>
+          <div className="mt-2 flex items-center gap-2 text-xs text-white/60">
+            <PreviewImage src={draft.footerIconUrl} alt="" className="size-4 rounded-full" />
+            <p>
+              {draft.footer}
+              {draft.footer.trim() && draft.timestamp ? ' • ' : ''}
+              {draft.timestamp && now ? `Today at ${CLOCK_FORMAT.format(now)}` : ''}
+            </p>
+          </div>
         ) : null}
       </div>
     </div>
@@ -877,8 +1222,12 @@ function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | 
 function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: number | null }) {
   return (
     <div
-      className="max-w-[520px] space-y-3 rounded-lg border-l-4 bg-[#232428] p-4"
-      style={{ borderLeftColor: draft.accentColor }}
+      className="max-w-[520px] space-y-3 rounded-lg bg-[#232428] p-4"
+      style={{
+        borderLeftWidth: 4,
+        borderLeftStyle: 'solid',
+        borderLeftColor: draft.accentColor ?? 'transparent',
+      }}
     >
       {draft.blocks.map((block) => {
         switch (block.type) {
@@ -888,14 +1237,18 @@ function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: nu
             return (
               <div key={block.id} className="flex items-start justify-between gap-4">
                 <DiscordMarkdown source={block.content} now={now} />
-                <LinkButtonPreview label={block.button.label} />
+                {block.accessoryType === 'thumbnail' ? (
+                  <PreviewImage src={block.thumbnailUrl} alt="" className="size-16 shrink-0" />
+                ) : (
+                  <LinkButtonPreview label={block.button.label} emoji={block.button.emoji} />
+                )}
               </div>
             );
           case 'buttons':
             return (
               <div key={block.id} className="flex flex-wrap gap-2">
                 {block.buttons.map((button, index) => (
-                  <LinkButtonPreview key={index} label={button.label} />
+                  <LinkButtonPreview key={index} label={button.label} emoji={button.emoji} />
                 ))}
               </div>
             );
@@ -903,6 +1256,34 @@ function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: nu
             return (
               <div key={block.id} className={block.large ? 'py-3' : 'py-1'}>
                 {block.divider ? <hr className="border-white/[0.08]" /> : null}
+              </div>
+            );
+          case 'media':
+            return (
+              <div key={block.id} className="grid grid-cols-2 gap-2">
+                {block.items.map((item, index) => (
+                  <div key={index} className="space-y-1">
+                    <PreviewImage src={item.url} alt="" className="aspect-video w-full" />
+                    {item.description.trim() ? (
+                      <p className="text-[11px] text-white/50">{item.description}</p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            );
+          case 'action':
+            return (
+              <div key={block.id} className="space-y-2">
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#5865f2] px-3 text-sm font-medium text-white">
+                  {block.emoji ? <DiscordEmojiPreview value={block.emoji} /> : null}
+                  {block.label || 'Action'}
+                </span>
+                <div className="rounded-md border border-white/10 bg-black/20 p-2">
+                  <p className="mb-1 text-[10px] uppercase tracking-[0.08em] text-white/35">
+                    Nested response
+                  </p>
+                  <ClassicEmbedPreview draft={{ ...block.responseEmbed, content: '' }} now={now} />
+                </div>
               </div>
             );
         }

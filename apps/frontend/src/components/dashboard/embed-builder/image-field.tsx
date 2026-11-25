@@ -1,0 +1,154 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { DocumentUpload, Gallery, Link21, Trash } from 'iconsax-reactjs';
+import { isMediaUrl } from '@/lib/discord-payloads';
+
+interface ImageFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  trigger: (props: { open: boolean; toggle: () => void; hasImage: boolean }) => ReactNode;
+  align?: 'start' | 'end';
+}
+
+export function ImageField({ label, value, onChange, trigger, align = 'start' }: ImageFieldProps) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'menu' | 'url'>('menu');
+  const [draft, setDraft] = useState(value);
+  const ref = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const saveUrl = (next: string) => {
+    onChange(next.trim());
+    setOpen(false);
+    setMode('menu');
+  };
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      {trigger({
+        open,
+        hasImage: isMediaUrl(value),
+        toggle: () => {
+          setDraft(value);
+          setMode('menu');
+          setOpen((current) => !current);
+        },
+      })}
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file) return;
+          if (value.startsWith('blob:')) URL.revokeObjectURL(value);
+          onChange(URL.createObjectURL(file));
+          setOpen(false);
+          setMode('menu');
+        }}
+      />
+
+      {open ? (
+        <div
+          className={`absolute top-full z-40 mt-2 w-64 rounded-[10px] bg-[#18181b] p-3 shadow-2xl ${
+            align === 'end' ? 'right-0' : 'left-0'
+          }`}
+        >
+          {mode === 'menu' ? (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(value);
+                  setMode('url');
+                }}
+                className="flex h-10 items-center justify-center gap-2 rounded-md bg-[#202025] px-3 text-xs text-white/80 outline-none hover:bg-[#292930]"
+              >
+                <Link21 size={14} aria-hidden="true" />
+                URL
+              </button>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="flex h-10 items-center justify-center gap-2 rounded-md bg-[#5865f2] px-3 text-xs font-medium text-white outline-none hover:bg-[#4752c4]"
+              >
+                <DocumentUpload size={14} aria-hidden="true" />
+                Upload
+              </button>
+              {value ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (value.startsWith('blob:')) URL.revokeObjectURL(value);
+                    onChange('');
+                    setOpen(false);
+                  }}
+                  className="col-span-2 flex h-9 items-center justify-center gap-2 rounded-md bg-[#f23f43]/10 px-3 text-xs text-[#f27474] outline-none"
+                >
+                  <Trash size={14} variant="Bulk" aria-hidden="true" />
+                  Remove {label.toLowerCase()}
+                </button>
+              ) : (
+                <p className="col-span-2 flex items-center justify-center gap-2 py-2 text-[11px] text-white/35">
+                  <Gallery size={14} variant="Bulk" aria-hidden="true" />
+                  Paste a URL or upload a local image
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <input
+                autoFocus
+                aria-label={label}
+                value={draft}
+                placeholder="https://…"
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') saveUrl(draft);
+                }}
+                className="h-10 w-full rounded-md bg-[#111116] px-3 text-xs text-white outline-none placeholder:text-white/30"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMode('menu')}
+                  className="rounded-md px-3 py-2 text-xs text-white/50 outline-none hover:text-white"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => saveUrl(draft)}
+                  className="rounded-md bg-[#5865f2] px-3 py-2 text-xs font-medium text-white outline-none"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}

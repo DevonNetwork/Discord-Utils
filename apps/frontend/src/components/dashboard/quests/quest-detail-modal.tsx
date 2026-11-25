@@ -142,7 +142,7 @@ function QuestDetailModalDialog({
         className="du-backdrop-in fixed inset-0 bg-black/75 backdrop-blur-[3px]"
       />
 
-      <div className="du-popover-in relative z-10 w-full max-w-[520px] overflow-hidden rounded-[14px] border border-white/[0.1] bg-[#111216] shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
+      <div className="du-popover-in relative z-10 w-full max-w-[520px] overflow-hidden rounded-[14px] bg-[#111216] shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
         <div className="relative h-44 overflow-hidden bg-[#181920]">
           <QuestBannerMedia quest={quest} />
           <div
@@ -154,7 +154,7 @@ function QuestDetailModalDialog({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="absolute top-3 right-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/[0.14] bg-black/60 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/85 active:scale-95"
+            className="absolute top-3 right-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/85 active:scale-95"
           >
             <CloseCrossGlyph className="h-4 w-4" />
           </button>
@@ -203,7 +203,7 @@ function QuestDetailModalDialog({
             </div>
           </div>
 
-          <div className="rounded-[10px] border border-white/[0.08] bg-[#181920] p-3.5">
+          <div className="rounded-[10px] bg-[#181920] p-3.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span
                 className={`inline-flex items-center gap-1.5 font-medium ${
@@ -241,7 +241,7 @@ function QuestDetailModalDialog({
             </div>
           </div>
 
-          <dl className="grid grid-cols-2 gap-3 rounded-[10px] border border-white/[0.07] bg-[#181920] p-3.5 text-xs">
+          <dl className="grid grid-cols-2 gap-3 rounded-[10px] bg-[#181920] p-3.5 text-xs">
             <div>
               <dt className="text-[#7c808b]">Requirement</dt>
               <dd className="mt-0.5 font-medium text-[#e3e5e8]">{taskSummary}</dd>
@@ -268,7 +268,7 @@ function QuestDetailModalDialog({
               </dd>
             </div>
             {quest.premiumOrbQuantity ? (
-              <div className="col-span-2 border-t border-white/[0.06] pt-2.5">
+              <div className="col-span-2 pt-2.5">
                 <dt className="text-[#7c808b]">Nitro Bonus</dt>
                 <dd className="mt-0.5 font-medium text-[#d8b4fe]">
                   {quest.premiumOrbQuantity} Orbs with active Nitro
@@ -283,7 +283,7 @@ function QuestDetailModalDialog({
                 href={quest.secondaryCtaLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#24262d] px-4 text-[13px] font-medium text-[#f2f3f5] transition-colors hover:bg-[#2f323b]"
+                className="du-btn du-btn-neutral px-4 text-[13px]"
               >
                 {quest.secondaryCtaLabel}
               </a>
@@ -311,7 +311,7 @@ function QuestDetailModalDialog({
                       ? 'Disabled while Complete All is running.'
                       : undefined
                 }
-                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98] disabled:opacity-65 disabled:hover:bg-[#5865f2] ${
+                className={`du-btn du-btn-primary gap-1.5 px-4 text-[13px] ${
                   isCompleting ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
                 }`}
               >
@@ -329,14 +329,14 @@ function QuestDetailModalDialog({
                   onClose();
                   onConnectAccount();
                 }}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98]"
+                className="du-btn du-btn-primary gap-1.5 px-4 text-[13px]"
               >
                 <span>Add account to complete</span>
               </button>
             )}
           </div>
 
-          <p className="border-t border-white/[0.06] pt-3 text-[11.5px] leading-relaxed text-[#7c808b]">
+          <p className="pt-3 text-[11.5px] leading-relaxed text-[#7c808b]">
             {liveAccountUsername
               ? executionMode === 'local'
                 ? `Loaded directly from Discord in your browser (Local Mode) for @${liveAccountUsername}.`

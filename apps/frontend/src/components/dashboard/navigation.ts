@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import {
+  BadgeGlyph,
   EmbedCardGlyph,
   MarkdownGlyph,
   OverviewGlyph,
@@ -21,6 +22,7 @@ export interface DashboardNavItem {
   section: string;
   summary: string;
   status: NavItemStatus;
+  isNew?: boolean;
   icon: ComponentType<NavIconProps>;
 }
 
@@ -86,7 +88,8 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
         section: 'Utilities',
         summary:
           'Compose rich Discord embeds visually and export clean, schema-validated JSON payloads.',
-        status: 'planned',
+        status: 'live',
+        isNew: true,
         icon: EmbedCardGlyph,
       },
       {
@@ -96,8 +99,20 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
         section: 'Utilities',
         summary:
           'Calculate and inspect Discord role and bot permission bitfields with clear flag explanations.',
-        status: 'planned',
+        status: 'live',
+        isNew: true,
         icon: PermissionsGlyph,
+      },
+      {
+        id: 'badge',
+        label: 'Badges',
+        href: '/dashboard/badge',
+        section: 'Utilities',
+        summary:
+          'Track quest-level badge unlocks stored in MongoDB, plus Nitro and Boost reference sets.',
+        status: 'live',
+        isNew: true,
+        icon: BadgeGlyph,
       },
     ],
   },
@@ -112,7 +127,8 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
         section: 'Developer',
         summary:
           'Build, inspect, and test official Discord webhook payloads with structured validation.',
-        status: 'planned',
+        status: 'live',
+        isNew: true,
         icon: WebhookGlyph,
       },
       {
@@ -122,7 +138,8 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
         section: 'Developer',
         summary:
           'Preview Discord formatting syntax, code blocks, spoilers, and headings before posting.',
-        status: 'planned',
+        status: 'live',
+        isNew: true,
         icon: MarkdownGlyph,
       },
     ],

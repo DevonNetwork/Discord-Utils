@@ -80,11 +80,11 @@ export function useDashboardSessionLoader() {
 
     void fetchCurrentUser(controller.signal)
       .then((result) => {
-        if (!result) {
+        if (result) {
+          setState({ status: 'ready', data: result });
+        } else {
           router.replace('/login');
-          return;
         }
-        setState({ status: 'ready', data: result });
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === 'AbortError') {

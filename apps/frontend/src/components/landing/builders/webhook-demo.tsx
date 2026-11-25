@@ -15,11 +15,11 @@ import {
   ChatMessage,
   CONTROL_CLASS,
   DEFAULT_AUTHOR,
-  TEXTAREA_CLASS,
   useNow,
 } from '@/components/landing/discord-chat';
 import { DiscordMarkdown } from '@/components/landing/discord-markdown-view';
 import { Field, JsonPanel, ValidationStatus } from '@/components/landing/builders/builder-ui';
+import { DiscordTextEditor } from '@/components/ui/discord-text-editor';
 
 type SendState =
   | { status: 'idle' }
@@ -72,7 +72,8 @@ export function WebhookDemo() {
     }
   }
 
-  const avatar = draft.avatarUrl.trim() || DEFAULT_AUTHOR.avatar;
+  const avatarUrl = draft.avatarUrl.trim();
+  const avatar = avatarUrl && /^https?:\/\//i.test(avatarUrl) ? avatarUrl : DEFAULT_AUTHOR.avatar;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
@@ -107,12 +108,12 @@ export function WebhookDemo() {
           label="Content"
           hint={`${draft.content.length}/${MESSAGE_CONTENT_LIMIT}`}
         >
-          <textarea
+          <DiscordTextEditor
             id="webhook-content"
+            label="Content"
             rows={5}
             value={draft.content}
-            onChange={(event) => update({ content: event.target.value })}
-            className={TEXTAREA_CLASS}
+            onChange={(content) => update({ content })}
           />
         </Field>
 

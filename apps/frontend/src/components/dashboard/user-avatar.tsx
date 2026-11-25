@@ -42,7 +42,7 @@ export function UserAvatar({ user, size, className = '' }: UserAvatarProps) {
       {hasFailed ? (
         <span
           aria-hidden="true"
-          className="flex h-full w-full items-center justify-center rounded-full bg-[#272834] font-mono text-xs font-medium text-[#d7d3e3] ring-1 ring-white/15"
+          className="flex h-full w-full items-center justify-center rounded-full bg-[#272834] font-mono text-xs font-medium text-[#d7d3e3]"
         >
           {initials}
         </span>
@@ -54,7 +54,7 @@ export function UserAvatar({ user, size, className = '' }: UserAvatarProps) {
           height={size}
           unoptimized
           onError={handleImageError}
-          className="h-full w-full rounded-full object-cover ring-1 ring-white/15"
+          className="h-full w-full rounded-full object-cover"
         />
       )}
     </span>

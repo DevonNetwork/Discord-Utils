@@ -118,7 +118,7 @@ export function QuestCard({
         : quest.primaryCtaLabel;
 
   return (
-    <article className="flex flex-col rounded-[12px] border border-white/[0.08] bg-[#111216]">
+    <article className="flex flex-col rounded-[12px] bg-[#111216]">
       <div className="relative h-[146px] shrink-0">
         <div className="absolute inset-0 overflow-hidden rounded-t-[11px] bg-[#181920]">
           <div className="absolute inset-0">
@@ -145,7 +145,7 @@ export function QuestCard({
               onClick={() => onOpenPreview(quest)}
               aria-label={`View ${quest.questName} details`}
               title="Quest details"
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/[0.14] bg-black/55 text-white/95 backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/80 active:scale-95"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white/95 backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/80 active:scale-95"
             >
               <PlayTriangleGlyph className="h-3.5 w-3.5 translate-x-[0.5px]" />
             </button>
@@ -157,7 +157,7 @@ export function QuestCard({
             aria-label={`More options for ${quest.questName}`}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/[0.14] bg-black/55 text-white/95 backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/80 active:scale-95"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white/95 backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/80 active:scale-95"
           >
             <OverflowDotsGlyph className="h-4 w-4" />
           </button>
@@ -166,7 +166,7 @@ export function QuestCard({
             <div
               role="menu"
               aria-label={`${quest.questName} actions`}
-              className="du-popover-in absolute top-9 right-0 z-30 w-44 overflow-hidden rounded-[10px] border border-white/[0.1] bg-[#181920] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.65)]"
+              className="du-popover-in absolute top-9 right-0 z-30 w-44 overflow-hidden rounded-[10px] bg-[#181920] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.65)]"
             >
               <button
                 type="button"
@@ -294,7 +294,7 @@ export function QuestCard({
         <button
           type="button"
           onClick={() => onSecondaryAction(quest)}
-          className="flex h-9 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.06] bg-[#24262d] px-3 text-[13px] font-medium text-[#f2f3f5] transition-[background-color,transform] duration-150 hover:bg-[#2f323b] active:scale-[0.98]"
+          className="du-btn du-btn-neutral w-full px-3 text-[13px]"
         >
           <span className="truncate">{quest.secondaryCtaLabel}</span>
         </button>
@@ -303,7 +303,7 @@ export function QuestCard({
           <button
             type="button"
             onClick={() => onOpenPreview(quest)}
-            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#23a55a]/40 bg-[#23a55a]/20 px-3 text-[13px] font-medium text-[#46d984] transition-[background-color,transform] duration-150 hover:bg-[#23a55a]/30 active:scale-[0.98]"
+            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#23a55a]/20 px-3 text-[13px] font-medium text-[#46d984] transition-[background-color,transform] duration-150 hover:bg-[#23a55a]/30 active:scale-[0.98]"
           >
             <CheckGlyph className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{isClaimed ? 'Claimed' : 'Completed'}</span>
@@ -321,7 +321,7 @@ export function QuestCard({
                   ? 'Disabled while Complete All is running.'
                   : undefined
             }
-            className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#5865f2] px-3 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-[background-color,transform] duration-150 hover:bg-[#4752c4] active:scale-[0.98] disabled:opacity-65 disabled:hover:bg-[#5865f2] ${
+            className={`du-btn du-btn-primary w-full gap-1.5 px-3 text-[13px] ${
               isCompleting ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
             }`}
           >

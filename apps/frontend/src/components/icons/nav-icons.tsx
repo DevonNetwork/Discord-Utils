@@ -107,6 +107,19 @@ export function MarkdownGlyph(props: NavIconProps) {
   );
 }
 
+export function BadgeGlyph(props: NavIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
+      <path
+        opacity={0.34}
+        d="M10 2.4C13.314 2.4 16 5.086 16 8.4C16 11.086 14.2 13.35 11.75 14.15L12.35 17.1C12.45 17.59 11.97 17.98 11.52 17.78L10 17.1L8.48 17.78C8.03 17.98 7.55 17.59 7.65 17.1L8.25 14.15C5.8 13.35 4 11.086 4 8.4C4 5.086 6.686 2.4 10 2.4Z"
+      />
+      <circle cx="10" cy="8.4" r="3.1" />
+      <circle cx="10" cy="8.4" r="1.35" opacity={0.55} />
+    </svg>
+  );
+}
+
 export function SettingsGlyph(props: NavIconProps) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>

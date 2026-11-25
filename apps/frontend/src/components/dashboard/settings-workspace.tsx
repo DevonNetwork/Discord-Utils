@@ -35,7 +35,7 @@ export function SettingsWorkspace() {
         </p>
       </header>
 
-      <section className="rounded-xl border border-white/[0.08] bg-[#121318] p-6">
+      <section className="rounded-xl bg-[#121318] p-6">
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <UserAvatar user={user} size={72} />
@@ -52,14 +52,14 @@ export function SettingsWorkspace() {
             href={avatar4kUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#1a1b22] px-3.5 py-2 text-xs font-medium text-[#e4e0ed] transition-colors hover:border-white/25 hover:text-white active:scale-[0.98]"
+            className="du-btn du-btn-neutral gap-1.5 px-3.5 text-xs"
           >
             <span>Open 4K PNG</span>
             <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#867e8e]" />
           </a>
         </div>
 
-        <dl className="mt-6 grid gap-4 border-t border-white/[0.07] pt-5 sm:grid-cols-2">
+        <dl className="mt-6 grid gap-4 pt-5 sm:grid-cols-2">
           <div>
             <dt className="text-xs text-[#867e8e]">Discord ID</dt>
             <dd className="mt-1 font-mono text-sm text-white">{user.discordId}</dd>
@@ -81,10 +81,7 @@ export function SettingsWorkspace() {
         </dl>
       </section>
 
-      <section
-        aria-labelledby="local-mode-heading"
-        className="rounded-xl border border-white/[0.08] bg-[#121318] p-6"
-      >
+      <section aria-labelledby="local-mode-heading" className="rounded-xl bg-[#121318] p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -92,10 +89,8 @@ export function SettingsWorkspace() {
                 Local Mode
               </h2>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium ${
-                  isLocalMode
-                    ? 'border-[#22ff73]/30 bg-[#14201a] text-[#9ff7be]'
-                    : 'border-white/[0.1] bg-[#1a1b22] text-[#949ba4]'
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 font-mono text-[11px] font-medium ${
+                  isLocalMode ? 'bg-[#14201a] text-[#9ff7be]' : 'bg-[#1a1b22] text-[#949ba4]'
                 }`}
               >
                 <span
@@ -123,8 +118,8 @@ export function SettingsWorkspace() {
             aria-checked={isLocalMode}
             aria-labelledby="local-mode-heading"
             onClick={handleToggleLocalMode}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b39aff] active:scale-[0.98] ${
-              isLocalMode ? 'border-[#22ff73]/50 bg-[#23a55a]' : 'border-white/[0.14] bg-[#24262f]'
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b39aff] active:scale-[0.98] ${
+              isLocalMode ? 'bg-[#23a55a]' : 'bg-[#24262f]'
             }`}
           >
             <span className="sr-only">
@@ -139,7 +134,7 @@ export function SettingsWorkspace() {
           </button>
         </div>
 
-        <dl className="mt-5 grid gap-4 border-t border-white/[0.07] pt-4 text-xs sm:grid-cols-2">
+        <dl className="mt-5 grid gap-4 pt-4 text-xs sm:grid-cols-2">
           <div>
             <dt className="text-[#867e8e]">Where Discord requests run</dt>
             <dd className="mt-1 text-[#e4e0ed]">
@@ -159,7 +154,7 @@ export function SettingsWorkspace() {
         </dl>
       </section>
 
-      <section className="rounded-xl border border-white/[0.08] bg-[#121318] p-6">
+      <section className="rounded-xl bg-[#121318] p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-base font-medium text-white">Current session</h2>
@@ -172,7 +167,7 @@ export function SettingsWorkspace() {
             type="button"
             disabled={isLoggingOut}
             onClick={() => void logout()}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm font-medium text-rose-200 transition-colors hover:border-rose-400/50 hover:bg-rose-500/15 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+            className="du-btn du-btn-danger gap-2 px-4"
           >
             <LogOutGlyph className="h-4 w-4" />
             <span>{isLoggingOut ? 'Logging out...' : 'Log out'}</span>

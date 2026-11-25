@@ -63,6 +63,7 @@ Discord-Utils/
 │       │       ├── sessions/        # Mongoose `sessions` schema (soft-logout history)
 │       │       ├── oauth/           # Mongoose `oauth` schema + AES-256-GCM token encryption
 │       │       ├── quests/          # Live Discord Quests & completion (/api/v1/quests/*)
+│       │       ├── badges/          # Quest-level badge unlocks (/api/v1/badges/*)
 │       │       ├── health/          # GET /api/v1/health
 │       │       └── snowflake/       # GET /api/v1/snowflake/:id
 │       └── tests/                   # Backend unit tests mirroring src/ structure

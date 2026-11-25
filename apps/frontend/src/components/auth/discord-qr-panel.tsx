@@ -240,7 +240,7 @@ export function DiscordQrPanel({
       <div className="space-y-4 px-6 pb-6" aria-live="polite">
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-[#f23f43]/35 bg-[#f23f43]/10 p-4 text-left"
+          className="flex items-start gap-3 rounded-xl bg-[#f23f43]/10 p-4 text-left"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#fa777c]" aria-hidden="true" />
           <div className="space-y-1">
@@ -261,7 +261,7 @@ export function DiscordQrPanel({
           <button
             type="button"
             onClick={onSwitchToToken}
-            className="h-9 cursor-pointer rounded-lg border border-white/[0.1] px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
+            className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
           >
             Paste token instead
           </button>
@@ -273,7 +273,7 @@ export function DiscordQrPanel({
   if (!session || session.status === 'connecting') {
     return (
       <div className="flex flex-col items-center px-6 pb-6 text-center" aria-live="polite">
-        <div className="flex h-[204px] w-[204px] flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-[#111218]">
+        <div className="flex h-[204px] w-[204px] flex-col items-center justify-center gap-3 rounded-xl bg-[#111218]">
           <Loader2 className="h-6 w-6 animate-spin text-[#949cf7]" aria-hidden="true" />
           <span className="font-mono text-[11.5px] text-[#80848e]">Connecting to Discord...</span>
         </div>
@@ -316,7 +316,7 @@ export function DiscordQrPanel({
           <button
             type="button"
             onClick={() => void handleCopyLink(qrUrl)}
-            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#111218] px-3.5 text-[13px] font-medium text-[#dbdee1] transition-colors hover:border-white/25 hover:text-white active:scale-[0.98]"
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#111218] px-3.5 text-[13px] font-medium text-[#dbdee1] transition-colors hover:text-white active:scale-[0.98]"
           >
             {copied ? (
               <>
@@ -344,7 +344,7 @@ export function DiscordQrPanel({
     const scannedUser = session.scannedUser;
     return (
       <div className="flex flex-col items-center px-6 pb-6 text-center" aria-live="polite">
-        <div className="flex w-full flex-col items-center rounded-xl border border-[#5865f2]/35 bg-[#111218] px-5 py-6">
+        <div className="flex w-full flex-col items-center rounded-xl bg-[#111218] px-5 py-6">
           {scannedUser ? (
             <Image
               src={scannedUser.avatarUrl}
@@ -389,7 +389,7 @@ export function DiscordQrPanel({
   if (session.status === 'exchanging') {
     return (
       <div className="flex flex-col items-center px-6 pb-6 text-center" aria-live="polite">
-        <div className="flex w-full flex-col items-center rounded-xl border border-white/[0.08] bg-[#111218] px-5 py-8">
+        <div className="flex w-full flex-col items-center rounded-xl bg-[#111218] px-5 py-8">
           <Loader2 className="h-7 w-7 animate-spin text-[#949cf7]" aria-hidden="true" />
           <p className="mt-3.5 text-[14.5px] font-medium text-white">
             Connecting your Discord account...
@@ -405,7 +405,7 @@ export function DiscordQrPanel({
   if (session.status === 'completed') {
     return (
       <div className="flex flex-col items-center px-6 pb-6 text-center" aria-live="polite">
-        <div className="flex w-full flex-col items-center rounded-xl border border-[#22ff73]/30 bg-[#22ff73]/[0.07] px-5 py-7">
+        <div className="flex w-full flex-col items-center rounded-xl bg-[#22ff73]/[0.07] px-5 py-7">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#22ff73]/15 text-[#22ff73]">
             <Check className="h-5 w-5" aria-hidden="true" />
           </span>
@@ -426,10 +426,8 @@ export function DiscordQrPanel({
     <div className="space-y-4 px-6 pb-6" aria-live="polite">
       <div
         role="alert"
-        className={`flex items-start gap-3 rounded-xl border p-4 text-left ${
-          isExpiredOrCancelled
-            ? 'border-white/[0.1] bg-[#111218]'
-            : 'border-[#f23f43]/35 bg-[#f23f43]/10'
+        className={`flex items-start gap-3 rounded-xl p-4 text-left ${
+          isExpiredOrCancelled ? 'bg-[#111218]' : 'bg-[#f23f43]/10'
         }`}
       >
         <AlertCircle
@@ -468,7 +466,7 @@ export function DiscordQrPanel({
         <button
           type="button"
           onClick={onSwitchToToken}
-          className="h-9 cursor-pointer rounded-lg border border-white/[0.1] px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
+          className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
         >
           Paste token
         </button>

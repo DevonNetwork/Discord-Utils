@@ -208,7 +208,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
           id={menuId}
           role="menu"
           aria-label="Account menu"
-          className={`du-popover-in absolute z-50 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#181920] shadow-[0_20px_56px_rgba(0,0,0,0.72)] ${popoverPositionClass}`}
+          className={`du-popover-in absolute z-50 overflow-hidden rounded-2xl bg-[#181920] shadow-[0_20px_56px_rgba(0,0,0,0.72)] ${popoverPositionClass}`}
         >
           {menuView === 'profile' ? (
             <div>
@@ -274,7 +274,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
 
               {/* Discord-style grouped action cards */}
               <div className="space-y-2 px-3 pb-3">
-                <div className="overflow-hidden rounded-xl border border-white/[0.05] bg-[#22232c] divide-y divide-white/[0.06]">
+                <div className="space-y-0.5">
                   <button
                     type="button"
                     role="menuitem"
@@ -282,7 +282,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                       setAccountActionError(null);
                       setMenuView('accounts');
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <SwitchAccountGlyph className="h-[18px] w-[18px] shrink-0 text-[#b5bac1]" />
@@ -302,7 +302,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     type="button"
                     role="menuitem"
                     onClick={() => void handleCopyUserId()}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       {copiedUserId ? (
@@ -317,12 +317,12 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                   </button>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-white/[0.05] bg-[#22232c] divide-y divide-white/[0.06]">
+                <div className="space-y-0.5">
                   <button
                     type="button"
                     role="menuitem"
                     onClick={handleOpenAddAccount}
-                    className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
                   >
                     <AddAccountGlyph className="h-[18px] w-[18px] shrink-0 text-[#b5bac1]" />
                     <span className="truncate">Add Account</span>
@@ -334,7 +334,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     role="menuitem"
                     disabled={isLoggingOut}
                     onClick={() => void logout()}
-                    className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left text-[13.5px] font-medium text-[#f23f43] transition-colors duration-150 hover:bg-[#f23f43]/10 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium text-[#f23f43] transition-colors duration-150 hover:bg-[#f23f43]/10 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
                   >
                     <LogOutGlyph className="h-[18px] w-[18px] shrink-0" />
                     <span className="truncate">{isLoggingOut ? 'Logging out...' : 'Log Out'}</span>
@@ -344,7 +344,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                 {accountActionError || logoutError ? (
                   <p
                     role="alert"
-                    className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-[11.5px] leading-snug text-rose-200"
+                    className="rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-[11.5px] leading-snug text-rose-200"
                   >
                     {accountActionError ?? logoutError}
                   </p>
@@ -354,7 +354,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
           ) : (
             <div>
               {/* Switch Accounts sub-view */}
-              <div className="flex items-center gap-1.5 border-b border-white/[0.06] px-2.5 py-2.5">
+              <div className="flex items-center gap-1.5 px-2.5 py-2.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -485,13 +485,13 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
               {accountActionError ? (
                 <p
                   role="alert"
-                  className="mx-2 mb-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-[11.5px] leading-snug text-rose-200"
+                  className="mx-2 mb-2 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-[11.5px] leading-snug text-rose-200"
                 >
                   {accountActionError}
                 </p>
               ) : null}
 
-              <div className="border-t border-white/[0.06] p-2">
+              <div className="p-2">
                 <button
                   type="button"
                   onClick={handleOpenAddAccount}
@@ -517,10 +517,8 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
         title={summaryTitle}
         onClick={handleToggle}
         onKeyDown={handleTriggerKeyDown}
-        className={`group flex w-full cursor-pointer items-center overflow-hidden rounded-xl border text-left transition-colors duration-150 active:scale-[0.985] ${
-          isOpen
-            ? 'border-white/[0.12] bg-[#22232c]'
-            : 'border-white/[0.06] bg-[#1a1b22] hover:border-white/[0.1] hover:bg-[#20212a]'
+        className={`group flex w-full cursor-pointer items-center overflow-hidden rounded-xl text-left transition-colors duration-150 active:scale-[0.985] ${
+          isOpen ? 'bg-[#22232c]' : 'bg-[#1a1b22] hover:bg-[#20212a]'
         } py-1.5 pl-1.5 pr-2`}
       >
         <span className="relative inline-flex shrink-0">

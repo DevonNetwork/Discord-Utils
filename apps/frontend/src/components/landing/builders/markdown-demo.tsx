@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { ChatFrame, ChatMessage, TEXTAREA_CLASS, useNow } from '@/components/landing/discord-chat';
+import { ChatFrame, ChatMessage, useNow } from '@/components/landing/discord-chat';
+import { DiscordTextEditor } from '@/components/ui/discord-text-editor';
 import { DiscordMarkdown } from '@/components/landing/discord-markdown-view';
 import { Field, ToggleChip } from '@/components/landing/builders/builder-ui';
 
@@ -47,13 +48,14 @@ export function MarkdownDemo() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
       <div className="space-y-4">
-        <Field id="markdown-source" label="Message" hint={`${source.length}/2000`}>
-          <textarea
+        <Field id="markdown-source" label="Message" hint={`${source.length}/4096`}>
+          <DiscordTextEditor
             id="markdown-source"
+            label="Message"
             rows={11}
+            maxLength={4096}
             value={source}
-            onChange={(event) => setSource(event.target.value)}
-            className={`${TEXTAREA_CLASS} font-mono text-[13px]`}
+            onChange={setSource}
           />
         </Field>
 

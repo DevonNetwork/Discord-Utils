@@ -55,6 +55,7 @@ import { QuestCard, type QuestProgressState } from './quest-card';
 import { QuestDetailModal } from './quest-detail-modal';
 import { QuestToolbar } from './quest-toolbar';
 import { STATIC_NORMALIZED_QUESTS } from './static-quests';
+import { QuestLevelStrip } from './quest-level-strip';
 
 interface ActiveToast {
   message: string;
@@ -721,11 +722,13 @@ export function QuestsWorkspace() {
         onToggleCompleteAll={handleToggleCompleteAll}
       />
 
+      <QuestLevelStrip />
+
       {activeQueue ? (
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-[#5865f2]/30 bg-[#141624] px-4 py-3"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] bg-[#141624] px-4 py-3"
         >
           <div className="flex min-w-0 items-center gap-3">
             <span
@@ -780,7 +783,7 @@ export function QuestsWorkspace() {
           <button
             type="button"
             onClick={handleToggleCompleteAll}
-            className="h-8 shrink-0 cursor-pointer rounded-[8px] border border-rose-500/40 bg-rose-500/15 px-3 text-[12.5px] font-medium text-rose-100 transition-colors hover:border-rose-400/60 hover:bg-rose-500/25 active:scale-[0.98]"
+            className="du-btn du-btn-danger h-8 shrink-0 px-3 text-[12.5px]"
           >
             Stop queue
           </button>
@@ -788,7 +791,7 @@ export function QuestsWorkspace() {
       ) : null}
 
       {!isLoadingAccounts && loadState.status === 'static' ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-white/[0.08] bg-[#111216] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] bg-[#111216] px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#5865f2]/18 text-[#949cf7]">
               <AddAccountGlyph className="h-4 w-4" />
@@ -814,7 +817,7 @@ export function QuestsWorkspace() {
           <button
             type="button"
             onClick={openAddAccountModal}
-            className="h-8 shrink-0 cursor-pointer rounded-[8px] bg-[#5865f2] px-3.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98]"
+            className="du-btn du-btn-primary h-8 shrink-0 px-3.5 text-[12.5px]"
           >
             Add account
           </button>
@@ -826,7 +829,7 @@ export function QuestsWorkspace() {
       ) : loadState.status === 'error' && !previewStaticFallback ? (
         <section
           role="alert"
-          className="flex flex-col items-center justify-center rounded-[12px] border border-rose-500/25 bg-[#111216] px-6 py-14 text-center"
+          className="flex flex-col items-center justify-center rounded-[12px] bg-[#111216] px-6 py-14 text-center"
         >
           <p className="text-base font-semibold text-[#f2f3f5]">
             Could not load quests for @{loadState.account.username}
@@ -837,7 +840,7 @@ export function QuestsWorkspace() {
               <button
                 type="button"
                 onClick={openAddAccountModal}
-                className="h-9 cursor-pointer rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4]"
+                className="du-btn du-btn-primary px-4 text-[13px]"
               >
                 Update token
               </button>
@@ -846,7 +849,7 @@ export function QuestsWorkspace() {
               <button
                 type="button"
                 onClick={() => handleExecutionModeChange('server')}
-                className="h-9 cursor-pointer rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4]"
+                className="du-btn du-btn-primary px-4 text-[13px]"
               >
                 Switch to Server Mode
               </button>
@@ -854,7 +857,7 @@ export function QuestsWorkspace() {
             <button
               type="button"
               onClick={handleForceRefresh}
-              className="h-9 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#24262d] px-4 text-[13px] font-medium text-[#f2f3f5] transition-colors hover:bg-[#2f323b]"
+              className="du-btn du-btn-neutral px-4 text-[13px]"
             >
               Try again
             </button>
@@ -895,11 +898,7 @@ export function QuestsWorkspace() {
 
           {completedQuests.length > 0 ? (
             <section aria-labelledby="completed-quests-heading" className="space-y-4">
-              <div
-                className={`flex items-center gap-2.5 ${
-                  activeQuests.length > 0 ? 'border-t border-white/[0.07] pt-5' : ''
-                }`}
-              >
+              <div className={`flex items-center gap-2.5 ${activeQuests.length > 0 ? 'pt-5' : ''}`}>
                 <h2
                   id="completed-quests-heading"
                   className="text-[18px] font-semibold tracking-[-0.02em] text-[#f2f3f5] sm:text-[20px]"
@@ -933,7 +932,7 @@ export function QuestsWorkspace() {
           ) : null}
         </div>
       ) : loadState.status === 'live' && loadState.quests.length === 0 && !previewStaticFallback ? (
-        <section className="flex flex-col items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#111216] px-6 py-16 text-center">
+        <section className="flex flex-col items-center justify-center rounded-[12px] bg-[#111216] px-6 py-16 text-center">
           <p className="text-base font-semibold text-[#f2f3f5]">
             No active quests on @{loadState.account.username} right now
           </p>
@@ -945,21 +944,21 @@ export function QuestsWorkspace() {
             <button
               type="button"
               onClick={handleForceRefresh}
-              className="h-9 cursor-pointer rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4]"
+              className="du-btn du-btn-primary px-4 text-[13px]"
             >
               Refresh quests
             </button>
             <button
               type="button"
               onClick={() => setPreviewStaticAccountId(activeAccountSummary?.id ?? null)}
-              className="h-9 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#24262d] px-4 text-[13px] font-medium text-[#f2f3f5] transition-colors hover:bg-[#2f323b]"
+              className="du-btn du-btn-neutral px-4 text-[13px]"
             >
               Preview sample quests
             </button>
           </div>
         </section>
       ) : (
-        <section className="flex flex-col items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#111216] px-6 py-16 text-center">
+        <section className="flex flex-col items-center justify-center rounded-[12px] bg-[#111216] px-6 py-16 text-center">
           <p className="text-base font-semibold text-[#f2f3f5]">No quests match your filters</p>
           <p className="mt-1.5 max-w-sm text-sm text-[#949ba4]">
             Try clearing your active filters or restoring any quests you hid to view all available
@@ -970,7 +969,7 @@ export function QuestsWorkspace() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="h-9 cursor-pointer rounded-[8px] bg-[#5865f2] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4]"
+                className="du-btn du-btn-primary px-4 text-[13px]"
               >
                 Reset filters
               </button>
@@ -979,7 +978,7 @@ export function QuestsWorkspace() {
               <button
                 type="button"
                 onClick={restoreHiddenQuests}
-                className="h-9 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#24262d] px-4 text-[13px] font-medium text-[#f2f3f5] transition-colors hover:bg-[#2f323b]"
+                className="du-btn du-btn-neutral px-4 text-[13px]"
               >
                 Restore hidden ({hiddenIds.size})
               </button>
@@ -992,7 +991,7 @@ export function QuestsWorkspace() {
         <div
           role="status"
           aria-live="polite"
-          className="du-popover-in fixed right-6 bottom-6 z-40 flex items-center gap-3 rounded-[10px] border border-white/[0.1] bg-[#181920] px-4 py-2.5 text-[13px] text-[#f2f3f5] shadow-[0_16px_42px_rgba(0,0,0,0.65)]"
+          className="du-popover-in fixed right-6 bottom-6 z-40 flex items-center gap-3 rounded-[10px] bg-[#181920] px-4 py-2.5 text-[13px] text-[#f2f3f5] shadow-[0_16px_42px_rgba(0,0,0,0.65)]"
         >
           <span>{toast.message}</span>
           {toast.undoHiddenQuestId ? (
@@ -1050,7 +1049,7 @@ function QuestsLoadingSkeletonGrid({
       aria-label={`Loading quests for ${account.username}`}
       className="space-y-4"
     >
-      <div className="flex items-center gap-2.5 rounded-[11px] border border-white/[0.08] bg-[#111216] px-4 py-2.5 text-[13px] text-[#949ba4]">
+      <div className="flex items-center gap-2.5 rounded-[11px] bg-[#111216] px-4 py-2.5 text-[13px] text-[#949ba4]">
         <UserAvatar user={account} size={24} />
         <span>
           {executionMode === 'local'
@@ -1061,10 +1060,7 @@ function QuestsLoadingSkeletonGrid({
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div
-            key={index}
-            className="overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#111216]"
-          >
+          <div key={index} className="overflow-hidden rounded-[12px] bg-[#111216]">
             <div className="h-[146px] animate-pulse bg-white/[0.05]" />
             <div className="flex items-start gap-3.5 px-4 pt-3.5 pb-4">
               <div className="h-[68px] w-[68px] shrink-0 animate-pulse rounded-[10px] bg-white/[0.07]" />

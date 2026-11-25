@@ -25,6 +25,8 @@ All routes are served by the backend under `/api/v1`. With the default config th
 | `POST`   | `/quests/:questId/complete`          | session | Complete a live quest using the Questify completion flow (Server Mode)           |
 | `POST`   | `/quests/:questId/heartbeat`         | session | Relay a play-quest heartbeat with desktop Electron headers for Local Mode        |
 | `POST`   | `/quests/:questId/achievement-proxy` | session | Relay activity OAuth code to `discordsays.com` for Local Mode achievements       |
+| `GET`    | `/badges`                            | session | Badge catalog, unlocks, and quest-level progress for the active account          |
+| `POST`   | `/badges/sync`                       | session | Sync completed quest IDs and award level badges for milestones                   |
 
 ## Details
 
@@ -76,7 +78,16 @@ Enrolls the quest when needed, then mirrors the Equicord Questify completion flo
 - `PLAY_ON_DESKTOP` / `PLAY_ON_XBOX` / `PLAY_ON_PLAYSTATION` / `PLAY_ACTIVITY`: sends `/quests/{id}/heartbeat` requests until Discord reports the target progress, then a terminal heartbeat.
 - `ACHIEVEMENT_IN_ACTIVITY`: exchanges an application OAuth authorization code for an activity token and posts the target progress to `https://{applicationId}.discordsays.com/.proxy/acf/quest/progress`.
 
-The optional `accountId` query parameter selects a connected account instead of the active one. The response is a `QuestCompletionResponse` with a `completed`, `already_completed`, `unsupported` or `failed` status. Tokens, authorization codes and proxy tickets are never logged or returned.
+The optional `accountId` query parameter selects a connected account instead of the active one. The response is a `QuestCompletionResponse` with a `completed`, `already_completed`, `unsupported` or `failed` status. On `completed` or `already_completed`, the quest ID is persisted and any earned level badges are unlocked in MongoDB. Tokens, authorization codes and proxy tickets are never logged or returned.
+
+### `GET /badges` / `POST /badges/sync`
+
+Owner-authenticated badge progress for the active (or `?accountId=`) connected Discord account:
+
+- `GET /badges`: returns the shared badge catalog, unlocked badge rows, completed-quest count, and level progress derived from MongoDB (`account_quest_completions` + `user_badge_unlocks`).
+- `POST /badges/sync`: accepts `{ questIds: string[] }` (max 500), upserts those completed quest IDs for the account, unlocks level badges for milestones (`0 / 3 / 8 / 15 / 25 / 40` completed quests), and returns the same envelope as `GET /badges` plus any `newlyUnlocked` badge IDs from this call.
+
+Nitro and Boost catalog entries are returned for reference; level badges are the ones awarded from quest completions.
 
 ## Errors
 

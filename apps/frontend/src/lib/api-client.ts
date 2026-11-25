@@ -13,6 +13,8 @@ import {
   QuestHeartbeatProxyResponseSchema,
   RemoteAuthSessionResponseSchema,
   RemoveConnectedAccountResponseSchema,
+  SyncBadgesRequestSchema,
+  UserBadgesResponseSchema,
   type AddConnectedAccountResponse,
   type AuthMeResponse,
   type CancelRemoteAuthResponse,
@@ -29,6 +31,8 @@ import {
   type QuestHeartbeatProxyResponse,
   type RemoteAuthSessionResponse,
   type RemoveConnectedAccountResponse,
+  type SyncBadgesRequest,
+  type UserBadgesResponse,
 } from '@discord-utils/shared';
 
 const DEFAULT_API_URL = 'http://localhost:4000/api/v1';
@@ -564,4 +568,64 @@ export async function sendQuestHeartbeatProxy(
 
   const json: unknown = await response.json();
   return QuestHeartbeatProxyResponseSchema.parse(json);
+}
+
+/**
+ * Fetches badge catalog, unlocks, and quest-level progress for a connected account.
+ */
+export async function fetchUserBadges(
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<UserBadgesResponse> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const response = await fetch(`${getApiBaseUrl()}/badges${query}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to fetch badges (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return UserBadgesResponseSchema.parse(json);
+}
+
+/**
+ * Syncs completed Discord quest IDs into MongoDB and awards level badges.
+ */
+export async function syncUserBadges(
+  payload: SyncBadgesRequest,
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<UserBadgesResponse> {
+  const body = SyncBadgesRequestSchema.parse(payload);
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const response = await fetch(`${getApiBaseUrl()}/badges/sync${query}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to sync badges (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return UserBadgesResponseSchema.parse(json);
 }

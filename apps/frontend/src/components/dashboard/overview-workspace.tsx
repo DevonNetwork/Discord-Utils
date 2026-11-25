@@ -9,6 +9,8 @@ import {
 } from '@discord-utils/shared';
 import { CheckGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import { useDashboardAuth } from './dashboard-auth-context';
+import { AccountLevelCard } from './account-level-card';
+import { OverviewLatestQuests } from './overview-latest-quests';
 import { UserAvatar } from './user-avatar';
 
 function formatMemberSince(isoTimestamp: string): string {
@@ -54,7 +56,7 @@ export function OverviewWorkspace() {
 
       <section
         aria-label="Discord profile"
-        className="w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121318]"
+        className="w-full overflow-hidden rounded-2xl bg-[#121318]"
       >
         <div
           className="relative h-52 w-full overflow-hidden sm:h-60 lg:h-68"
@@ -103,7 +105,7 @@ export function OverviewWorkspace() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 border-t border-white/[0.07] pt-5 lg:gap-8 lg:border-t-0 lg:pt-0 lg:pb-2">
+            <div className="flex flex-wrap items-center gap-6 pt-5 lg:gap-8 lg:pt-0 lg:pb-2">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#757082]">
                   Member Since
@@ -123,7 +125,7 @@ export function OverviewWorkspace() {
                     type="button"
                     onClick={() => void handleCopyDiscordId()}
                     aria-label="Copy Discord ID"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-white/[0.09] bg-[#1a1b22] px-2 py-0.5 font-mono text-[11px] text-[#c5c0d2] transition-colors hover:border-white/20 hover:text-white active:scale-[0.97]"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 font-mono text-[11px] text-[#c5c0d2] transition-colors hover:bg-white/[0.11] hover:text-white active:scale-[0.97]"
                   >
                     {copiedId ? (
                       <>
@@ -143,6 +145,10 @@ export function OverviewWorkspace() {
           </div>
         </div>
       </section>
+
+      <AccountLevelCard />
+
+      <OverviewLatestQuests />
     </div>
   );
 }

@@ -115,7 +115,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
         className="du-backdrop-in fixed inset-0 bg-black/75 backdrop-blur-[2px]"
       />
 
-      <div className="du-popover-in relative z-10 w-full max-w-[440px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#181920] shadow-[0_24px_64px_rgba(0,0,0,0.78)]">
+      <div className="du-popover-in relative z-10 w-full max-w-[440px] overflow-hidden rounded-2xl bg-[#181920] shadow-[0_24px_64px_rgba(0,0,0,0.78)]">
         <button
           type="button"
           disabled={isLocked}
@@ -142,8 +142,14 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
           <div
             role="tablist"
             aria-label="Account connection method"
-            className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.07] bg-[#111218] p-1"
+            className="relative grid grid-cols-2 gap-1 rounded-xl bg-[#111218] p-1"
           >
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-6px)] rounded-lg bg-white/[0.09] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                activeTab === 'qr' ? 'translate-x-[calc(100%+4px)]' : 'translate-x-0'
+              }`}
+            />
             <button
               id={tokenTabId}
               type="button"
@@ -154,10 +160,8 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               onClick={() => {
                 setActiveTab('token');
               }}
-              className={`inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg text-[13px] font-medium transition-colors disabled:opacity-50 ${
-                activeTab === 'token'
-                  ? 'bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'text-[#80848e] hover:text-[#dbdee1]'
+              className={`relative z-10 inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg text-[13px] font-medium outline-none transition-colors focus-visible:outline-none disabled:opacity-50 ${
+                activeTab === 'token' ? 'text-white' : 'text-[#80848e] hover:text-[#dbdee1]'
               }`}
             >
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -175,10 +179,8 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
                 setError(null);
                 setActiveTab('qr');
               }}
-              className={`inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg text-[13px] font-medium transition-colors disabled:opacity-50 ${
-                activeTab === 'qr'
-                  ? 'bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'text-[#80848e] hover:text-[#dbdee1]'
+              className={`relative z-10 inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg text-[13px] font-medium outline-none transition-colors focus-visible:outline-none disabled:opacity-50 ${
+                activeTab === 'qr' ? 'text-white' : 'text-[#80848e] hover:text-[#dbdee1]'
               }`}
             >
               <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
@@ -227,12 +229,12 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
                   spellCheck={false}
                   disabled={submitting}
                   placeholder="Paste your Discord token"
-                  className={`w-full rounded-lg border bg-[#111218] px-3.5 py-2.5 text-[14px] text-[#f2f3f5] placeholder-[#6d717c] outline-none transition-colors disabled:opacity-60 ${
+                  className={`h-11 w-full rounded-lg px-3.5 text-[14px] text-[#f2f3f5] placeholder-[#6d717c] outline-none transition-colors focus-visible:outline-none disabled:opacity-60 ${
                     showToken ? 'font-mono text-[13px]' : ''
                   } ${
                     error
-                      ? 'border-[#f23f43]/70 focus:border-[#f23f43]'
-                      : 'border-white/[0.08] focus:border-[#5865f2]'
+                      ? 'bg-[#f23f43]/10 focus:bg-[#f23f43]/15'
+                      : 'bg-[#111218] focus:bg-[#1b1c23]'
                   }`}
                 />
 
@@ -250,7 +252,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 border-t border-white/[0.06] bg-[#14151b] px-6 py-3.5">
+            <div className="flex items-center justify-end gap-2.5 bg-[#14151b] px-6 py-3.5">
               <button
                 type="button"
                 disabled={submitting}
@@ -262,7 +264,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               <button
                 type="submit"
                 disabled={submitting || tokenInput.trim().length === 0}
-                className="h-9 cursor-pointer rounded-lg bg-[#5865f2] px-4 text-[13.5px] font-medium text-white transition-colors duration-150 hover:bg-[#4752c4] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="du-btn du-btn-primary px-4 text-[13.5px]"
               >
                 {submitting ? 'Verifying...' : 'Add Account'}
               </button>
@@ -275,7 +277,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               onSwitchToToken={handleSwitchToToken}
               onBusyChange={setQrBusy}
             />
-            <div className="flex items-center justify-end border-t border-white/[0.06] bg-[#14151b] px-6 py-3.5">
+            <div className="flex items-center justify-end bg-[#14151b] px-6 py-3.5">
               <button
                 type="button"
                 disabled={qrBusy}

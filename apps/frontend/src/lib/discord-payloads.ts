@@ -1,3 +1,5 @@
+import { discordEmojiToApi } from '@/lib/discord-emoji';
+
 export const EMBED_LIMITS = {
   title: 256,
   description: 4096,
@@ -15,6 +17,7 @@ export const COMPONENTS_V2_TEXT_LIMIT = 4000;
 export const COMPONENTS_V2_MAX_COMPONENTS = 40;
 export const ACTION_ROW_BUTTON_LIMIT = 5;
 export const BUTTON_LABEL_LIMIT = 80;
+export const MEDIA_GALLERY_ITEM_LIMIT = 10;
 export const IS_COMPONENTS_V2_FLAG = 1 << 15;
 
 export const ComponentType = {
@@ -22,11 +25,20 @@ export const ComponentType = {
   Button: 2,
   Section: 9,
   TextDisplay: 10,
+  Thumbnail: 11,
+  MediaGallery: 12,
+  File: 13,
   Separator: 14,
   Container: 17,
 } as const;
 
-export const ButtonStyle = { Link: 5 } as const;
+export const ButtonStyle = {
+  Primary: 1,
+  Secondary: 2,
+  Success: 3,
+  Danger: 4,
+  Link: 5,
+} as const;
 
 export interface ValidationIssue {
   path: string;
@@ -47,6 +59,13 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
+export function isMediaUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('blob:') || trimmed.startsWith('data:image/')) return true;
+  return isHttpUrl(trimmed);
+}
+
 function tooLong(path: string, value: string, limit: number): ValidationIssue | null {
   return value.length > limit ? { path, message: `Must be ${limit} characters or fewer.` } : null;
 }
@@ -54,6 +73,12 @@ function tooLong(path: string, value: string, limit: number): ValidationIssue | 
 function badUrl(path: string, value: string): ValidationIssue | null {
   return value.trim() && !isHttpUrl(value.trim())
     ? { path, message: 'Must be an http(s) URL.' }
+    : null;
+}
+
+function badMediaUrl(path: string, value: string): ValidationIssue | null {
+  return value.trim() && !isMediaUrl(value.trim())
+    ? { path, message: 'Must be an http(s) URL or uploaded image.' }
     : null;
 }
 
@@ -69,34 +94,83 @@ export interface EmbedFieldDraft {
 
 export interface EmbedDraft {
   content: string;
-  color: string;
+  color: string | null;
   url: string;
   author: string;
+  authorIconUrl: string;
   title: string;
   description: string;
   thumbnailUrl: string;
   imageUrl: string;
   fields: EmbedFieldDraft[];
   footer: string;
+  footerIconUrl: string;
   timestamp: boolean;
+}
+
+export function createEmptyEmbedDraft(): EmbedDraft {
+  return {
+    content: '',
+    color: '#5865F2',
+    url: '',
+    author: '',
+    authorIconUrl: '',
+    title: '',
+    description: '',
+    thumbnailUrl: '',
+    imageUrl: '',
+    fields: [],
+    footer: '',
+    footerIconUrl: '',
+    timestamp: false,
+  };
 }
 
 function filledFields(draft: EmbedDraft): EmbedFieldDraft[] {
   return draft.fields.filter((field) => field.name.trim() || field.value.trim());
 }
 
+function payloadMediaUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+    return 'attachment://upload.png';
+  }
+  return isHttpUrl(trimmed) ? trimmed : null;
+}
+
 export function buildClassicEmbedPayload(draft: EmbedDraft, nowIso: string) {
   const fields = filledFields(draft).map(({ name, value, inline }) => ({ name, value, inline }));
+  const color = draft.color ? hexToColorInt(draft.color) : null;
+  const authorIcon = payloadMediaUrl(draft.authorIconUrl);
+  const footerIcon = payloadMediaUrl(draft.footerIconUrl);
+  const thumbnail = payloadMediaUrl(draft.thumbnailUrl);
+  const image = payloadMediaUrl(draft.imageUrl);
+
   const embed = {
-    ...(draft.author.trim() ? { author: { name: draft.author } } : {}),
+    ...(draft.author.trim()
+      ? {
+          author: {
+            name: draft.author,
+            ...(authorIcon ? { icon_url: authorIcon } : {}),
+          },
+        }
+      : {}),
     ...(draft.title.trim() ? { title: draft.title } : {}),
     ...(draft.url.trim() ? { url: draft.url.trim() } : {}),
     ...(draft.description.trim() ? { description: draft.description } : {}),
-    color: hexToColorInt(draft.color) ?? 0x5865f2,
+    ...(color !== null ? { color } : {}),
     ...(fields.length ? { fields } : {}),
-    ...(draft.thumbnailUrl.trim() ? { thumbnail: { url: draft.thumbnailUrl.trim() } } : {}),
-    ...(draft.imageUrl.trim() ? { image: { url: draft.imageUrl.trim() } } : {}),
-    ...(draft.footer.trim() ? { footer: { text: draft.footer } } : {}),
+    ...(thumbnail ? { thumbnail: { url: thumbnail } } : {}),
+    ...(image ? { image: { url: image } } : {}),
+    ...(draft.footer.trim()
+      ? {
+          footer: {
+            text: draft.footer,
+            ...(footerIcon ? { icon_url: footerIcon } : {}),
+          },
+        }
+      : {}),
     ...(draft.timestamp ? { timestamp: nowIso } : {}),
   };
   return {
@@ -113,15 +187,17 @@ export function validateClassicEmbed(draft: EmbedDraft): ValidationIssue[] {
     tooLong('title', draft.title, EMBED_LIMITS.title),
     tooLong('description', draft.description, EMBED_LIMITS.description),
     tooLong('footer.text', draft.footer, EMBED_LIMITS.footer),
-    hexToColorInt(draft.color) === null
+    draft.color !== null && hexToColorInt(draft.color) === null
       ? { path: 'color', message: 'Use a hex color like #5865F2.' }
       : null,
     badUrl('url', draft.url),
     draft.url.trim() && !draft.title.trim()
       ? { path: 'url', message: 'A URL needs a title to attach to.' }
       : null,
-    badUrl('thumbnail.url', draft.thumbnailUrl),
-    badUrl('image.url', draft.imageUrl),
+    badMediaUrl('author.icon_url', draft.authorIconUrl),
+    badMediaUrl('thumbnail.url', draft.thumbnailUrl),
+    badMediaUrl('image.url', draft.imageUrl),
+    badMediaUrl('footer.icon_url', draft.footerIconUrl),
     fields.length > EMBED_LIMITS.fields
       ? { path: 'fields', message: `An embed can have at most ${EMBED_LIMITS.fields} fields.` }
       : null,
@@ -155,25 +231,54 @@ export function validateClassicEmbed(draft: EmbedDraft): ValidationIssue[] {
 export interface LinkButtonDraft {
   label: string;
   url: string;
+  emoji: string | null;
+}
+
+export interface MediaGalleryItemDraft {
+  url: string;
+  description: string;
 }
 
 export type V2Block =
   | { id: string; type: 'text'; content: string }
-  | { id: string; type: 'section'; content: string; button: LinkButtonDraft }
+  | {
+      id: string;
+      type: 'section';
+      content: string;
+      accessoryType: 'button' | 'thumbnail';
+      button: LinkButtonDraft;
+      thumbnailUrl: string;
+    }
   | { id: string; type: 'buttons'; buttons: LinkButtonDraft[] }
-  | { id: string; type: 'separator'; divider: boolean; large: boolean };
+  | { id: string; type: 'separator'; divider: boolean; large: boolean }
+  | { id: string; type: 'media'; items: MediaGalleryItemDraft[] }
+  | {
+      id: string;
+      type: 'action';
+      label: string;
+      emoji: string | null;
+      style: keyof typeof ButtonStyle;
+      customId: string;
+      responseEmbed: EmbedDraft;
+    };
 
 export interface ComponentsV2Draft {
-  accentColor: string;
+  accentColor: string | null;
   blocks: V2Block[];
 }
 
+export function createEmptyLinkButton(): LinkButtonDraft {
+  return { label: 'Visit', url: 'https://discord.com', emoji: null };
+}
+
 function linkButton(button: LinkButtonDraft) {
+  const emoji = discordEmojiToApi(button.emoji);
   return {
     type: ComponentType.Button,
     style: ButtonStyle.Link,
     label: button.label,
     url: button.url.trim(),
+    ...(emoji ? { emoji } : {}),
   };
 }
 
@@ -185,7 +290,15 @@ function blockToComponent(block: V2Block) {
       return {
         type: ComponentType.Section,
         components: [{ type: ComponentType.TextDisplay, content: block.content }],
-        accessory: linkButton(block.button),
+        accessory:
+          block.accessoryType === 'thumbnail'
+            ? {
+                type: ComponentType.Thumbnail,
+                media: {
+                  url: payloadMediaUrl(block.thumbnailUrl) ?? block.thumbnailUrl.trim(),
+                },
+              }
+            : linkButton(block.button),
       };
     case 'buttons':
       return { type: ComponentType.ActionRow, components: block.buttons.map(linkButton) };
@@ -195,19 +308,57 @@ function blockToComponent(block: V2Block) {
         divider: block.divider,
         spacing: block.large ? 2 : 1,
       };
+    case 'media':
+      return {
+        type: ComponentType.MediaGallery,
+        items: block.items.map((item) => ({
+          media: { url: payloadMediaUrl(item.url) ?? item.url.trim() },
+          ...(item.description.trim() ? { description: item.description.trim() } : {}),
+        })),
+      };
+    case 'action': {
+      const emoji = discordEmojiToApi(block.emoji);
+      return {
+        type: ComponentType.ActionRow,
+        components: [
+          {
+            type: ComponentType.Button,
+            style:
+              ButtonStyle[block.style] === ButtonStyle.Link
+                ? ButtonStyle.Primary
+                : ButtonStyle[block.style],
+            label: block.label,
+            custom_id: block.customId,
+            ...(emoji ? { emoji } : {}),
+          },
+        ],
+      };
+    }
   }
 }
 
 export function buildComponentsV2Payload(draft: ComponentsV2Draft) {
+  const accent = draft.accentColor ? hexToColorInt(draft.accentColor) : null;
+  const interactions = draft.blocks
+    .filter((block): block is Extract<V2Block, { type: 'action' }> => block.type === 'action')
+    .map((block) => ({
+      custom_id: block.customId,
+      label: block.label,
+      emoji: block.emoji,
+      style: block.style,
+      response: buildClassicEmbedPayload(block.responseEmbed, new Date(0).toISOString()),
+    }));
+
   return {
     flags: IS_COMPONENTS_V2_FLAG,
     components: [
       {
         type: ComponentType.Container,
-        accent_color: hexToColorInt(draft.accentColor) ?? 0x5865f2,
+        ...(accent !== null ? { accent_color: accent } : {}),
         components: draft.blocks.map(blockToComponent),
       },
     ],
+    ...(interactions.length ? { interactions } : {}),
   };
 }
 
@@ -218,6 +369,10 @@ export function countV2Components(draft: ComponentsV2Draft): number {
         return total + 3;
       case 'buttons':
         return total + 1 + block.buttons.length;
+      case 'media':
+        return total + 1 + block.items.length;
+      case 'action':
+        return total + 2;
       default:
         return total + 1;
     }
@@ -231,6 +386,9 @@ function validateButton(path: string, button: LinkButtonDraft): (ValidationIssue
     isHttpUrl(button.url.trim())
       ? null
       : { path: `${path}.url`, message: 'Link buttons need an http(s) URL.' },
+    button.emoji && !discordEmojiToApi(button.emoji)
+      ? { path: `${path}.emoji`, message: 'Use a unicode emoji or Discord custom emoji markup.' }
+      : null,
   ];
 }
 
@@ -245,8 +403,8 @@ export function validateComponentsV2(draft: ComponentsV2Draft): ValidationIssue[
     draft.blocks.length === 0
       ? { path: 'components', message: 'Add at least one component.' }
       : null,
-    hexToColorInt(draft.accentColor) === null
-      ? { path: 'accent_color', message: 'Use a hex color like #5865F2.' }
+    draft.accentColor !== null && hexToColorInt(draft.accentColor) === null
+      ? { path: 'accent_color', message: 'Use a hex color like #5865F2, or clear the color.' }
       : null,
     totalText > COMPONENTS_V2_TEXT_LIMIT
       ? {
@@ -268,7 +426,16 @@ export function validateComponentsV2(draft: ComponentsV2Draft): ValidationIssue[
         case 'section':
           return [
             block.content.trim() ? null : { path, message: 'Section text cannot be empty.' },
-            ...validateButton(`${path}.accessory`, block.button),
+            ...(block.accessoryType === 'button'
+              ? validateButton(`${path}.accessory`, block.button)
+              : [
+                  isMediaUrl(block.thumbnailUrl.trim())
+                    ? null
+                    : {
+                        path: `${path}.accessory.media.url`,
+                        message: 'Thumbnail needs an image URL or upload.',
+                      },
+                ]),
           ];
         case 'buttons':
           return [
@@ -282,6 +449,45 @@ export function validateComponentsV2(draft: ComponentsV2Draft): ValidationIssue[
           ];
         case 'separator':
           return [];
+        case 'media':
+          return [
+            block.items.length === 0 ? { path, message: 'Add at least one media item.' } : null,
+            block.items.length > MEDIA_GALLERY_ITEM_LIMIT
+              ? {
+                  path,
+                  message: `A gallery holds at most ${MEDIA_GALLERY_ITEM_LIMIT} items.`,
+                }
+              : null,
+            ...block.items.flatMap((item, itemIndex) => [
+              isMediaUrl(item.url.trim())
+                ? null
+                : {
+                    path: `${path}.items[${itemIndex}].url`,
+                    message: 'Media items need an image URL or upload.',
+                  },
+              tooLong(`${path}.items[${itemIndex}].description`, item.description, 1024),
+            ]),
+          ];
+        case 'action':
+          return [
+            block.label.trim()
+              ? null
+              : { path: `${path}.label`, message: 'Action label is required.' },
+            tooLong(`${path}.label`, block.label, BUTTON_LABEL_LIMIT),
+            block.customId.trim()
+              ? null
+              : { path: `${path}.custom_id`, message: 'custom_id is required.' },
+            block.emoji && !discordEmojiToApi(block.emoji)
+              ? { path: `${path}.emoji`, message: 'Use a unicode emoji or Discord custom emoji.' }
+              : null,
+            block.style === 'Link'
+              ? { path: `${path}.style`, message: 'Interactive actions cannot use Link style.' }
+              : null,
+            ...validateClassicEmbed({ ...block.responseEmbed, content: '' }).map((issue) => ({
+              path: `${path}.response.${issue.path}`,
+              message: issue.message,
+            })),
+          ];
       }
     }),
   ]);

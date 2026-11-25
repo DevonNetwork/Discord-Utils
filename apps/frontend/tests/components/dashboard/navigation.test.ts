@@ -35,6 +35,22 @@ describe('dashboard navigation helpers', () => {
       section: 'Account',
       page: 'Settings',
     });
+    expect(resolveDashboardBreadcrumb('/dashboard/permissions')).toEqual({
+      section: 'Utilities',
+      page: 'Permissions',
+    });
+    expect(resolveDashboardBreadcrumb('/dashboard/badge')).toEqual({
+      section: 'Utilities',
+      page: 'Badges',
+    });
+    expect(resolveDashboardBreadcrumb('/dashboard/webhooks')).toEqual({
+      section: 'Developer',
+      page: 'Webhooks',
+    });
+    expect(resolveDashboardBreadcrumb('/dashboard/markdown')).toEqual({
+      section: 'Developer',
+      page: 'Markdown',
+    });
     expect(resolveDashboardBreadcrumb('/dashboard/unknown')).toEqual({
       section: 'Workspace',
       page: 'Overview',
@@ -42,11 +58,6 @@ describe('dashboard navigation helpers', () => {
   });
 
   it('indexes planned tools by slug for dynamic route lookup', () => {
-    expect(Object.keys(PLANNED_TOOL_MAP)).toEqual([
-      'embed-builder',
-      'permissions',
-      'webhooks',
-      'markdown',
-    ]);
+    expect(Object.keys(PLANNED_TOOL_MAP)).toEqual([]);
   });
 });

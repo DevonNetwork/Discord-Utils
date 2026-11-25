@@ -14,18 +14,21 @@ import {
   type ComponentsV2Draft,
   type EmbedDraft,
 } from '@/lib/discord-payloads';
+import { discordEmojiToApi, parseDiscordEmoji } from '@/lib/discord-emoji';
 
 const draft: EmbedDraft = {
   content: 'Heads up!',
   color: '#5865F2',
   url: 'https://example.com/notes',
   author: 'Mommy Meer',
+  authorIconUrl: 'https://example.com/avatar.png',
   title: 'Patch notes',
   description: 'New **features**',
   thumbnailUrl: '',
   imageUrl: 'https://example.com/banner.png',
   fields: [{ name: 'Version', value: '1.2', inline: true }],
   footer: 'Discord Utils',
+  footerIconUrl: '',
   timestamp: true,
 };
 
@@ -34,7 +37,7 @@ describe('classic embeds', () => {
     const payload = buildClassicEmbedPayload(draft, '2026-11-25T00:00:00.000Z');
     expect(payload.content).toBe('Heads up!');
     expect(payload.embeds[0]).toMatchObject({
-      author: { name: 'Mommy Meer' },
+      author: { name: 'Mommy Meer', icon_url: 'https://example.com/avatar.png' },
       title: 'Patch notes',
       url: 'https://example.com/notes',
       color: 0x5865f2,
@@ -44,6 +47,11 @@ describe('classic embeds', () => {
       timestamp: '2026-11-25T00:00:00.000Z',
     });
     expect(payload.embeds[0]).not.toHaveProperty('thumbnail');
+  });
+
+  it('omits color when cleared', () => {
+    const payload = buildClassicEmbedPayload({ ...draft, color: null }, '2026-11-25T00:00:00.000Z');
+    expect(payload.embeds[0]).not.toHaveProperty('color');
   });
 
   it('flags limits, bad colors, bad URLs and incomplete fields', () => {
@@ -91,11 +99,17 @@ const v2: ComponentsV2Draft = {
       id: 'a',
       type: 'section',
       content: '## Hello',
-      button: { label: 'Open', url: 'https://example.com' },
+      accessoryType: 'button',
+      button: { label: 'Open', url: 'https://example.com', emoji: '🚀' },
+      thumbnailUrl: '',
     },
     { id: 'b', type: 'separator', divider: true, large: false },
     { id: 'c', type: 'text', content: 'Body' },
-    { id: 'd', type: 'buttons', buttons: [{ label: 'Docs', url: 'https://discord.com' }] },
+    {
+      id: 'd',
+      type: 'buttons',
+      buttons: [{ label: 'Docs', url: 'https://discord.com', emoji: null }],
+    },
   ],
 };
 
@@ -113,13 +127,23 @@ describe('components v2', () => {
       ComponentType.ActionRow,
     ]);
     expect(container?.components[0]).toMatchObject({
-      accessory: { type: ComponentType.Button, style: 5, url: 'https://example.com' },
+      accessory: {
+        type: ComponentType.Button,
+        style: 5,
+        url: 'https://example.com',
+        emoji: { name: '🚀' },
+      },
     });
     expect(container?.components[1]).toEqual({
       type: ComponentType.Separator,
       divider: true,
       spacing: 1,
     });
+  });
+
+  it('omits accent_color when cleared', () => {
+    const payload = buildComponentsV2Payload({ ...v2, accentColor: null });
+    expect(payload.components[0]).not.toHaveProperty('accent_color');
   });
 
   it('counts nested components toward the 40 limit', () => {
@@ -135,9 +159,20 @@ describe('components v2', () => {
         {
           id: 'b',
           type: 'buttons',
-          buttons: Array.from({ length: 6 }, () => ({ label: 'Go', url: 'https://x.dev' })),
+          buttons: Array.from({ length: 6 }, () => ({
+            label: 'Go',
+            url: 'https://x.dev',
+            emoji: null,
+          })),
         },
-        { id: 'c', type: 'section', content: 'Hi', button: { label: '', url: 'nope' } },
+        {
+          id: 'c',
+          type: 'section',
+          content: 'Hi',
+          accessoryType: 'button',
+          button: { label: '', url: 'nope', emoji: null },
+          thumbnailUrl: '',
+        },
       ],
     });
     expect(issues.map((issue) => issue.path)).toEqual([
@@ -149,6 +184,23 @@ describe('components v2', () => {
     expect(validateComponentsV2({ accentColor: '#5865F2', blocks: [] })[0]?.path).toBe(
       'components',
     );
+  });
+});
+
+describe('discord emoji helpers', () => {
+  it('parses unicode and custom Discord emoji markup', () => {
+    expect(parseDiscordEmoji('🎉')?.kind).toBe('unicode');
+    expect(parseDiscordEmoji('<:wave:123456789012345678>')).toMatchObject({
+      kind: 'custom',
+      name: 'wave',
+      id: '123456789012345678',
+      animated: false,
+    });
+    expect(discordEmojiToApi('<a:bounce:123456789012345678>')).toEqual({
+      id: '123456789012345678',
+      name: 'bounce',
+      animated: true,
+    });
   });
 });
 

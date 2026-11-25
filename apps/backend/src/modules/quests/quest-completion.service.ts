@@ -35,6 +35,7 @@ import type { AppEnv } from '../../config/env.validation';
 import { AccountsService } from '../accounts/accounts.service';
 import { DiscordAccountClient } from '../accounts/discord-account.client';
 import { getDiscordServerNowMs } from '../accounts/discord-desktop-headers';
+import { BadgesService } from '../badges/badges.service';
 import { QuestCompletionClient, QuestExpiredException } from './quest-completion.client';
 
 /**
@@ -51,6 +52,7 @@ export class QuestCompletionService {
     private readonly accountsService: AccountsService,
     private readonly discordAccountClient: DiscordAccountClient,
     private readonly completionClient: QuestCompletionClient,
+    @Optional() private readonly badgesService?: BadgesService,
     @Optional() @Inject(ConfigService) config?: ConfigService<AppEnv, true>,
   ) {
     this.isDevLogging = isDevLogMode(config);
@@ -94,6 +96,7 @@ export class QuestCompletionService {
     }
 
     if (quest.user_status?.completed_at) {
+      await this.persistQuestBadgeProgress(ownerUserId, questId, resolved.account.id);
       return buildQuestCompletionResponse(
         questId,
         'already_completed',
@@ -154,6 +157,7 @@ export class QuestCompletionService {
       }
 
       if (currentStatus?.completed_at) {
+        await this.persistQuestBadgeProgress(ownerUserId, questId, resolved.account.id);
         return buildQuestCompletionResponse(
           questId,
           'already_completed',
@@ -186,12 +190,33 @@ export class QuestCompletionService {
       );
     }
 
+    await this.persistQuestBadgeProgress(ownerUserId, questId, resolved.account.id);
     return buildQuestCompletionResponse(
       questId,
       'completed',
       task.type,
       `Completed the ${task.type.toLowerCase().replace(/_/g, ' ')} quest.`,
     );
+  }
+
+  private async persistQuestBadgeProgress(
+    ownerUserId: Types.ObjectId,
+    questId: string,
+    accountId: string,
+  ): Promise<void> {
+    if (!this.badgesService) {
+      return;
+    }
+
+    try {
+      await this.badgesService.recordQuestCompletionForOwner(ownerUserId, questId, accountId);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Failed to persist badge progress for quest=${questId} account=${accountId}: ${
+          error instanceof Error ? error.message : 'unknown error'
+        }`,
+      );
+    }
   }
 
   completeAchievementViaProxy(

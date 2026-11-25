@@ -59,7 +59,7 @@ export function SnowflakeWorkspace() {
         </p>
       </header>
 
-      <section className="rounded-xl border border-white/[0.08] bg-[#121318] p-5 sm:p-6">
+      <section className="rounded-xl bg-[#121318] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label htmlFor="workspace-snowflake-input" className="text-sm font-medium text-white">
             Discord Snowflake ID
@@ -68,14 +68,14 @@ export function SnowflakeWorkspace() {
             <button
               type="button"
               onClick={() => setInput(user.discordId)}
-              className="cursor-pointer rounded-lg border border-white/[0.09] bg-[#1a1b22] px-2.5 py-1 font-mono text-xs text-[#d6d2e0] transition-colors hover:border-white/20 hover:text-white active:scale-[0.98]"
+              className="du-btn du-btn-neutral h-7 px-2.5 font-mono text-xs text-[#d6d2e0]"
             >
               Use my ID
             </button>
             <button
               type="button"
               onClick={() => setInput(EXAMPLE_DISCORD_ID)}
-              className="cursor-pointer rounded-lg border border-white/[0.09] bg-[#1a1b22] px-2.5 py-1 font-mono text-xs text-[#a59fb2] transition-colors hover:border-white/20 hover:text-white active:scale-[0.98]"
+              className="du-btn du-btn-neutral h-7 px-2.5 font-mono text-xs text-[#a59fb2]"
             >
               Example ID
             </button>
@@ -90,7 +90,7 @@ export function SnowflakeWorkspace() {
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder="Paste a 17 to 20 digit Discord ID"
-          className="mt-3 w-full rounded-lg border border-white/[0.1] bg-[#171820] px-4 py-3 font-mono text-sm text-white placeholder-[#757082] outline-none transition-colors focus:border-[#b39aff]"
+          className="mt-3 h-11 w-full rounded-lg bg-[#19191d] px-4 font-mono text-sm text-white placeholder-[#757082] outline-none transition-colors focus:bg-[#1e1e23]"
         />
 
         {inspection.error ? (
@@ -108,7 +108,7 @@ export function SnowflakeWorkspace() {
             <MetricTile label="Increment" value={String(decoded.increment)} />
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#121318]">
+          <div className="overflow-hidden rounded-xl bg-[#121318]">
             <div className="divide-y divide-white/[0.06]">
               <CopyableFieldRow
                 label="Created at (UTC)"
@@ -154,7 +154,7 @@ export function SnowflakeWorkspace() {
 
 function MetricTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#121318] px-5 py-4">
+    <div className="rounded-xl bg-[#121318] px-5 py-4">
       <p className="text-xs text-[#867e8e]">{label}</p>
       <p className="mt-1.5 font-mono text-xl font-medium text-white">{value}</p>
     </div>
@@ -185,7 +185,7 @@ function CopyableFieldRow({ label, value, mono = false, copied, onCopy }: Copyab
       <button
         type="button"
         onClick={onCopy}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#1a1b22] px-2.5 py-1.5 font-mono text-xs text-[#d6d2e0] transition-colors hover:border-white/20 hover:text-white active:scale-[0.97]"
+        className="du-btn du-btn-neutral h-8 shrink-0 gap-1.5 px-2.5 font-mono text-xs text-[#d6d2e0]"
       >
         {copied ? (
           <>

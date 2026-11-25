@@ -67,6 +67,19 @@ export function TimestampPill({ ms, children }: { ms: number | null; children: R
   );
 }
 
+function isUsableImageSrc(src: string): boolean {
+  const trimmed = src.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) return true;
+  if (trimmed.startsWith('blob:') || trimmed.startsWith('data:image/')) return true;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 function ChatAvatar({ src, name }: { src: string; name: string }) {
   const [failed, setFailed] = useState(false);
   const initials = name
@@ -75,8 +88,9 @@ function ChatAvatar({ src, name }: { src: string; name: string }) {
     .join('')
     .slice(0, 2)
     .toUpperCase();
+  const usableSrc = isUsableImageSrc(src);
 
-  if (failed) {
+  if (failed || !usableSrc) {
     return (
       <div
         aria-hidden="true"
@@ -89,11 +103,11 @@ function ChatAvatar({ src, name }: { src: string; name: string }) {
 
   return (
     <Image
-      src={src}
+      src={src.trim()}
       alt=""
       width={40}
       height={40}
-      unoptimized={/^https?:\/\//.test(src)}
+      unoptimized={/^https?:\/\//.test(src.trim())}
       onError={() => setFailed(true)}
       className="size-10 shrink-0 rounded-full object-cover"
     />

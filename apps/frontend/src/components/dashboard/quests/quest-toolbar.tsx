@@ -124,10 +124,10 @@ export function QuestToolbar({
               ? 'Local Mode is on: quest requests go directly from your browser using your own IP. Click to switch to Server Mode.'
               : 'Server Mode is active: quest requests run through the backend server. Click to switch to Local Mode.'
           }
-          className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
+          className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
             executionMode === 'local'
-              ? 'border-[#22ff73]/30 bg-[#14201a] text-[#e7fff0] hover:border-[#22ff73]/45 hover:bg-[#192921]'
-              : 'border-white/[0.09] bg-[#1b1c22] text-[#dbdee1] hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white'
+              ? 'bg-[#14201a] text-[#e7fff0] hover:bg-[#192921]'
+              : 'bg-[#1b1c22] text-[#dbdee1] hover:bg-[#23252d] hover:text-white'
           }`}
         >
           <span
@@ -160,10 +160,10 @@ export function QuestToolbar({
                       ? 'No available quests to complete.'
                       : 'Complete all available quests one by one with a 30-second safety cooldown between each quest.'
             }
-            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 ${
+            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 ${
               isCompleteAllActive
-                ? 'border-rose-500/40 bg-rose-500/15 text-rose-100 hover:border-rose-400/60 hover:bg-rose-500/25'
-                : 'border-[#5865f2]/45 bg-[#5865f2]/18 text-[#e7e9ff] hover:border-[#5865f2]/70 hover:bg-[#5865f2]/28 hover:text-white disabled:border-white/[0.08] disabled:bg-[#1b1c22] disabled:text-[#80848e] disabled:hover:border-white/[0.08] disabled:hover:bg-[#1b1c22] disabled:hover:text-[#80848e]'
+                ? 'bg-rose-500/15 text-rose-100 hover:bg-rose-500/25'
+                : 'bg-[#5865f2]/18 text-[#e7e9ff] hover:bg-[#5865f2]/28 hover:text-white disabled:bg-[#1b1c22] disabled:text-[#80848e] disabled:hover:bg-[#1b1c22] disabled:hover:text-[#80848e]'
             }`}
           >
             {isCompleteAllActive ? (
@@ -189,7 +189,7 @@ export function QuestToolbar({
           <button
             type="button"
             onClick={onBackToLive}
-            className="flex h-[34px] cursor-pointer items-center rounded-[8px] border border-white/[0.09] bg-[#1b1c22] px-3 text-[13px] font-medium text-[#dbdee1] transition-[background-color,border-color,color,transform] duration-150 hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white active:scale-[0.98]"
+            className="flex h-[34px] cursor-pointer items-center rounded-[8px] bg-[#1b1c22] px-3 text-[13px] font-medium text-[#dbdee1] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[#23252d] hover:text-white active:scale-[0.98]"
           >
             Back to live
           </button>
@@ -202,7 +202,7 @@ export function QuestToolbar({
             disabled={isRefreshing}
             aria-label={isRefreshing ? 'Refreshing quests' : 'Refresh quests'}
             title="Fetch latest quests from Discord"
-            className="flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border border-white/[0.09] bg-[#1b1c22] px-3 text-[13px] font-medium text-[#dbdee1] transition-[background-color,border-color,color,transform] duration-150 hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white active:scale-[0.98] disabled:cursor-wait disabled:opacity-65"
+            className="flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] bg-[#1b1c22] px-3 text-[13px] font-medium text-[#dbdee1] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[#23252d] hover:text-white active:scale-[0.98] disabled:cursor-wait disabled:opacity-65"
           >
             <RefreshArrowsGlyph
               className={`h-3.5 w-3.5 text-[#949ba4] ${
@@ -219,10 +219,10 @@ export function QuestToolbar({
             onClick={() => setOpenMenu((current) => (current === 'sort' ? null : 'sort'))}
             aria-haspopup="listbox"
             aria-expanded={openMenu === 'sort'}
-            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
+            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
               openMenu === 'sort'
-                ? 'border-white/[0.18] bg-[#262831] text-white'
-                : 'border-white/[0.09] bg-[#1b1c22] text-[#dbdee1] hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white'
+                ? 'bg-[#262831] text-white'
+                : 'bg-[#1b1c22] text-[#dbdee1] hover:bg-[#23252d] hover:text-white'
             }`}
           >
             <span>{activeSortLabel}</span>
@@ -237,7 +237,7 @@ export function QuestToolbar({
             <div
               role="listbox"
               aria-label="Sort quests"
-              className="du-popover-in absolute top-10 right-0 z-30 w-44 overflow-hidden rounded-[10px] border border-white/[0.1] bg-[#181920] p-1 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
+              className="du-popover-in absolute top-10 right-0 z-30 w-44 overflow-hidden rounded-[10px] bg-[#181920] p-1 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
             >
               {QUEST_SORT_OPTIONS.map((option) => {
                 const selected = option.value === sortBy;
@@ -273,10 +273,10 @@ export function QuestToolbar({
             aria-haspopup="dialog"
             aria-expanded={openMenu === 'filters'}
             aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : 'Filters'}
-            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
+            className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
               openMenu === 'filters' || activeFilterCount > 0
-                ? 'border-[#5865f2]/55 bg-[#242636] text-white'
-                : 'border-white/[0.09] bg-[#1b1c22] text-[#dbdee1] hover:border-white/[0.15] hover:bg-[#23252d] hover:text-white'
+                ? 'bg-[#242636] text-white'
+                : 'bg-[#1b1c22] text-[#dbdee1] hover:bg-[#23252d] hover:text-white'
             }`}
           >
             <FilterSlidersGlyph
@@ -298,7 +298,7 @@ export function QuestToolbar({
             <div
               role="dialog"
               aria-label="Filter available quests"
-              className="du-popover-in absolute top-10 right-0 z-30 w-64 overflow-hidden rounded-[10px] border border-white/[0.1] bg-[#181920] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
+              className="du-popover-in absolute top-10 right-0 z-30 w-64 overflow-hidden rounded-[10px] bg-[#181920] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
             >
               <div className="flex items-center justify-between pb-2.5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[#949ba4]">
@@ -315,7 +315,7 @@ export function QuestToolbar({
                 ) : null}
               </div>
 
-              <div className="space-y-3 border-t border-white/[0.07] pt-3">
+              <div className="space-y-3 pt-3">
                 <div>
                   <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#7c808b]">
                     Reward
@@ -354,7 +354,7 @@ export function QuestToolbar({
                   </div>
                 </div>
 
-                <div className="border-t border-white/[0.07] pt-2.5">
+                <div className="pt-2.5">
                   <FilterCheckboxRow
                     label="Hide activity quests"
                     checked={Boolean(filters.hideActivityQuests)}
@@ -363,7 +363,7 @@ export function QuestToolbar({
                 </div>
 
                 {hiddenCount > 0 ? (
-                  <div className="border-t border-white/[0.07] pt-2.5">
+                  <div className="pt-2.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -406,10 +406,8 @@ function FilterCheckboxRow({ label, checked, onToggle }: FilterCheckboxRowProps)
       <span>{label}</span>
       <span
         aria-hidden="true"
-        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
-          checked
-            ? 'border-[#5865f2] bg-[#5865f2] text-white'
-            : 'border-white/25 bg-transparent text-transparent'
+        className={`flex h-4 w-4 items-center justify-center rounded-[4px] transition-colors ${
+          checked ? 'bg-[#5865f2] text-white' : 'bg-white/[0.12] text-transparent'
         }`}
       >
         <CheckGlyph className="h-3 w-3" />

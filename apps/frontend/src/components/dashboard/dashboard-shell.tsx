@@ -78,7 +78,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header
-            className={`sticky top-0 z-20 flex h-14 shrink-0 items-center border-b border-white/[0.06] bg-[#16171d]/90 px-4 backdrop-blur-md sm:px-8 ${
+            className={`sticky top-0 z-20 flex h-14 shrink-0 items-center bg-[#16171d]/90 px-4 backdrop-blur-md sm:px-8 ${
               sidebarCollapsed ? '' : 'lg:hidden'
             }`}
           >
@@ -87,7 +87,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Open navigation menu"
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/[0.08] bg-[#1c1d25] text-[#c5c0d2] transition-colors hover:border-white/[0.16] hover:text-white active:scale-[0.97] lg:hidden"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#1c1d25] text-[#c5c0d2] transition-colors hover:bg-[#252630] hover:text-white active:scale-[0.97] lg:hidden"
               >
                 <MenuLinesGlyph className="h-[18px] w-[18px]" />
               </button>
@@ -99,10 +99,10 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 aria-hidden={!sidebarCollapsed}
                 aria-label="Expand sidebar"
                 title="Expand sidebar"
-                className={`hidden h-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-white/[0.08] bg-[#1c1d25] text-[#a59fb2] transition-[width,opacity,transform,margin,border-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-white/[0.18] hover:text-white active:scale-[0.97] motion-reduce:transition-none lg:flex ${
+                className={`hidden h-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-[#1c1d25] text-[#a59fb2] transition-[width,opacity,transform,margin,background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#252630] hover:text-white active:scale-[0.97] motion-reduce:transition-none lg:flex ${
                   sidebarCollapsed
                     ? 'mr-0.5 w-8 scale-100 opacity-100'
-                    : 'pointer-events-none -mr-2.5 w-0 scale-90 border-transparent opacity-0'
+                    : 'pointer-events-none -mr-2.5 w-0 scale-90 opacity-0'
                 }`}
               >
                 <SidebarPanelGlyph className="h-[17px] w-[17px] shrink-0" />
@@ -127,7 +127,7 @@ function DashboardLoadingSkeleton() {
       aria-label="Loading workspace"
       className="flex min-h-dvh bg-[#16171d] text-white"
     >
-      <div className="hidden h-dvh w-[328px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#121318] p-4 lg:flex">
+      <div className="hidden h-dvh w-[328px] shrink-0 flex-col justify-between bg-[#121318] p-4 lg:flex">
         <div className="space-y-6">
           <div className="flex items-center gap-3 pb-2">
             <div className="h-9 w-9 rounded-full bg-white/[0.08]" />
@@ -146,12 +146,12 @@ function DashboardLoadingSkeleton() {
       </div>
 
       <div className="flex flex-1 flex-col">
-        <div className="flex h-14 items-center border-b border-white/[0.06] px-4 sm:px-8 lg:hidden">
+        <div className="flex h-14 items-center px-4 sm:px-8 lg:hidden">
           <div className="h-8 w-8 rounded-lg bg-white/[0.06]" />
         </div>
         <div className="w-full space-y-6 px-5 py-8 sm:px-8 lg:px-10">
           <div className="h-8 w-36 rounded-lg bg-white/[0.08]" />
-          <div className="w-full overflow-hidden rounded-2xl border border-white/[0.06] bg-[#121318]">
+          <div className="w-full overflow-hidden rounded-2xl bg-[#121318]">
             <div className="h-52 w-full bg-white/[0.05] sm:h-60 lg:h-64" />
             <div className="flex flex-wrap items-end gap-6 px-6 pb-8 sm:px-8 lg:px-10">
               <div className="-mt-16 h-32 w-32 rounded-full bg-white/[0.08] ring-[8px] ring-[#121318]" />
@@ -175,7 +175,7 @@ interface DashboardSessionErrorProps {
 function DashboardSessionError({ message, onRetry }: DashboardSessionErrorProps) {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[#16171d] px-6 py-16 text-white">
-      <div className="w-full max-w-md space-y-5 rounded-xl border border-[#3b3440] bg-[#121318] p-6">
+      <div className="w-full max-w-md space-y-5 rounded-xl bg-[#121318] p-6">
         <div className="space-y-2">
           <p className="font-mono text-xs uppercase tracking-[0.08em] text-[#867e8e]">
             SESSION CHECK

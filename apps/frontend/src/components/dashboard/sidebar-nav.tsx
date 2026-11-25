@@ -162,7 +162,7 @@ export function SidebarNav({
 
   const renderSidebarBody = (isCollapsed: boolean, isMobileDrawer: boolean) => (
     <div className="flex h-full flex-col bg-[#121318] text-white">
-      <div className="flex h-[68px] shrink-0 items-center border-b border-white/[0.07] px-3">
+      <div className="flex h-[68px] shrink-0 items-center px-3">
         <div className="flex min-w-0 flex-1 items-center pl-[6px]">
           <Link
             href="/dashboard"
@@ -273,7 +273,7 @@ export function SidebarNav({
         </div>
       </nav>
 
-      <div className="shrink-0 space-y-2.5 border-t border-white/[0.07] px-3 py-3">
+      <div className="shrink-0 space-y-2.5 px-3 py-3">
         <SidebarLink
           item={SETTINGS_NAV_ITEM}
           active={settingsActive}
@@ -291,7 +291,7 @@ export function SidebarNav({
       <aside
         aria-label="Primary sidebar"
         style={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : width }}
-        className={`sticky top-0 z-30 hidden h-dvh shrink-0 border-r border-white/[0.07] lg:block ${
+        className={`sticky top-0 z-30 hidden h-dvh shrink-0 lg:block ${
           isResizing
             ? ''
             : 'transition-[width] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
@@ -347,7 +347,7 @@ export function SidebarNav({
             onClick={onCloseMobile}
             className="du-backdrop-in fixed inset-0 bg-black/65 backdrop-blur-[2px]"
           />
-          <aside className="du-drawer-in relative z-10 h-dvh w-[328px] max-w-[88vw] border-r border-white/[0.08] shadow-[16px_0_48px_rgba(0,0,0,0.6)]">
+          <aside className="du-drawer-in relative z-10 h-dvh w-[328px] max-w-[88vw] shadow-[16px_0_48px_rgba(0,0,0,0.6)]">
             {renderSidebarBody(false, true)}
           </aside>
         </div>
@@ -374,7 +374,7 @@ function SidebarLink({ item, active, collapsed, onSelect }: SidebarLinkProps) {
       title={collapsed ? item.label : undefined}
       className={`group flex h-10 items-center rounded-[10px] pl-[14.5px] pr-2.5 text-[13.5px] font-medium transition-colors duration-150 active:scale-[0.985] ${
         active
-          ? 'bg-[#24252e] text-white ring-1 ring-inset ring-white/[0.08]'
+          ? 'bg-[#24252e] text-white'
           : 'text-[#aba6b8] hover:bg-white/[0.045] hover:text-[#f0eef6]'
       }`}
     >
@@ -394,7 +394,11 @@ function SidebarLink({ item, active, collapsed, onSelect }: SidebarLinkProps) {
         <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap pl-3">
           <span className="truncate">{item.label}</span>
 
-          {item.status === 'planned' ? (
+          {item.isNew ? (
+            <span className="shrink-0 rounded-full bg-[#5865f2] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] leading-none text-white">
+              New
+            </span>
+          ) : item.status === 'planned' ? (
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] leading-none ${
                 active ? 'bg-white/[0.1] text-[#d9d5e6]' : 'bg-white/[0.05] text-[#7c7788]'
