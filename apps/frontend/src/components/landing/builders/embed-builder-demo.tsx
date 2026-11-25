@@ -55,11 +55,43 @@ import { ImageField } from '@/components/dashboard/embed-builder/image-field';
 type EmbedMode = 'classic' | 'v2';
 
 const ROW = 'rounded-md bg-[#19191d]';
-const BARE_INPUT =
-  'w-full min-w-0 bg-transparent text-xs text-white outline-none placeholder:text-white/30';
+const BARE_INPUT = 'w-full min-w-0 bg-transparent text-xs text-white placeholder:text-white/30';
 const COUNTER = 'shrink-0 text-[10px] tabular-nums text-white/35';
 const ICON_BUTTON =
-  'flex size-7 shrink-0 items-center justify-center rounded-md text-white/45 transition-colors outline-none hover:bg-white/[0.06] hover:text-white';
+  'flex size-7 shrink-0 items-center justify-center rounded-md text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white';
+
+const ACTION_BUTTON_STYLE_CLASS: Record<Extract<V2Block, { type: 'action' }>['style'], string> = {
+  Primary: 'bg-[#5865f2] text-white',
+  Secondary: 'bg-[#4e5058] text-white',
+  Success: 'bg-[#248046] text-white',
+  Danger: 'bg-[#da373c] text-white',
+  Link: 'bg-[#4e5058] text-white',
+};
+
+function revokeBlobUrl(url: string) {
+  if (url.startsWith('blob:')) {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function collectEmbedBlobUrls(draft: EmbedDraft): string[] {
+  return [draft.authorIconUrl, draft.thumbnailUrl, draft.imageUrl, draft.footerIconUrl].filter(
+    (url) => url.startsWith('blob:'),
+  );
+}
+
+function collectV2BlockBlobUrls(block: V2Block): string[] {
+  switch (block.type) {
+    case 'section':
+      return block.thumbnailUrl.startsWith('blob:') ? [block.thumbnailUrl] : [];
+    case 'media':
+      return block.items.map((item) => item.url).filter((url) => url.startsWith('blob:'));
+    case 'action':
+      return collectEmbedBlobUrls(block.responseEmbed);
+    default:
+      return [];
+  }
+}
 
 const INITIAL_EMBED: EmbedDraft = {
   content: 'Patch notes are live 🎉',
@@ -183,14 +215,14 @@ function UrlPopover({
             onKeyDown={(event) => {
               if (event.key === 'Enter') save(draft);
             }}
-            className="h-10 w-full rounded-md bg-[#111116] px-3 text-xs text-white outline-none placeholder:text-white/30"
+            className="h-10 w-full rounded-md bg-[#111116] px-3 text-xs text-white placeholder:text-white/30"
           />
           <div className="mt-2 flex justify-end gap-2">
             {value ? (
               <button
                 type="button"
                 onClick={() => save('')}
-                className="rounded-md bg-[#f23f43]/10 px-3 py-2 text-xs text-[#f27474] outline-none"
+                className="rounded-md bg-[#f23f43]/10 px-3 py-2 text-xs text-[#f27474]"
               >
                 Remove
               </button>
@@ -198,7 +230,7 @@ function UrlPopover({
             <button
               type="button"
               onClick={() => save(draft)}
-              className="rounded-md bg-[#5865f2] px-3 py-2 text-xs font-medium text-white outline-none"
+              className="rounded-md bg-[#5865f2] px-3 py-2 text-xs font-medium text-white"
             >
               Save
             </button>
@@ -291,7 +323,7 @@ function NestedEmbedEditor({
             <button
               type="button"
               onClick={toggle}
-              className={`${ROW} flex h-16 w-full items-center justify-center overflow-hidden text-white/45 outline-none hover:text-white`}
+              className={`${ROW} flex h-16 w-full items-center justify-center overflow-hidden text-white/45 hover:text-white`}
             >
               {hasImage ? (
                 <PreviewImage src={draft.thumbnailUrl} alt="" className="size-full" />
@@ -309,7 +341,7 @@ function NestedEmbedEditor({
             <button
               type="button"
               onClick={toggle}
-              className={`${ROW} flex h-16 w-full items-center justify-center overflow-hidden text-white/45 outline-none hover:text-white`}
+              className={`${ROW} flex h-16 w-full items-center justify-center overflow-hidden text-white/45 hover:text-white`}
             >
               {hasImage ? (
                 <PreviewImage src={draft.imageUrl} alt="" className="size-full" />
@@ -461,7 +493,7 @@ function ClassicEditor({
                   type="button"
                   aria-label="Thumbnail"
                   onClick={toggle}
-                  className={`${ROW} relative flex h-16 w-16 items-center justify-center overflow-hidden text-white/45 transition-colors outline-none hover:bg-[#202025] hover:text-white`}
+                  className={`${ROW} relative flex h-16 w-16 items-center justify-center overflow-hidden text-white/45 transition-colors hover:bg-[#202025] hover:text-white`}
                 >
                   {hasImage ? (
                     <PreviewImage src={draft.thumbnailUrl} alt="" className="absolute inset-0" />
@@ -482,7 +514,7 @@ function ClassicEditor({
                   update('fields', [...draft.fields, { name: '', value: '', inline: false }]);
                   setOpenField(draft.fields.length);
                 }}
-                className="flex items-center gap-1 text-xs text-[#a78bfa] outline-none disabled:opacity-40"
+                className="flex items-center gap-1 text-xs text-[#a78bfa] disabled:opacity-40"
               >
                 <Add size={14} aria-hidden="true" />
                 Add field
@@ -500,7 +532,7 @@ function ClassicEditor({
                       type="button"
                       aria-expanded={open}
                       onClick={() => setOpenField(open ? null : index)}
-                      className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
                     >
                       <ArrowDown2
                         size={14}
@@ -577,7 +609,7 @@ function ClassicEditor({
                 type="button"
                 onClick={toggle}
                 aria-label="Image"
-                className="flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-[#19191f] text-white/45 transition-colors outline-none hover:bg-[#1e1e25] hover:text-white"
+                className="flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-[#19191f] text-white/45 transition-colors hover:bg-[#1e1e25] hover:text-white"
               >
                 {hasImage ? (
                   <PreviewImage src={draft.imageUrl} alt="" className="size-full" />
@@ -712,7 +744,7 @@ function AddComponentMenu({ onAdd }: { onAdd: (block: V2Block) => void }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="flex h-9 items-center gap-1.5 rounded-lg bg-[#1c1c20] px-3 text-xs font-semibold text-white/75 transition-colors outline-none hover:bg-[#27272a] hover:text-white"
+        className="flex h-9 items-center gap-1.5 rounded-lg bg-[#1c1c20] px-3 text-xs font-semibold text-white/75 transition-colors hover:bg-[#27272a] hover:text-white"
       >
         <Add size={15} aria-hidden="true" />
         Add Component
@@ -729,7 +761,7 @@ function AddComponentMenu({ onAdd }: { onAdd: (block: V2Block) => void }) {
                   onAdd(create());
                   setOpen(false);
                 }}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-xs font-semibold text-white transition-colors outline-none hover:bg-[#5865f2]/10 hover:text-[#aab1ff]"
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#5865f2]/10 hover:text-[#aab1ff]"
               >
                 <span>{label}</span>
                 <span className="flex size-6 items-center justify-center rounded-md bg-white/10">
@@ -831,7 +863,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                 <button
                   type="button"
                   onClick={toggle}
-                  className="flex h-20 w-full items-center justify-center overflow-hidden rounded-md bg-[#111116] text-white/45 outline-none hover:text-white"
+                  className="flex h-20 w-full items-center justify-center overflow-hidden rounded-md bg-[#111116] text-white/45 hover:text-white"
                 >
                   {hasImage ? (
                     <PreviewImage src={block.thumbnailUrl} alt="" className="size-full" />
@@ -888,7 +920,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                 buttons: [...block.buttons, createEmptyLinkButton()],
               })
             }
-            className="flex items-center gap-1 text-xs text-[#a78bfa] outline-none disabled:opacity-40"
+            className="flex items-center gap-1 text-xs text-[#a78bfa] disabled:opacity-40"
           >
             <Add size={14} aria-hidden="true" />
             Add button {block.buttons.length}/{ACTION_ROW_BUTTON_LIMIT}
@@ -933,7 +965,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                     <button
                       type="button"
                       onClick={toggle}
-                      className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#19191d] text-white/45 outline-none hover:text-white"
+                      className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#19191d] text-white/45 hover:text-white"
                     >
                       {hasImage ? (
                         <PreviewImage src={item.url} alt="" className="size-full" />
@@ -963,13 +995,14 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                   <button
                     type="button"
                     aria-label={`Remove media ${index + 1}`}
-                    onClick={() =>
+                    onClick={() => {
+                      revokeBlobUrl(item.url);
                       onChange({
                         ...block,
                         items: block.items.filter((_, entryIndex) => entryIndex !== index),
-                      })
-                    }
-                    className="text-[11px] text-[#f27474] outline-none"
+                      });
+                    }}
+                    className="text-[11px] text-[#f27474]"
                   >
                     Remove item
                   </button>
@@ -986,7 +1019,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                 items: [...block.items, { url: '', description: '' }],
               })
             }
-            className="flex items-center gap-1 text-xs text-[#a78bfa] outline-none disabled:opacity-40"
+            className="flex items-center gap-1 text-xs text-[#a78bfa] disabled:opacity-40"
           >
             <Add size={14} aria-hidden="true" />
             Add media {block.items.length}/{MEDIA_GALLERY_ITEM_LIMIT}
@@ -1021,7 +1054,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                     style: event.target.value as Extract<V2Block, { type: 'action' }>['style'],
                   })
                 }
-                className="h-9 w-full rounded-md bg-[#111116] px-2 text-xs text-white outline-none"
+                className="h-9 w-full rounded-md bg-[#111116] px-2 text-xs text-white"
               >
                 <option value="Primary">Primary</option>
                 <option value="Secondary">Secondary</option>
@@ -1120,7 +1153,10 @@ function ComponentsV2Editor({
                   <button
                     type="button"
                     aria-label={`Delete ${label}`}
-                    onClick={() => setBlocks(draft.blocks.filter((item) => item.id !== block.id))}
+                    onClick={() => {
+                      collectV2BlockBlobUrls(block).forEach(revokeBlobUrl);
+                      setBlocks(draft.blocks.filter((item) => item.id !== block.id));
+                    }}
                     className={`${ICON_BUTTON} hover:text-[#f27474]`}
                   >
                     <Trash size={14} variant="Bulk" aria-hidden="true" />
@@ -1274,7 +1310,9 @@ function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: nu
           case 'action':
             return (
               <div key={block.id} className="space-y-2">
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#5865f2] px-3 text-sm font-medium text-white">
+                <span
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium ${ACTION_BUTTON_STYLE_CLASS[block.style]}`}
+                >
                   {block.emoji ? <DiscordEmojiPreview value={block.emoji} /> : null}
                   {block.label || 'Action'}
                 </span>
@@ -1300,17 +1338,32 @@ export function EmbedBuilderDemo() {
   const [mode, setMode] = useState<EmbedMode>('classic');
   const [embed, setEmbed] = useState<EmbedDraft>(INITIAL_EMBED);
   const [v2, setV2] = useState<ComponentsV2Draft>(INITIAL_V2);
+  const latestDraftsRef = useRef({ embed, v2 });
+
+  useEffect(() => {
+    latestDraftsRef.current = { embed, v2 };
+  }, [embed, v2]);
+
+  useEffect(() => {
+    return () => {
+      const { embed: lastEmbed, v2: lastV2 } = latestDraftsRef.current;
+      collectEmbedBlobUrls(lastEmbed).forEach(revokeBlobUrl);
+      lastV2.blocks.flatMap(collectV2BlockBlobUrls).forEach(revokeBlobUrl);
+    };
+  }, []);
 
   const issues = useMemo(
     () => (mode === 'classic' ? validateClassicEmbed(embed) : validateComponentsV2(v2)),
     [embed, v2, mode],
   );
+  const classicTimestampIso =
+    mode === 'classic' && embed.timestamp ? new Date(now ?? 0).toISOString() : '';
   const payload = useMemo(
     () =>
       mode === 'classic'
-        ? buildClassicEmbedPayload(embed, new Date(now ?? 0).toISOString())
+        ? buildClassicEmbedPayload(embed, classicTimestampIso)
         : buildComponentsV2Payload(v2),
-    [embed, v2, mode, now],
+    [embed, v2, mode, classicTimestampIso],
   );
 
   return (

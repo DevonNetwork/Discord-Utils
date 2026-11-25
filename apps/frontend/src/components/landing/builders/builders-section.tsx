@@ -118,7 +118,7 @@ export function BuildersSection() {
               aria-controls={`builder-panel-${tab.id}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => setActiveId(tab.id)}
-              className={`flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors outline-none ${
+              className={`flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors ${
                 selected ? 'bg-[#19191d] text-white' : 'text-white/55 hover:text-white'
               }`}
             >

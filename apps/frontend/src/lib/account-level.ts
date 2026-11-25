@@ -1,4 +1,18 @@
-export type AccountLevel = 1 | 2 | 3 | 4 | 5 | 6;
+import {
+  accountLevelBadgeSrc,
+  getAccountLevelProgress,
+  LEVEL_THRESHOLDS,
+  type AccountLevel,
+  type AccountLevelProgress,
+} from '@discord-utils/shared';
+
+export {
+  accountLevelBadgeSrc,
+  getAccountLevelProgress,
+  LEVEL_THRESHOLDS,
+  type AccountLevel,
+  type AccountLevelProgress,
+};
 
 export interface AccountLevelTheme {
   name: string;
@@ -6,9 +20,6 @@ export interface AccountLevelTheme {
   fireColors: readonly [string, string, string];
   accent: string;
 }
-
-/** Completed Quests needed to reach each level, index 0 = level 1. */
-export const LEVEL_THRESHOLDS: readonly number[] = [0, 3, 8, 15, 25, 40];
 
 export const LEVEL_THEMES: Record<AccountLevel, AccountLevelTheme> = {
   1: {
@@ -42,47 +53,6 @@ export const LEVEL_THEMES: Record<AccountLevel, AccountLevelTheme> = {
     accent: '#ff8a3d',
   },
 };
-
-export interface AccountLevelProgress {
-  level: AccountLevel;
-  completed: number;
-  currentThreshold: number;
-  nextThreshold: number | null;
-  /** 0–1 progress toward the next level; 1 at the max level. */
-  progress: number;
-  remaining: number;
-}
-
-export function getAccountLevelProgress(completedQuests: number): AccountLevelProgress {
-  const completed = Math.max(0, Math.floor(completedQuests));
-  let index = 0;
-  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i -= 1) {
-    if (completed >= (LEVEL_THRESHOLDS[i] ?? 0)) {
-      index = i;
-      break;
-    }
-  }
-
-  const currentThreshold = LEVEL_THRESHOLDS[index] ?? 0;
-  const nextThreshold = LEVEL_THRESHOLDS[index + 1] ?? null;
-  const progress =
-    nextThreshold === null
-      ? 1
-      : (completed - currentThreshold) / (nextThreshold - currentThreshold);
-
-  return {
-    level: (index + 1) as AccountLevel,
-    completed,
-    currentThreshold,
-    nextThreshold,
-    progress,
-    remaining: nextThreshold === null ? 0 : nextThreshold - completed,
-  };
-}
-
-export function accountLevelBadgeSrc(level: AccountLevel): string {
-  return `/badges/level-${level}.webp`;
-}
 
 export interface FireStrength {
   /** 0 is an empty void, 1 is a full blaze. */

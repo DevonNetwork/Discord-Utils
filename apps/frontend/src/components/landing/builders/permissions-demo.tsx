@@ -110,7 +110,7 @@ export function PermissionsDemo() {
                     aria-pressed={on}
                     title={flag.description}
                     onClick={() => toggle(flag.key)}
-                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors outline-none ${
+                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${
                       on
                         ? flag.dangerous
                           ? 'bg-[#f23f43]/15 text-[#f8a5a7]'

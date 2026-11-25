@@ -94,7 +94,7 @@ export function ToggleChip({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`rounded-md px-2.5 py-1 text-xs transition-colors outline-none ${
+      className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
         pressed
           ? 'bg-[#5865f2]/20 text-[#aab1ff]'
           : 'bg-[#19191d] text-white/60 hover:bg-[#222228] hover:text-white'

@@ -91,6 +91,36 @@ export function recordCompletedQuests(accountId: string, questIds: readonly stri
   listeners.forEach((listener) => listener());
 }
 
+export function removeCompletedQuestsForAccount(
+  store: CompletedQuestsStore,
+  accountId: string,
+): CompletedQuestsStore {
+  if (!(accountId in store)) return store;
+  const next: Record<string, readonly string[]> = {};
+  for (const [key, value] of Object.entries(store)) {
+    if (key !== accountId) {
+      next[key] = value;
+    }
+  }
+  return next;
+}
+
+export function clearCompletedQuestsForAccount(accountId: string): void {
+  const current = getClientSnapshot();
+  const next = removeCompletedQuestsForAccount(current, accountId);
+  if (next === current) return;
+  try {
+    if (Object.keys(next).length === 0) {
+      window.localStorage.removeItem(COMPLETED_QUESTS_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(COMPLETED_QUESTS_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    return;
+  }
+  listeners.forEach((listener) => listener());
+}
+
 export function useCompletedQuestsStore(): CompletedQuestsStore {
   return useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 }

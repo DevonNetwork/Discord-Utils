@@ -76,7 +76,7 @@ function ToolbarButton({
       aria-pressed={active}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`flex size-8 items-center justify-center rounded-md text-[17px] leading-none transition-colors outline-none ${
+      className={`flex size-8 items-center justify-center rounded-md text-[17px] leading-none transition-colors ${
         active
           ? 'bg-white/[0.1] text-white'
           : 'text-white/60 hover:bg-white/[0.06] hover:text-white'
@@ -220,7 +220,7 @@ export function DiscordTextEditor({
                     apply((start, end) => insertText(value, start, end, emoji));
                     setEmojiOpen(false);
                   }}
-                  className="flex size-7 items-center justify-center rounded-md text-lg outline-none transition-colors hover:bg-white/[0.08]"
+                  className="flex size-7 items-center justify-center rounded-md text-lg transition-colors hover:bg-white/[0.08]"
                 >
                   {emoji}
                 </button>
@@ -253,7 +253,7 @@ export function DiscordTextEditor({
           placeholder={placeholder}
           onKeyDown={onKeyDown}
           onChange={(event) => onChange(event.target.value)}
-          className="block w-full resize-y rounded-b-md bg-transparent px-3.5 py-3 text-sm leading-relaxed text-white outline-none placeholder:text-white/35 focus-visible:outline-none"
+          className="block w-full resize-y rounded-b-md bg-transparent px-3.5 py-3 text-sm leading-relaxed text-white placeholder:text-white/35"
         />
       )}
       {maxLength !== undefined ? (

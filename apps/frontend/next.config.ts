@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
-    optimizePackageImports: ['lucide-react'],
+    optimizePackageImports: ['lucide-react', 'iconsax-reactjs'],
   },
   async headers() {
     return [

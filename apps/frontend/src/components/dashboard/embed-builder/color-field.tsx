@@ -40,7 +40,7 @@ export function ColorField({ label, value, onChange }: ColorFieldProps) {
           type="button"
           aria-label={`Remove ${label.toLowerCase()}`}
           onClick={() => onChange(null)}
-          className="flex size-7 items-center justify-center rounded-md text-white/45 outline-none transition-colors hover:bg-white/[0.06] hover:text-[#f27474]"
+          className="flex size-7 items-center justify-center rounded-md text-white/45 transition-colors hover:bg-white/[0.06] hover:text-[#f27474]"
         >
           <CloseCircle size={16} variant="Bulk" aria-hidden="true" />
         </button>

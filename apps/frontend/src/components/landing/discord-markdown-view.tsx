@@ -21,7 +21,7 @@ function Spoiler({ children }: { children: ReactNode }) {
       type="button"
       aria-label="Reveal spoiler"
       onClick={() => setRevealed(true)}
-      className="cursor-pointer rounded-[3px] bg-[#111116] px-0.5 text-transparent transition-colors outline-none select-none hover:bg-[#18181d] [&_*]:text-transparent"
+      className="cursor-pointer rounded-[3px] bg-[#111116] px-0.5 text-transparent transition-colors select-none hover:bg-[#18181d] [&_*]:text-transparent"
     >
       {children}
     </button>

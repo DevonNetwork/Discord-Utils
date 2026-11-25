@@ -1,9 +1,19 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import EmojiPicker, { Theme, type EmojiClickData } from 'emoji-picker-react';
+import dynamic from 'next/dynamic';
+import type { EmojiClickData, Theme } from 'emoji-picker-react';
 import { EmojiHappy, Trash } from 'iconsax-reactjs';
 import { parseDiscordEmoji } from '@/lib/discord-emoji';
+
+const EmojiPicker = dynamic(() => import('emoji-picker-react'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[280px] items-center justify-center rounded-md bg-[#111116] text-xs text-white/45">
+      Loading emoji picker…
+    </div>
+  ),
+});
 
 interface EmojiFieldProps {
   label: string;
@@ -40,7 +50,7 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="flex size-8 items-center justify-center rounded-md bg-[#111116] text-white/70 outline-none transition-colors hover:bg-[#1a1a20] hover:text-white"
+        className="flex size-8 items-center justify-center rounded-md bg-[#111116] text-white/70 transition-colors hover:bg-[#1a1a20] hover:text-white"
       >
         {parsed?.kind === 'custom' && parsed.cdnUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- Discord CDN emoji preview
@@ -62,7 +72,7 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
                 onChange(null);
                 setOpen(false);
               }}
-              className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-white/45 outline-none hover:bg-white/[0.06] hover:text-[#f27474]"
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-white/45 hover:bg-white/[0.06] hover:text-[#f27474]"
             >
               <Trash size={12} variant="Bulk" aria-hidden="true" />
               None
@@ -70,7 +80,7 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
           </div>
 
           <EmojiPicker
-            theme={Theme.DARK}
+            theme={'dark' as Theme}
             width="100%"
             height={280}
             lazyLoadEmojis
@@ -91,7 +101,7 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
                 value={customDraft}
                 onChange={(event) => setCustomDraft(event.target.value)}
                 placeholder="<:name:123456789012345678>"
-                className="h-9 min-w-0 flex-1 rounded-md bg-[#111116] px-2.5 font-mono text-[11px] text-white outline-none placeholder:text-white/25"
+                className="h-9 min-w-0 flex-1 rounded-md bg-[#111116] px-2.5 font-mono text-[11px] text-white placeholder:text-white/25"
               />
               <button
                 type="button"
@@ -102,7 +112,7 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
                   setCustomDraft('');
                   setOpen(false);
                 }}
-                className="rounded-md bg-[#5865f2] px-3 text-xs font-medium text-white outline-none"
+                className="rounded-md bg-[#5865f2] px-3 text-xs font-medium text-white"
               >
                 Use
               </button>

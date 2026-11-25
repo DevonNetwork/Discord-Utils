@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Category } from 'iconsax-reactjs';
 import { DiscordMark } from '@/components/icons/ui-icons';
 import { BuildersSection } from '@/components/landing/builders/builders-section';
@@ -54,10 +55,10 @@ export default function HomePage() {
                 className="du-fade-in mt-9 flex flex-wrap gap-3"
                 style={{ animationDelay: '160ms' }}
               >
-                <a href="/login" className="du-btn du-btn-primary du-btn-lg">
+                <Link href="/login" className="du-btn du-btn-primary du-btn-lg">
                   <DiscordMark className="size-4" />
                   <span>Sign in with Discord</span>
-                </a>
+                </Link>
                 <a href="#quests" className="du-btn du-btn-neutral du-btn-lg">
                   <Category size={16} variant="Bulk" aria-hidden="true" />
                   <span>Explore tools</span>

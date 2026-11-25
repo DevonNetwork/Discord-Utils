@@ -9,10 +9,12 @@ import {
   LiveQuestsResponseSchema,
   LocalAccountTokenResponseSchema,
   LogoutResponseSchema,
+  MAX_SYNC_BADGE_QUEST_IDS,
   QuestCompletionResponseSchema,
   QuestHeartbeatProxyResponseSchema,
   RemoteAuthSessionResponseSchema,
   RemoveConnectedAccountResponseSchema,
+  SnowflakeIdSchema,
   SyncBadgesRequestSchema,
   UserBadgesResponseSchema,
   type AddConnectedAccountResponse,
@@ -628,4 +630,49 @@ export async function syncUserBadges(
 
   const json: unknown = await response.json();
   return UserBadgesResponseSchema.parse(json);
+}
+
+/**
+ * Filters local quest IDs to valid Discord Snowflakes and syncs them in
+ * batches of MAX_SYNC_BADGE_QUEST_IDS (500). Falls back to fetching persisted
+ * badge progress when no valid local IDs are present.
+ */
+export async function syncAllUserBadges(
+  questIds: readonly string[],
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<UserBadgesResponse> {
+  const validIds: string[] = [];
+  const seen = new Set<string>();
+  for (const rawId of questIds) {
+    const parsed = SnowflakeIdSchema.safeParse(rawId);
+    if (parsed.success && !seen.has(parsed.data)) {
+      seen.add(parsed.data);
+      validIds.push(parsed.data);
+    }
+  }
+
+  if (validIds.length === 0) {
+    return fetchUserBadges(accountId, signal);
+  }
+
+  const newlyUnlocked = new Set<string>();
+  let latest: UserBadgesResponse | null = null;
+
+  for (let offset = 0; offset < validIds.length; offset += MAX_SYNC_BADGE_QUEST_IDS) {
+    const chunk = validIds.slice(offset, offset + MAX_SYNC_BADGE_QUEST_IDS);
+    latest = await syncUserBadges({ questIds: chunk }, accountId, signal);
+    for (const badgeId of latest.newlyUnlocked) {
+      newlyUnlocked.add(badgeId);
+    }
+  }
+
+  if (!latest) {
+    return fetchUserBadges(accountId, signal);
+  }
+
+  return {
+    ...latest,
+    newlyUnlocked: [...newlyUnlocked],
+  };
 }

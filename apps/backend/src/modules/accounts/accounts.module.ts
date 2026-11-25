@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
+import {
+  AccountQuestCompletion,
+  AccountQuestCompletionSchema,
+} from '../badges/schemas/account-quest-completion.schema';
+import { UserBadgeUnlock, UserBadgeUnlockSchema } from '../badges/schemas/user-badge-unlock.schema';
 import { OAuthModule } from '../oauth/oauth.module';
 import { AccountsController } from './accounts.controller';
 import { AccountsService } from './accounts.service';
@@ -9,7 +14,11 @@ import { ConnectedAccount, ConnectedAccountSchema } from './schemas/connected-ac
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: ConnectedAccount.name, schema: ConnectedAccountSchema }]),
+    MongooseModule.forFeature([
+      { name: ConnectedAccount.name, schema: ConnectedAccountSchema },
+      { name: AccountQuestCompletion.name, schema: AccountQuestCompletionSchema },
+      { name: UserBadgeUnlock.name, schema: UserBadgeUnlockSchema },
+    ]),
     AuthModule,
     OAuthModule,
   ],

@@ -54,6 +54,25 @@ describe('classic embeds', () => {
     expect(payload.embeds[0]).not.toHaveProperty('color');
   });
 
+  it('assigns distinct attachment filenames for multiple uploaded images', () => {
+    const payload = buildClassicEmbedPayload(
+      {
+        ...draft,
+        authorIconUrl: 'blob:http://localhost/author',
+        thumbnailUrl: 'blob:http://localhost/thumb',
+        imageUrl: 'data:image/png;base64,AAA',
+        footerIconUrl: 'blob:http://localhost/footer',
+      },
+      '2026-11-25T00:00:00.000Z',
+    );
+    expect(payload.embeds[0]).toMatchObject({
+      author: { name: 'Mommy Meer', icon_url: 'attachment://author-icon.png' },
+      thumbnail: { url: 'attachment://thumbnail.png' },
+      image: { url: 'attachment://image.png' },
+      footer: { text: 'Discord Utils', icon_url: 'attachment://footer-icon.png' },
+    });
+  });
+
   it('flags limits, bad colors, bad URLs and incomplete fields', () => {
     expect(validateClassicEmbed(draft)).toEqual([]);
     const issues = validateClassicEmbed({
@@ -144,6 +163,50 @@ describe('components v2', () => {
   it('omits accent_color when cleared', () => {
     const payload = buildComponentsV2Payload({ ...v2, accentColor: null });
     expect(payload.components[0]).not.toHaveProperty('accent_color');
+  });
+
+  it('emits valid Discord action buttons without a non-standard top-level interactions key and assigns unique gallery attachments', () => {
+    const payload = buildComponentsV2Payload({
+      accentColor: '#5865F2',
+      blocks: [
+        {
+          id: 'media-1',
+          type: 'media',
+          items: [
+            { url: 'blob:http://localhost/a', description: 'First' },
+            { url: 'blob:http://localhost/b', description: 'Second' },
+          ],
+        },
+        {
+          id: 'act-1',
+          type: 'action',
+          label: 'Confirm',
+          emoji: null,
+          style: 'Success',
+          customId: 'confirm_btn',
+          responseEmbed: draft,
+        },
+      ],
+    });
+    expect(payload).not.toHaveProperty('interactions');
+    expect(payload.components[0]?.components[0]).toMatchObject({
+      type: ComponentType.MediaGallery,
+      items: [
+        { media: { url: 'attachment://media-1-1.png' }, description: 'First' },
+        { media: { url: 'attachment://media-1-2.png' }, description: 'Second' },
+      ],
+    });
+    expect(payload.components[0]?.components[1]).toEqual({
+      type: ComponentType.ActionRow,
+      components: [
+        {
+          type: ComponentType.Button,
+          style: 3,
+          label: 'Confirm',
+          custom_id: 'confirm_btn',
+        },
+      ],
+    });
   });
 
   it('counts nested components toward the 40 limit', () => {

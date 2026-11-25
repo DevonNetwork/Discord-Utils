@@ -16,6 +16,27 @@ import {
 } from './schemas/account-quest-completion.schema';
 import { UserBadgeUnlock, type UserBadgeUnlockDocument } from './schemas/user-badge-unlock.schema';
 
+function isDuplicateKeyBulkWriteError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+
+  const candidate = error as {
+    code?: unknown;
+    writeErrors?: ReadonlyArray<{ code?: unknown }>;
+  };
+
+  if (candidate.code === 11000) {
+    return true;
+  }
+
+  return (
+    Array.isArray(candidate.writeErrors) &&
+    candidate.writeErrors.length > 0 &&
+    candidate.writeErrors.every((entry) => entry?.code === 11000)
+  );
+}
+
 @Injectable()
 export class BadgesService {
   constructor(
@@ -101,30 +122,35 @@ export class BadgesService {
     questIds: readonly string[],
     source: 'quest_milestone' | 'sync',
   ): Promise<string[]> {
-    const uniqueQuestIds = [...new Set(questIds.map((id) => id.trim()).filter(Boolean))];
-    if (uniqueQuestIds.length === 0) {
-      return [];
-    }
-
     const accountObjectId = new Types.ObjectId(connectedAccountId);
-    const now = new Date();
-    await this.completionModel.bulkWrite(
-      uniqueQuestIds.map((questId) => ({
-        updateOne: {
-          filter: { connectedAccountId: accountObjectId, questId },
-          update: {
-            $setOnInsert: {
-              ownerUserId,
-              connectedAccountId: accountObjectId,
-              questId,
-              completedAt: now,
+    const uniqueQuestIds = [...new Set(questIds.map((id) => id.trim()).filter(Boolean))];
+
+    if (uniqueQuestIds.length > 0) {
+      const now = new Date();
+      try {
+        await this.completionModel.bulkWrite(
+          uniqueQuestIds.map((questId) => ({
+            updateOne: {
+              filter: { connectedAccountId: accountObjectId, questId },
+              update: {
+                $setOnInsert: {
+                  ownerUserId,
+                  connectedAccountId: accountObjectId,
+                  questId,
+                  completedAt: now,
+                },
+              },
+              upsert: true,
             },
-          },
-          upsert: true,
-        },
-      })),
-      { ordered: false },
-    );
+          })),
+          { ordered: false },
+        );
+      } catch (error: unknown) {
+        if (!isDuplicateKeyBulkWriteError(error)) {
+          throw error;
+        }
+      }
+    }
 
     const completedQuests = await this.completionModel.countDocuments({
       ownerUserId,
@@ -145,34 +171,44 @@ export class BadgesService {
     }
 
     const accountObjectId = new Types.ObjectId(connectedAccountId);
-    const existing = await this.unlockModel
-      .find({
-        connectedAccountId: accountObjectId,
-        badgeId: { $in: badgeIds },
-      })
-      .select({ badgeId: 1 })
-      .lean()
-      .exec();
-    const existingIds = new Set(existing.map((row) => row.badgeId));
-    const missing = badgeIds.filter((badgeId) => !existingIds.has(badgeId));
-    if (missing.length === 0) {
-      return [];
-    }
-
     const now = new Date();
     const catalogById = new Map(LEVEL_BADGE_CATALOG.map((badge) => [badge.id, badge]));
-    await this.unlockModel.insertMany(
-      missing.map((badgeId) => ({
-        ownerUserId,
-        connectedAccountId: accountObjectId,
-        badgeId,
-        category: catalogById.get(badgeId)?.category ?? 'level',
-        source,
-        unlockedAt: now,
-      })),
-      { ordered: false },
-    );
-    return missing;
+
+    try {
+      const result = await this.unlockModel.bulkWrite(
+        badgeIds.map((badgeId) => ({
+          updateOne: {
+            filter: { connectedAccountId: accountObjectId, badgeId },
+            update: {
+              $setOnInsert: {
+                ownerUserId,
+                connectedAccountId: accountObjectId,
+                badgeId,
+                category: catalogById.get(badgeId)?.category ?? 'level',
+                source,
+                unlockedAt: now,
+              },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      );
+
+      const upsertedIndices = Object.keys(result.upsertedIds ?? {})
+        .map((key) => Number.parseInt(key, 10))
+        .filter((index) => Number.isInteger(index) && index >= 0 && index < badgeIds.length)
+        .sort((a, b) => a - b);
+
+      return upsertedIndices
+        .map((index) => badgeIds[index])
+        .filter((badgeId): badgeId is string => typeof badgeId === 'string');
+    } catch (error: unknown) {
+      if (isDuplicateKeyBulkWriteError(error)) {
+        return [];
+      }
+      throw error;
+    }
   }
 
   private async listUnlocks(ownerUserId: Types.ObjectId, connectedAccountId: string) {
@@ -196,20 +232,7 @@ export class BadgesService {
     ownerUserId: Types.ObjectId,
     accountId?: string,
   ): Promise<ConnectedAccountSummary | null> {
-    const resolved = await this.accountsService.resolveDecryptedAccount(ownerUserId, accountId);
-    if (!resolved) {
-      return null;
-    }
-
-    return {
-      id: resolved.account.id,
-      discordId: resolved.account.discordId,
-      username: resolved.account.username,
-      globalName: resolved.account.globalName,
-      displayName: resolved.account.displayName,
-      avatar: resolved.account.avatar,
-      avatarUrl: resolved.account.avatarUrl,
-    };
+    return this.accountsService.resolveAccountSummary(ownerUserId, accountId);
   }
 
   private emptyResponse(account: ConnectedAccountSummary | null): UserBadgesResponse {

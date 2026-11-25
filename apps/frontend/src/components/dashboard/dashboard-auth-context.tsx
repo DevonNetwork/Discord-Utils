@@ -27,6 +27,7 @@ import {
   removeConnectedAccount,
 } from '@/lib/api-client';
 import { connectAccountWithBrowserVerification } from '@/lib/connect-account-token';
+import { clearCompletedQuestsForAccount } from '@/lib/completed-quests-store';
 import { getClientExecutionModeSnapshot } from '@/lib/execution-mode-storage';
 import { clearAllCachedLocalTokens, clearCachedLocalToken } from '@/lib/local-token-store';
 import {
@@ -274,6 +275,7 @@ export function DashboardAuthProvider({
       clearCachedLocalToken(accountId);
       const response = await removeConnectedAccount(accountId);
       clearCachedLiveQuests(accountId);
+      clearCompletedQuestsForAccount(accountId);
       setConnectedAccounts(response.accounts);
       setActiveAccountId(response.activeAccountId);
     } finally {

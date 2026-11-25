@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import {
   BOOST_BADGE_CATALOG,
   LEVEL_BADGE_CATALOG,
@@ -8,7 +9,7 @@ import {
   type BadgeDefinition,
   type UserBadgesResponse,
 } from '@discord-utils/shared';
-import { ApiClientError, fetchUserBadges, syncUserBadges } from '@/lib/api-client';
+import { ApiClientError, fetchUserBadges, syncAllUserBadges } from '@/lib/api-client';
 import { countCompletedQuests, useCompletedQuestsStore } from '@/lib/completed-quests-store';
 import { useDashboardAuth } from './dashboard-auth-context';
 
@@ -16,11 +17,7 @@ function BadgeImage({ src, alt, className }: { src: string; alt: string; classNa
   const safeSrc = src.startsWith('/') ? src : null;
   if (!safeSrc) return null;
 
-  return (
-    // Local public/ assets — avoid next/image relative-src parse errors.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={safeSrc} alt={alt} className={className} />
-  );
+  return <Image src={safeSrc} alt={alt} width={40} height={40} className={className} />;
 }
 
 function NewPill() {
@@ -105,7 +102,7 @@ export function BadgeWorkspace() {
       try {
         const response =
           localCount > 0
-            ? await syncUserBadges({ questIds }, targetAccountId, controller.signal)
+            ? await syncAllUserBadges(questIds, targetAccountId, controller.signal)
             : await fetchUserBadges(targetAccountId, controller.signal);
         if (!controller.signal.aborted) {
           setLoadState({ accountId: targetAccountId, status: 'ready', badges: response });

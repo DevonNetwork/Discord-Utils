@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { ConnectedAccountSummarySchema } from './accounts';
+import { SnowflakeIdSchema } from './snowflake';
+
+export const MAX_SYNC_BADGE_QUEST_IDS = 500;
 
 export const AccountLevelSchema = z.union([
   z.literal(1),
@@ -96,7 +99,7 @@ export const UserBadgesResponseSchema = z.object({
 export type UserBadgesResponse = z.infer<typeof UserBadgesResponseSchema>;
 
 export const SyncBadgesRequestSchema = z.object({
-  questIds: z.array(z.string().min(1)).max(500),
+  questIds: z.array(SnowflakeIdSchema).max(MAX_SYNC_BADGE_QUEST_IDS),
 });
 export type SyncBadgesRequest = z.infer<typeof SyncBadgesRequestSchema>;
 

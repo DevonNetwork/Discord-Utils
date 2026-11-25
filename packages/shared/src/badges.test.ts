@@ -22,7 +22,15 @@ describe('badge progression', () => {
   });
 
   it('validates sync and response envelopes', () => {
-    expect(SyncBadgesRequestSchema.parse({ questIds: ['1', '2'] }).questIds).toHaveLength(2);
+    expect(
+      SyncBadgesRequestSchema.parse({
+        questIds: ['1553154139435835392', '1554267506372255815'],
+      }).questIds,
+    ).toHaveLength(2);
+    expect(SyncBadgesRequestSchema.safeParse({ questIds: ['not-a-snowflake'] }).success).toBe(
+      false,
+    );
+    expect(SyncBadgesRequestSchema.safeParse({ questIds: ['   '] }).success).toBe(false);
     expect(
       UserBadgesResponseSchema.parse({
         account: null,

@@ -4,28 +4,48 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import Image from 'next/image';
 import { Copy, TickCircle } from 'iconsax-reactjs';
 
+const clockListeners = new Set<() => void>();
+let clockTimer: number | null = null;
+let clockSnapshot = 0;
+
+function getClientClockSnapshot(): number {
+  if (clockSnapshot === 0) {
+    clockSnapshot = Math.floor(Date.now() / 1000) * 1000;
+  }
+  return clockSnapshot;
+}
+
 function subscribeToClock(onTick: () => void): () => void {
-  const timer = window.setInterval(onTick, 1000);
-  return () => window.clearInterval(timer);
+  clockListeners.add(onTick);
+  if (clockTimer === null) {
+    clockSnapshot = Math.floor(Date.now() / 1000) * 1000;
+    clockTimer = window.setInterval(() => {
+      clockSnapshot = Math.floor(Date.now() / 1000) * 1000;
+      clockListeners.forEach((listener) => listener());
+    }, 1000);
+  }
+  return () => {
+    clockListeners.delete(onTick);
+    if (clockListeners.size === 0 && clockTimer !== null) {
+      window.clearInterval(clockTimer);
+      clockTimer = null;
+    }
+  };
 }
 
 export function useNow(): number | null {
-  return useSyncExternalStore(
-    subscribeToClock,
-    () => Math.floor(Date.now() / 1000) * 1000,
-    () => null,
-  );
+  return useSyncExternalStore(subscribeToClock, getClientClockSnapshot, () => null);
 }
 
 export const CLOCK_FORMAT = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' });
 const TOOLTIP_DATE_FORMAT = new Intl.DateTimeFormat('en-US', { dateStyle: 'full' });
 
 export const CONTROL_CLASS =
-  'h-11 w-full rounded-md bg-[#19191d] px-3.5 text-[15px] text-white outline-none placeholder:text-white/30 focus:bg-[#1e1e23] focus-visible:outline-none';
+  'h-11 w-full rounded-md bg-[#19191d] px-3.5 text-[15px] text-white placeholder:text-white/30 focus:bg-[#1e1e23]';
 export const TEXTAREA_CLASS =
-  'w-full resize-none rounded-md bg-[#19191d] px-3.5 py-3 text-sm leading-relaxed text-white outline-none placeholder:text-white/30 focus:bg-[#1e1e23] focus-visible:outline-none';
+  'w-full resize-none rounded-md bg-[#19191d] px-3.5 py-3 text-sm leading-relaxed text-white placeholder:text-white/30 focus:bg-[#1e1e23]';
 export const LABEL_CLASS = 'block text-xs font-medium text-white/50';
-export const CHIP_CLASS = 'rounded-md px-2.5 py-1 text-xs transition-colors outline-none';
+export const CHIP_CLASS = 'rounded-md px-2.5 py-1 text-xs transition-colors';
 export const CHIP_ACTIVE = 'bg-[#5865f2]/20 text-[#aab1ff]';
 export const CHIP_IDLE = 'bg-[#19191d] text-white/60 hover:bg-[#222228] hover:text-white';
 
@@ -40,7 +60,7 @@ export function DiscordTooltip({ ms, children }: { ms: number | null; children: 
 
   return (
     <span className="group/tip relative inline-block">
-      <span tabIndex={0} className="cursor-default outline-none">
+      <span tabIndex={0} className="cursor-default rounded-sm">
         {children}
       </span>
       <span

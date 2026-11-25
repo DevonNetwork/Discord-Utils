@@ -6,7 +6,7 @@ import {
   recordCompletedQuests,
   useCompletedQuestsStore,
 } from '@/lib/completed-quests-store';
-import { syncUserBadges } from '@/lib/api-client';
+import { fetchUserBadges, syncAllUserBadges } from '@/lib/api-client';
 import {
   getClientQuestsCacheSnapshot,
   getFreshCachedQuestsFromStore,
@@ -56,22 +56,25 @@ export function useAccountCompletedQuests(): { accountId: string | null; complet
   }, [accountId, cachedEntry]);
 
   useEffect(() => {
-    if (!accountId || localQuestIds.length === 0) {
+    if (!accountId) {
       return;
     }
 
-    const syncKey = `${accountId}:${localQuestIds.join(',')}`;
+    const syncKey =
+      localQuestIds.length > 0
+        ? `${accountId}:sync:${localQuestIds.join(',')}`
+        : `${accountId}:get`;
     if (lastSyncedKey.current === syncKey) return;
 
     const controller = new AbortController();
     const targetAccountId = accountId;
+    const questIds = [...localQuestIds];
     void (async () => {
       try {
-        const response = await syncUserBadges(
-          { questIds: [...localQuestIds] },
-          targetAccountId,
-          controller.signal,
-        );
+        const response =
+          questIds.length > 0
+            ? await syncAllUserBadges(questIds, targetAccountId, controller.signal)
+            : await fetchUserBadges(targetAccountId, controller.signal);
         if (!controller.signal.aborted) {
           lastSyncedKey.current = syncKey;
           setBackendCompleted({ accountId: targetAccountId, count: response.completedQuests });
@@ -86,7 +89,7 @@ export function useAccountCompletedQuests(): { accountId: string | null; complet
 
   const completed =
     backendCompleted && backendCompleted.accountId === accountId
-      ? backendCompleted.count
+      ? Math.max(backendCompleted.count, localCompleted)
       : localCompleted;
 
   return {

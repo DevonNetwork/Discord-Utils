@@ -36,7 +36,11 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
   }, [open]);
 
   const saveUrl = (next: string) => {
-    onChange(next.trim());
+    const trimmed = next.trim();
+    if (value.startsWith('blob:') && value !== trimmed) {
+      URL.revokeObjectURL(value);
+    }
+    onChange(trimmed);
     setOpen(false);
     setMode('menu');
   };
@@ -83,7 +87,7 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
                   setDraft(value);
                   setMode('url');
                 }}
-                className="flex h-10 items-center justify-center gap-2 rounded-md bg-[#202025] px-3 text-xs text-white/80 outline-none hover:bg-[#292930]"
+                className="flex h-10 items-center justify-center gap-2 rounded-md bg-[#202025] px-3 text-xs text-white/80 hover:bg-[#292930]"
               >
                 <Link21 size={14} aria-hidden="true" />
                 URL
@@ -91,7 +95,7 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="flex h-10 items-center justify-center gap-2 rounded-md bg-[#5865f2] px-3 text-xs font-medium text-white outline-none hover:bg-[#4752c4]"
+                className="flex h-10 items-center justify-center gap-2 rounded-md bg-[#5865f2] px-3 text-xs font-medium text-white hover:bg-[#4752c4]"
               >
                 <DocumentUpload size={14} aria-hidden="true" />
                 Upload
@@ -104,7 +108,7 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
                     onChange('');
                     setOpen(false);
                   }}
-                  className="col-span-2 flex h-9 items-center justify-center gap-2 rounded-md bg-[#f23f43]/10 px-3 text-xs text-[#f27474] outline-none"
+                  className="col-span-2 flex h-9 items-center justify-center gap-2 rounded-md bg-[#f23f43]/10 px-3 text-xs text-[#f27474]"
                 >
                   <Trash size={14} variant="Bulk" aria-hidden="true" />
                   Remove {label.toLowerCase()}
@@ -127,20 +131,20 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') saveUrl(draft);
                 }}
-                className="h-10 w-full rounded-md bg-[#111116] px-3 text-xs text-white outline-none placeholder:text-white/30"
+                className="h-10 w-full rounded-md bg-[#111116] px-3 text-xs text-white placeholder:text-white/30"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setMode('menu')}
-                  className="rounded-md px-3 py-2 text-xs text-white/50 outline-none hover:text-white"
+                  className="rounded-md px-3 py-2 text-xs text-white/50 hover:text-white"
                 >
                   Back
                 </button>
                 <button
                   type="button"
                   onClick={() => saveUrl(draft)}
-                  className="rounded-md bg-[#5865f2] px-3 py-2 text-xs font-medium text-white outline-none"
+                  className="rounded-md bg-[#5865f2] px-3 py-2 text-xs font-medium text-white"
                 >
                   Save
                 </button>

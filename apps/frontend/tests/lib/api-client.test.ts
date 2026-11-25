@@ -11,6 +11,7 @@ import {
   fetchLocalAccountToken,
   sendQuestHeartbeatProxy,
   startAccountQrSession,
+  syncAllUserBadges,
 } from '@/lib/api-client';
 
 const QUEST_ID = '1553154139435835392';
@@ -285,5 +286,55 @@ describe('completeQuest', () => {
     expect(forced?.user.avatar).toBe('fresh_hash');
     expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/\/auth\/me$/);
     expect(String(fetchMock.mock.calls[1]?.[0])).toMatch(/\/auth\/me\?refresh=true$/);
+  });
+
+  it('filters invalid quest IDs, chunks >500 IDs across sync calls, and falls back to GET /badges when empty', async () => {
+    const baseResponse = {
+      account: {
+        id: 'account-1',
+        discordId: '175928847299117063',
+        username: 'devon',
+        globalName: 'Devon',
+        displayName: 'Devon',
+        avatar: null,
+        avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      },
+      completedQuests: 501,
+      level: {
+        level: 6,
+        completed: 501,
+        currentThreshold: 40,
+        nextThreshold: null,
+        progress: 1,
+        remaining: 0,
+      },
+      catalog: [],
+      unlocked: [],
+      newlyUnlocked: ['level-1'],
+    };
+
+    const ids = Array.from({ length: 501 }, (_, i) => String(1553154139435835000n + BigInt(i)));
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ ...baseResponse, newlyUnlocked: ['level-1'] }))
+      .mockResolvedValueOnce(Response.json({ ...baseResponse, newlyUnlocked: ['level-2'] }))
+      .mockResolvedValueOnce(Response.json({ ...baseResponse, newlyUnlocked: [] }));
+
+    const synced = await syncAllUserBadges(['not-valid', ...ids, ids[0] ?? QUEST_ID], 'account-1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/badges/sync?accountId=account-1');
+    const firstBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}')) as {
+      questIds: string[];
+    };
+    const secondBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body ?? '{}')) as {
+      questIds: string[];
+    };
+    expect(firstBody.questIds).toHaveLength(500);
+    expect(secondBody.questIds).toHaveLength(1);
+    expect(synced.newlyUnlocked).toEqual(['level-1', 'level-2']);
+
+    await syncAllUserBadges(['invalid-only'], 'account-1');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[2]?.[0])).toContain('/badges?accountId=account-1');
+    expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('GET');
   });
 });

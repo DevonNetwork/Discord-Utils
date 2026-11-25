@@ -419,4 +419,94 @@ describe('AccountsService', () => {
     expect(listed.accounts[0]?.banner).toBe('new_banner_hash');
     expect(listed.accounts[0]?.displayName).toBe('Devon Updated');
   });
+
+  it('resolves connected account metadata summary without decrypting tokens or mutating lastUsedAt', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+
+    const storedDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      username: 'devon',
+      globalName: 'Devon',
+      displayName: 'Devon',
+      avatar: null,
+      avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      encryptedToken: 'v1:iv:tag:secret',
+      isActive: true,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      findOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(storedDoc) }),
+      updateOne: vi.fn(),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const tokenCrypto = {
+      decrypt: vi.fn(),
+    } as unknown as TokenCryptoService;
+
+    const service = new AccountsService(model, tokenCrypto, {} as DiscordAccountClient);
+
+    const summary = await service.resolveAccountSummary(ownerUserId);
+    expect(summary).toEqual({
+      id: accountId.toString(),
+      discordId: '175928847299117063',
+      username: 'devon',
+      globalName: 'Devon',
+      displayName: 'Devon',
+      avatar: null,
+      avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+    });
+    expect(tokenCrypto.decrypt).not.toHaveBeenCalled();
+    expect(model.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('deletes orphaned quest completions and badge unlocks when removing a connected account', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+
+    const deletedDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      isActive: false,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      findOneAndDelete: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(deletedDoc) }),
+      find: vi.fn().mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          exec: vi.fn().mockResolvedValue([]),
+        }),
+      }),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const completionModel = {
+      deleteMany: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ deletedCount: 2 }) }),
+    };
+    const unlockModel = {
+      deleteMany: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ deletedCount: 1 }) }),
+    };
+
+    const service = new AccountsService(
+      model,
+      {} as TokenCryptoService,
+      {} as DiscordAccountClient,
+      completionModel as never,
+      unlockModel as never,
+    );
+
+    const result = await service.removeAccount(ownerUserId, accountId.toString());
+
+    expect(result.removedId).toBe(accountId.toString());
+    expect(completionModel.deleteMany).toHaveBeenCalledWith({
+      ownerUserId,
+      connectedAccountId: accountId,
+    });
+    expect(unlockModel.deleteMany).toHaveBeenCalledWith({
+      ownerUserId,
+      connectedAccountId: accountId,
+    });
+  });
 });

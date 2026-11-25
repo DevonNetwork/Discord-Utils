@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
   AddConnectedAccountRequestSchema,
@@ -13,6 +13,14 @@ import {
   type RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
 import { Types, type Model } from 'mongoose';
+import {
+  AccountQuestCompletion,
+  type AccountQuestCompletionDocument,
+} from '../badges/schemas/account-quest-completion.schema';
+import {
+  UserBadgeUnlock,
+  type UserBadgeUnlockDocument,
+} from '../badges/schemas/user-badge-unlock.schema';
 import { TokenCryptoService } from '../oauth/token-crypto.service';
 import { DiscordAccountClient } from './discord-account.client';
 import {
@@ -43,6 +51,12 @@ export class AccountsService {
     private readonly connectedAccountModel: Model<ConnectedAccountDocument>,
     private readonly tokenCrypto: TokenCryptoService,
     private readonly discordAccountClient: DiscordAccountClient,
+    @Optional()
+    @InjectModel(AccountQuestCompletion.name)
+    private readonly completionModel?: Model<AccountQuestCompletionDocument>,
+    @Optional()
+    @InjectModel(UserBadgeUnlock.name)
+    private readonly unlockModel?: Model<UserBadgeUnlockDocument>,
   ) {}
 
   async listForOwner(
@@ -229,6 +243,11 @@ export class AccountsService {
       throw new NotFoundException('Connected account was not found.');
     }
 
+    await Promise.all([
+      this.completionModel?.deleteMany({ ownerUserId, connectedAccountId: deleted._id }).exec(),
+      this.unlockModel?.deleteMany({ ownerUserId, connectedAccountId: deleted._id }).exec(),
+    ]);
+
     if (deleted.isActive) {
       const replacement = await this.connectedAccountModel
         .findOne({ ownerUserId })
@@ -266,24 +285,20 @@ export class AccountsService {
     };
   }
 
+  async resolveAccountSummary(
+    ownerUserId: Types.ObjectId,
+    accountId?: string,
+  ): Promise<ConnectedAccountSummary | null> {
+    const doc = await this.findAccountDocument(ownerUserId, accountId);
+    return doc ? this.toAccountSummary(doc) : null;
+  }
+
   async resolveDecryptedAccount(
     ownerUserId: Types.ObjectId,
     accountId?: string,
     now: Date = new Date(),
   ): Promise<ResolvedConnectedAccountToken | null> {
-    let doc: ConnectedAccountDocument | null = null;
-
-    if (accountId && accountId.trim().length > 0) {
-      const targetObjectId = this.parseObjectId(accountId.trim());
-      doc = await this.connectedAccountModel.findOne({ _id: targetObjectId, ownerUserId }).exec();
-
-      if (!doc) {
-        throw new NotFoundException('Requested connected account was not found.');
-      }
-    } else {
-      doc = await this.connectedAccountModel.findOne({ ownerUserId, isActive: true }).exec();
-    }
-
+    const doc = await this.findAccountDocument(ownerUserId, accountId);
     if (!doc) {
       return null;
     }
@@ -298,6 +313,25 @@ export class AccountsService {
       account: this.toAccountSummary(doc),
       token,
     };
+  }
+
+  private async findAccountDocument(
+    ownerUserId: Types.ObjectId,
+    accountId?: string,
+  ): Promise<ConnectedAccountDocument | null> {
+    if (accountId && accountId.trim().length > 0) {
+      const targetObjectId = this.parseObjectId(accountId.trim());
+      const doc = await this.connectedAccountModel
+        .findOne({ _id: targetObjectId, ownerUserId })
+        .exec();
+
+      if (!doc) {
+        throw new NotFoundException('Requested connected account was not found.');
+      }
+      return doc;
+    }
+
+    return this.connectedAccountModel.findOne({ ownerUserId, isActive: true }).exec();
   }
 
   private hasProfileMismatch(

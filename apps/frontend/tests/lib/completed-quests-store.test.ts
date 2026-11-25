@@ -3,6 +3,7 @@ import {
   countCompletedQuests,
   mergeCompletedQuests,
   parseCompletedQuestsStore,
+  removeCompletedQuestsForAccount,
 } from '@/lib/completed-quests-store';
 
 describe('completed-quests-store', () => {
@@ -31,5 +32,11 @@ describe('completed-quests-store', () => {
   it('keeps accounts separate', () => {
     const store = mergeCompletedQuests({ a: ['q1'] }, 'b', ['q1']);
     expect(store).toEqual({ a: ['q1'], b: ['q1'] });
+  });
+
+  it('removes a disconnected account without mutating others', () => {
+    const store = { a: ['q1'], b: ['q2'] };
+    expect(removeCompletedQuestsForAccount(store, 'missing')).toBe(store);
+    expect(removeCompletedQuestsForAccount(store, 'a')).toEqual({ b: ['q2'] });
   });
 });

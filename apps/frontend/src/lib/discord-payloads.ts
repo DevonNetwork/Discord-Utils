@@ -130,11 +130,11 @@ function filledFields(draft: EmbedDraft): EmbedFieldDraft[] {
   return draft.fields.filter((field) => field.name.trim() || field.value.trim());
 }
 
-function payloadMediaUrl(value: string): string | null {
+function payloadMediaUrl(value: string, attachmentName = 'upload'): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
-    return 'attachment://upload.png';
+    return `attachment://${attachmentName}.png`;
   }
   return isHttpUrl(trimmed) ? trimmed : null;
 }
@@ -142,10 +142,10 @@ function payloadMediaUrl(value: string): string | null {
 export function buildClassicEmbedPayload(draft: EmbedDraft, nowIso: string) {
   const fields = filledFields(draft).map(({ name, value, inline }) => ({ name, value, inline }));
   const color = draft.color ? hexToColorInt(draft.color) : null;
-  const authorIcon = payloadMediaUrl(draft.authorIconUrl);
-  const footerIcon = payloadMediaUrl(draft.footerIconUrl);
-  const thumbnail = payloadMediaUrl(draft.thumbnailUrl);
-  const image = payloadMediaUrl(draft.imageUrl);
+  const authorIcon = payloadMediaUrl(draft.authorIconUrl, 'author-icon');
+  const footerIcon = payloadMediaUrl(draft.footerIconUrl, 'footer-icon');
+  const thumbnail = payloadMediaUrl(draft.thumbnailUrl, 'thumbnail');
+  const image = payloadMediaUrl(draft.imageUrl, 'image');
 
   const embed = {
     ...(draft.author.trim()
@@ -282,7 +282,7 @@ function linkButton(button: LinkButtonDraft) {
   };
 }
 
-function blockToComponent(block: V2Block) {
+function blockToComponent(block: V2Block, blockIndex: number) {
   switch (block.type) {
     case 'text':
       return { type: ComponentType.TextDisplay, content: block.content };
@@ -295,7 +295,9 @@ function blockToComponent(block: V2Block) {
             ? {
                 type: ComponentType.Thumbnail,
                 media: {
-                  url: payloadMediaUrl(block.thumbnailUrl) ?? block.thumbnailUrl.trim(),
+                  url:
+                    payloadMediaUrl(block.thumbnailUrl, `section-${blockIndex + 1}-thumbnail`) ??
+                    block.thumbnailUrl.trim(),
                 },
               }
             : linkButton(block.button),
@@ -311,8 +313,12 @@ function blockToComponent(block: V2Block) {
     case 'media':
       return {
         type: ComponentType.MediaGallery,
-        items: block.items.map((item) => ({
-          media: { url: payloadMediaUrl(item.url) ?? item.url.trim() },
+        items: block.items.map((item, itemIndex) => ({
+          media: {
+            url:
+              payloadMediaUrl(item.url, `media-${blockIndex + 1}-${itemIndex + 1}`) ??
+              item.url.trim(),
+          },
           ...(item.description.trim() ? { description: item.description.trim() } : {}),
         })),
       };
@@ -339,15 +345,6 @@ function blockToComponent(block: V2Block) {
 
 export function buildComponentsV2Payload(draft: ComponentsV2Draft) {
   const accent = draft.accentColor ? hexToColorInt(draft.accentColor) : null;
-  const interactions = draft.blocks
-    .filter((block): block is Extract<V2Block, { type: 'action' }> => block.type === 'action')
-    .map((block) => ({
-      custom_id: block.customId,
-      label: block.label,
-      emoji: block.emoji,
-      style: block.style,
-      response: buildClassicEmbedPayload(block.responseEmbed, new Date(0).toISOString()),
-    }));
 
   return {
     flags: IS_COMPONENTS_V2_FLAG,
@@ -355,10 +352,9 @@ export function buildComponentsV2Payload(draft: ComponentsV2Draft) {
       {
         type: ComponentType.Container,
         ...(accent !== null ? { accent_color: accent } : {}),
-        components: draft.blocks.map(blockToComponent),
+        components: draft.blocks.map((block, index) => blockToComponent(block, index)),
       },
     ],
-    ...(interactions.length ? { interactions } : {}),
   };
 }
 
