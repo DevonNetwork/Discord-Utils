@@ -34,6 +34,10 @@ import {
 } from '@/lib/api-client';
 import { connectAccountWithBrowserVerification } from '@/lib/connect-account-token';
 import { clearCompletedQuestsForAccount } from '@/lib/completed-quests-store';
+import {
+  clearAllCachedDiscordBadges,
+  clearCachedDiscordBadgesForAccount,
+} from '@/lib/discord-badges-store';
 import { getClientExecutionModeSnapshot } from '@/lib/execution-mode-storage';
 import { clearAllCachedLocalTokens, clearCachedLocalToken } from '@/lib/local-token-store';
 import {
@@ -217,6 +221,7 @@ export function useDashboardSessionLoader() {
     try {
       cancelAllActiveQuestCompletions();
       clearAllCachedLocalTokens();
+      clearAllCachedDiscordBadges();
       await logoutCurrentSession();
       router.replace(localizePath('/login', language));
     } catch {
@@ -348,6 +353,7 @@ export function DashboardAuthProvider({
     try {
       cancelQuestCompletionsForAccount(accountId);
       clearCachedLocalToken(accountId);
+      clearCachedDiscordBadgesForAccount(accountId);
       const response = await removeConnectedAccount(accountId);
       clearCachedLiveQuests(accountId);
       clearCompletedQuestsForAccount(accountId);

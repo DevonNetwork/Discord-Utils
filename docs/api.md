@@ -87,12 +87,10 @@ The optional `accountId` query parameter selects a connected account instead of 
 
 ### `GET /badges` / `POST /badges/sync`
 
-Owner-authenticated badge progress for the active (or `?accountId=`) connected Discord account:
+Owner-authenticated badge progress and live Discord profile badges for the active (or `?accountId=`) connected Discord account:
 
-- `GET /badges`: returns the shared badge catalog, unlocked badge rows, completed-quest count, and level progress derived from MongoDB (`account_quest_completions` + `user_badge_unlocks`).
+- `GET /badges`: returns the shared badge catalog, unlocked badge rows, completed-quest count, quest-level progress derived from MongoDB (`account_quest_completions` + `user_badge_unlocks`), and a live `discord` badge snapshot fetched from Discord's `/users/{id}/badges` (with `/users/{id}/profile` enrichment for Nitro tenure and Server Boost levels). Accepts `?includeDiscord=false` (used by Local Mode so the browser queries Discord directly from the user's own IP) and `?target=self` (queries the signed-in owner's own Discord ID using their connected token for the Overview profile header).
 - `POST /badges/sync`: accepts `{ questIds: string[] }` (max 500), upserts those completed quest IDs for the account, unlocks level badges for milestones (`0 / 3 / 8 / 15 / 25 / 40` completed quests), and returns the same envelope as `GET /badges` plus any `newlyUnlocked` badge IDs from this call.
-
-Nitro and Boost catalog entries are returned for reference; level badges are the ones awarded from quest completions.
 
 ## Errors
 

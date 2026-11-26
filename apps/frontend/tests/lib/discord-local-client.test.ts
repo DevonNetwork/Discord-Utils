@@ -6,6 +6,7 @@ import {
   DiscordLocalError,
   enrollQuestLocally,
   fetchQuestsLocally,
+  fetchUserBadgesLocally,
   getLocalBrowserClientContext,
   reportVideoProgressLocally,
   requestApplicationAuthCodeLocally,
@@ -252,5 +253,52 @@ describe('discord-local-client', () => {
       expect(caught).toBeInstanceOf(DiscordLocalError);
       expect((caught as DiscordLocalError).message).not.toContain(TOKEN);
     }
+  });
+
+  it('fetches live Discord badges and profile tenure in Local Mode with canary 404 fallback', async () => {
+    const userId = '651322441989226499';
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url === `https://discord.com/api/v9/users/${userId}/badges`) {
+        return Promise.resolve(new Response('Not Found', { status: 404 }));
+      }
+      if (url === `https://canary.discord.com/api/v9/users/${userId}/badges`) {
+        return Promise.resolve(
+          Response.json({
+            badges: [
+              {
+                badge_id: 13,
+                name: 'Legacy Username',
+                description: 'Unlocked with the release of the username system.',
+                info_label: 'julian2012#5708',
+                simple_icon_raster_url: 'https://cdn.discordapp.com/badge-icons/legacy.png',
+                owned: true,
+              },
+            ],
+          }),
+        );
+      }
+      if (url.startsWith(`https://discord.com/api/v9/users/${userId}/profile`)) {
+        return Promise.resolve(
+          Response.json({
+            badges: [
+              { id: 'premium_tenure_12_month_v2', description: 'Subscriber since 2025', icon: 'a' },
+              { id: 'guild_booster_lvl4', description: 'Server boosting since 2026', icon: 'b' },
+            ],
+            premium_type: 2,
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    const snapshot = await fetchUserBadgesLocally(TOKEN, userId);
+
+    expect(snapshot.status).toBe('loaded');
+    expect(snapshot.nitro.active).toBe(true);
+    expect(snapshot.nitro.currentBadgeId).toBe('nitro-12');
+    expect(snapshot.boost.active).toBe(true);
+    expect(snapshot.boost.currentBadgeId).toBe('boost-6');
+    expect(snapshot.badges.some((badge) => badge.name === 'Legacy Username')).toBe(true);
   });
 });

@@ -615,20 +615,44 @@ export async function sendQuestHeartbeatProxy(
   return QuestHeartbeatProxyResponseSchema.parse(json);
 }
 
+export interface FetchUserBadgesOptions {
+  accountId?: string;
+  includeDiscord?: boolean;
+  target?: 'account' | 'self';
+  signal?: AbortSignal;
+}
+
 /**
- * Fetches badge catalog, unlocks, and quest-level progress for a connected account.
+ * Fetches badge catalog, unlocks, quest-level progress, and optionally live
+ * Discord badges for a connected account.
  */
 export async function fetchUserBadges(
-  accountId?: string,
+  accountIdOrOptions?: string | FetchUserBadgesOptions,
   signal?: AbortSignal,
 ): Promise<UserBadgesResponse> {
-  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const options: FetchUserBadgesOptions =
+    typeof accountIdOrOptions === 'string' || accountIdOrOptions === undefined
+      ? { accountId: accountIdOrOptions, signal }
+      : accountIdOrOptions;
+
+  const params = new URLSearchParams();
+  if (options.accountId) {
+    params.set('accountId', options.accountId);
+  }
+  if (options.includeDiscord === false) {
+    params.set('includeDiscord', 'false');
+  }
+  if (options.target === 'self') {
+    params.set('target', 'self');
+  }
+
+  const query = params.size > 0 ? `?${params.toString()}` : '';
   const response = await fetch(`${getApiBaseUrl()}/badges${query}`, {
     method: 'GET',
     headers: { Accept: 'application/json' },
     credentials: 'include',
     cache: 'no-store',
-    signal,
+    signal: options.signal,
   });
 
   if (!response.ok) {
@@ -696,7 +720,7 @@ export async function syncAllUserBadges(
   }
 
   if (validIds.length === 0) {
-    return fetchUserBadges(accountId, signal);
+    return fetchUserBadges({ accountId, includeDiscord: false, signal });
   }
 
   const newlyUnlocked = new Set<string>();
@@ -711,7 +735,7 @@ export async function syncAllUserBadges(
   }
 
   if (!latest) {
-    return fetchUserBadges(accountId, signal);
+    return fetchUserBadges({ accountId, includeDiscord: false, signal });
   }
 
   return {

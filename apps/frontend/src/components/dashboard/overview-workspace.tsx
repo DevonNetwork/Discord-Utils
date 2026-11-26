@@ -1,19 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import {
   buildDiscordBannerUrl,
   decodeSnowflake,
   formatDiscordAccentColor,
   LANGUAGE_METADATA,
+  sanitizeDiscordBadgeIconUrl,
+  selectOverviewProfileBadges,
 } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
-import { useAppLanguage } from '@/components/i18n/localized-link';
+import { LocalizedLink, useAppLanguage } from '@/components/i18n/localized-link';
 import { CheckGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import { useDashboardAuth } from './dashboard-auth-context';
 import { AccountLevelCard } from './account-level-card';
 import { OverviewLatestQuests } from './overview-latest-quests';
+import { useDiscordBadges } from './use-discord-badges';
 import { UserAvatar } from './user-avatar';
 
 function formatMemberSince(isoTimestamp: string, locale: string): string {
@@ -33,9 +36,34 @@ export function OverviewWorkspace() {
   const { t } = useT(['dashboard', 'common']);
   const language = useAppLanguage();
   const intlLocale = LANGUAGE_METADATA[language].intlLocale;
-  const { user, refreshProfile } = useDashboardAuth();
+  const { user, refreshProfile, connectedAccounts, activeConnectedAccount } = useDashboardAuth();
   const [bannerFailedUrl, setBannerFailedUrl] = useState<string | null>(null);
+  const [failedBadgeUrls, setFailedBadgeUrls] = useState<ReadonlySet<string>>(() => new Set());
   const [copiedId, setCopiedId] = useState(false);
+
+  const badgeSourceAccount = useMemo(
+    () =>
+      connectedAccounts.find((account) => account.discordId === user.discordId) ??
+      activeConnectedAccount ??
+      connectedAccounts[0] ??
+      null,
+    [activeConnectedAccount, connectedAccounts, user.discordId],
+  );
+
+  const { snapshot: discordBadgesSnapshot } = useDiscordBadges({
+    accountId: badgeSourceAccount?.id ?? null,
+    targetDiscordId: user.discordId,
+    target: 'self',
+  });
+
+  const profileBadges = useMemo(
+    () =>
+      selectOverviewProfileBadges(discordBadgesSnapshot).filter((badge) => {
+        const safeUrl = sanitizeDiscordBadgeIconUrl(badge.iconUrl);
+        return Boolean(safeUrl && !failedBadgeUrls.has(safeUrl));
+      }),
+    [discordBadgesSnapshot, failedBadgeUrls],
+  );
 
   const bannerUrl = buildDiscordBannerUrl(user.discordId, user.banner);
   const showBannerImage = Boolean(bannerUrl && bannerFailedUrl !== bannerUrl);
@@ -105,10 +133,49 @@ export function OverviewWorkspace() {
                 <UserAvatar user={user} size={128} />
               </div>
 
-              <div className="min-w-0 space-y-1 sm:pb-2">
-                <h2 className="truncate text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
-                  {user.displayName}
-                </h2>
+              <div className="min-w-0 space-y-1.5 sm:pb-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="truncate text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
+                    {user.displayName}
+                  </h2>
+
+                  {profileBadges.length > 0 ? (
+                    <LocalizedLink
+                      href="/dashboard/badge"
+                      aria-label={t('overview.badgesLinkAria', { count: profileBadges.length })}
+                      className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#181920] px-2 py-1 transition-colors hover:border-[#5865f2]/60 hover:bg-[#1e202b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b39aff]"
+                    >
+                      {profileBadges.map((badge) => {
+                        const safeUrl = sanitizeDiscordBadgeIconUrl(badge.iconUrl);
+                        if (!safeUrl) return null;
+                        const isRemote = safeUrl.startsWith('https://');
+                        return (
+                          <span
+                            key={badge.id}
+                            title={badge.tooltip}
+                            className="inline-flex size-5 items-center justify-center"
+                          >
+                            <Image
+                              src={safeUrl}
+                              alt={badge.name}
+                              width={20}
+                              height={20}
+                              unoptimized={isRemote}
+                              onError={() =>
+                                setFailedBadgeUrls((prev) => {
+                                  const next = new Set(prev);
+                                  next.add(safeUrl);
+                                  return next;
+                                })
+                              }
+                              className="size-5 object-contain"
+                            />
+                          </span>
+                        );
+                      })}
+                    </LocalizedLink>
+                  ) : null}
+                </div>
                 <p className="truncate font-mono text-sm text-[#867e8e]">
                   <span dir="ltr">@{user.username}</span>
                 </p>

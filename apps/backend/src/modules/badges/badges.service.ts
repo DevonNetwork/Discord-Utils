@@ -1,15 +1,19 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
   BADGE_CATALOG,
+  createEmptyDiscordBadgesSnapshot,
   getAccountLevelProgress,
   LEVEL_BADGE_CATALOG,
   resolveLevelBadgeIds,
+  type BadgeUnlock,
   type ConnectedAccountSummary,
+  type DiscordBadgesSnapshot,
   type UserBadgesResponse,
 } from '@discord-utils/shared';
 import { Model, Types } from 'mongoose';
 import { AccountsService } from '../accounts/accounts.service';
+import { DiscordAccountClient } from '../accounts/discord-account.client';
 import {
   AccountQuestCompletion,
   type AccountQuestCompletionDocument,
@@ -37,6 +41,11 @@ function isDuplicateKeyBulkWriteError(error: unknown): boolean {
   );
 }
 
+export interface GetBadgesOptions {
+  includeDiscord?: boolean;
+  targetDiscordId?: string;
+}
+
 @Injectable()
 export class BadgesService {
   constructor(
@@ -45,13 +54,29 @@ export class BadgesService {
     private readonly completionModel: Model<AccountQuestCompletionDocument>,
     @InjectModel(UserBadgeUnlock.name)
     private readonly unlockModel: Model<UserBadgeUnlockDocument>,
+    @Optional()
+    private readonly discordAccountClient?: DiscordAccountClient,
   ) {}
 
   async getBadgesForOwner(
     ownerUserId: Types.ObjectId,
     accountId?: string,
+    options: GetBadgesOptions = {},
   ): Promise<UserBadgesResponse> {
-    const account = await this.resolveAccountSummary(ownerUserId, accountId);
+    const includeDiscord = options.includeDiscord ?? true;
+    let account: ConnectedAccountSummary | null = null;
+    let discordToken: string | null = null;
+
+    if (includeDiscord && this.discordAccountClient) {
+      const resolved = await this.accountsService.resolveDecryptedAccount(ownerUserId, accountId);
+      if (resolved) {
+        account = resolved.account;
+        discordToken = resolved.token;
+      }
+    } else {
+      account = await this.resolveAccountSummary(ownerUserId, accountId);
+    }
+
     if (!account) {
       return this.emptyResponse(null);
     }
@@ -61,7 +86,15 @@ export class BadgesService {
       connectedAccountId: new Types.ObjectId(account.id),
     });
     await this.ensureLevelUnlocks(ownerUserId, account.id, completedQuests, 'sync');
-    const unlocked = await this.listUnlocks(ownerUserId, account.id);
+    const persistedUnlocks = await this.listUnlocks(ownerUserId, account.id);
+
+    let discordSnapshot: DiscordBadgesSnapshot | undefined;
+    if (includeDiscord && this.discordAccountClient && discordToken) {
+      const targetUserId = options.targetDiscordId?.trim() || account.discordId;
+      discordSnapshot = await this.discordAccountClient.fetchUserBadges(discordToken, targetUserId);
+    }
+
+    const unlocked = this.mergeDiscordUnlocks(persistedUnlocks, discordSnapshot);
 
     return {
       account,
@@ -70,6 +103,7 @@ export class BadgesService {
       catalog: [...BADGE_CATALOG],
       unlocked,
       newlyUnlocked: [],
+      ...(discordSnapshot ? { discord: discordSnapshot } : {}),
     };
   }
 
@@ -235,6 +269,59 @@ export class BadgesService {
     return this.accountsService.resolveAccountSummary(ownerUserId, accountId);
   }
 
+  private mergeDiscordUnlocks(
+    persisted: readonly BadgeUnlock[],
+    discordSnapshot?: DiscordBadgesSnapshot,
+  ): BadgeUnlock[] {
+    if (!discordSnapshot || discordSnapshot.status !== 'loaded') {
+      return [...persisted];
+    }
+
+    const seen = new Set(persisted.map((item) => item.badgeId));
+    const merged: BadgeUnlock[] = [...persisted];
+    const fallbackTimestamp = discordSnapshot.fetchedAt ?? new Date().toISOString();
+
+    const nitroTimestamp = this.toIsoTimestampOrFallback(
+      discordSnapshot.nitro.since,
+      fallbackTimestamp,
+    );
+    for (const badgeId of discordSnapshot.nitro.unlockedBadgeIds) {
+      if (!seen.has(badgeId)) {
+        seen.add(badgeId);
+        merged.push({
+          badgeId,
+          unlockedAt: nitroTimestamp,
+          source: 'discord',
+        });
+      }
+    }
+
+    const boostTimestamp = this.toIsoTimestampOrFallback(
+      discordSnapshot.boost.since,
+      fallbackTimestamp,
+    );
+    for (const badgeId of discordSnapshot.boost.unlockedBadgeIds) {
+      if (!seen.has(badgeId)) {
+        seen.add(badgeId);
+        merged.push({
+          badgeId,
+          unlockedAt: boostTimestamp,
+          source: 'discord',
+        });
+      }
+    }
+
+    return merged;
+  }
+
+  private toIsoTimestampOrFallback(candidate: string | null, fallback: string): string {
+    if (!candidate) {
+      return fallback;
+    }
+    const parsed = new Date(candidate);
+    return Number.isNaN(parsed.getTime()) ? fallback : parsed.toISOString();
+  }
+
   private emptyResponse(account: ConnectedAccountSummary | null): UserBadgesResponse {
     return {
       account,
@@ -243,6 +330,7 @@ export class BadgesService {
       catalog: [...BADGE_CATALOG],
       unlocked: [],
       newlyUnlocked: [],
+      discord: createEmptyDiscordBadgesSnapshot('no_account'),
     };
   }
 }

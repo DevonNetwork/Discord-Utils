@@ -9,6 +9,7 @@ import {
   fetchAccountQrSession,
   fetchCurrentUser,
   fetchLocalAccountToken,
+  fetchUserBadges,
   sendQuestHeartbeatProxy,
   startAccountQrSession,
   syncAllUserBadges,
@@ -336,5 +337,34 @@ describe('completeQuest', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(String(fetchMock.mock.calls[2]?.[0])).toContain('/badges?accountId=account-1');
     expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('GET');
+  });
+
+  it('forwards includeDiscord and target query parameters in fetchUserBadges', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        account: null,
+        completedQuests: 0,
+        level: {
+          level: 1,
+          completed: 0,
+          currentThreshold: 0,
+          nextThreshold: 3,
+          progress: 0,
+          remaining: 3,
+        },
+        catalog: [],
+        unlocked: [],
+        newlyUnlocked: [],
+      }),
+    );
+
+    await fetchUserBadges({
+      accountId: 'account-1',
+      includeDiscord: false,
+      target: 'self',
+    });
+
+    const [url] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toContain('/badges?accountId=account-1&includeDiscord=false&target=self');
   });
 });

@@ -1,4 +1,6 @@
 import {
+  buildDiscordBadgesSnapshot,
+  createEmptyDiscordBadgesSnapshot,
   deriveFallbackExecutablePath,
   DISCORD_API_BASE,
   DISCORD_ERROR_QUEST_EXPIRED,
@@ -9,12 +11,17 @@ import {
   extractDiscordQuestUserStatus,
   parseDiscordApiErrorDetail,
   parseDiscordQuestsPayload,
+  parseDiscordUserBadgesPayload,
+  parseDiscordUserProfileBadgesPayload,
   QUEST_ENROLL_LOCATION,
   resolveWindowsExecutablePath,
   SnowflakeIdSchema,
   type DiscordAccountProfile,
+  type DiscordBadgesSnapshot,
   type DiscordQuest,
   type DiscordQuestUserStatus,
+  type DiscordRawBadge,
+  type DiscordUserProfileBadgesPayload,
   type QuestEnrollOptions,
 } from '@discord-utils/shared';
 
@@ -568,6 +575,95 @@ export async function fetchQuestsLocally(
   }
 
   return parsed.quests;
+}
+
+async function fetchUserBadgesDirectoryLocally(
+  userId: string,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  try {
+    return await requestDiscordJson(`${DISCORD_API_BASE}/users/${userId}/badges`, {
+      method: 'GET',
+      headers,
+      action: 'fetch Discord badges',
+      signal,
+    });
+  } catch (caught: unknown) {
+    if (caught instanceof DiscordLocalError && caught.isNotFound) {
+      return requestDiscordJson(`https://canary.discord.com/api/v9/users/${userId}/badges`, {
+        method: 'GET',
+        headers,
+        action: 'fetch Discord badges',
+        signal,
+      });
+    }
+    throw caught;
+  }
+}
+
+/**
+ * Fetches live Discord badges directly from the user's browser using
+ * `GET /users/{userId}/badges` plus `GET /users/{userId}/profile` enrichment
+ * so Nitro tenure, Server Boost tier, and all profile badges load via the
+ * user's own IP in Local Mode.
+ */
+export async function fetchUserBadgesLocally(
+  token: string,
+  discordUserId: string,
+  signal?: AbortSignal,
+): Promise<DiscordBadgesSnapshot> {
+  const userId = parseSnowflake(discordUserId, 'user');
+  const headers = buildBrowserWebDiscordHeaders(token, {
+    includeContentType: false,
+    referrerCurrent: 'https://discord.com/channels/@me',
+  });
+
+  const [badgesResult, profileResult] = await Promise.allSettled([
+    fetchUserBadgesDirectoryLocally(userId, headers, signal),
+    requestDiscordJson(
+      `${DISCORD_API_BASE}/users/${userId}/profile?with_mutual_guilds=false&with_mutual_friends=false&with_mutual_friends_count=false`,
+      {
+        method: 'GET',
+        headers,
+        action: 'fetch Discord profile badges',
+        signal,
+      },
+    ),
+  ]);
+
+  if (signal?.aborted) {
+    throw new DOMException('The operation was aborted.', 'AbortError');
+  }
+
+  let rawBadges: DiscordRawBadge[] | null = null;
+  if (badgesResult.status === 'fulfilled') {
+    const parsed = parseDiscordUserBadgesPayload(badgesResult.value);
+    if (parsed) {
+      rawBadges = parsed.badges;
+    }
+  }
+
+  let profile: DiscordUserProfileBadgesPayload | null = null;
+  if (profileResult.status === 'fulfilled') {
+    profile = parseDiscordUserProfileBadgesPayload(profileResult.value);
+  }
+
+  if (!rawBadges && !profile) {
+    if (badgesResult.status === 'rejected' && badgesResult.reason instanceof DiscordLocalError) {
+      throw badgesResult.reason;
+    }
+    if (profileResult.status === 'rejected' && profileResult.reason instanceof DiscordLocalError) {
+      throw profileResult.reason;
+    }
+    return createEmptyDiscordBadgesSnapshot('unavailable');
+  }
+
+  return buildDiscordBadgesSnapshot({
+    rawBadges,
+    profile,
+    now: new Date(getLocalDiscordServerNowMs()),
+  });
 }
 
 export async function enrollQuestLocally(

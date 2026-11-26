@@ -8,10 +8,18 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  buildDiscordBadgesSnapshot,
+  createEmptyDiscordBadgesSnapshot,
   DiscordAccountProfileSchema,
   parseDiscordQuestsPayload,
+  parseDiscordUserBadgesPayload,
+  parseDiscordUserProfileBadgesPayload,
+  SnowflakeIdSchema,
   type DiscordAccountProfile,
+  type DiscordBadgesSnapshot,
   type DiscordQuest,
+  type DiscordRawBadge,
+  type DiscordUserProfileBadgesPayload,
 } from '@discord-utils/shared';
 import {
   extractDiscordDebugHeaders,
@@ -180,5 +188,147 @@ export class DiscordAccountClient {
     }
 
     return parsedPayload.quests;
+  }
+
+  async fetchUserBadges(
+    token: string,
+    discordUserId: string,
+    now: Date = new Date(),
+  ): Promise<DiscordBadgesSnapshot> {
+    const parsedId = SnowflakeIdSchema.safeParse(discordUserId);
+    if (!parsedId.success) {
+      return createEmptyDiscordBadgesSnapshot('unavailable');
+    }
+
+    const userId = parsedId.data;
+    const [rawBadgesResult, profileResult] = await Promise.allSettled([
+      this.fetchUserBadgesEndpoint(token, userId),
+      this.fetchUserProfileBadgesEndpoint(token, userId),
+    ]);
+
+    const rawBadges = rawBadgesResult.status === 'fulfilled' ? rawBadgesResult.value : null;
+    const profile = profileResult.status === 'fulfilled' ? profileResult.value : null;
+
+    if (!rawBadges && !profile) {
+      return createEmptyDiscordBadgesSnapshot('unavailable');
+    }
+
+    return buildDiscordBadgesSnapshot({
+      rawBadges,
+      profile,
+      now,
+    });
+  }
+
+  private async fetchUserBadgesEndpoint(
+    token: string,
+    userId: string,
+  ): Promise<DiscordRawBadge[] | null> {
+    const candidateUrls = [
+      `${DISCORD_API_BASE}/users/${userId}/badges`,
+      `https://canary.discord.com/api/v9/users/${userId}/badges`,
+    ];
+
+    for (let attempt = 0; attempt < candidateUrls.length; attempt += 1) {
+      const url = candidateUrls[attempt];
+      if (!url) {
+        continue;
+      }
+      if (this.isDevLogging) {
+        this.logger.debug(`Discord -> GET ${url}`);
+      }
+      const headers = await buildDiscordDesktopHeaders(token, {
+        includeContentType: false,
+        referrerCurrent:
+          attempt === 0
+            ? 'https://discord.com/channels/@me'
+            : 'https://canary.discord.com/channels/@me',
+      });
+
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method: 'GET',
+          headers,
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      } catch (error: unknown) {
+        if (this.isDevLogging) {
+          const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+          this.logger.warn(`Discord <- GET ${url} NETWORK_ERROR: ${detail}`);
+        }
+        return null;
+      }
+
+      recordDiscordServerDate(response.headers.get('date'));
+
+      if (response.status === 404 && attempt < candidateUrls.length - 1) {
+        continue;
+      }
+
+      if (!response.ok) {
+        await this.logUnexpectedResponse('GET', url, response, 'fetch user badges');
+        return null;
+      }
+
+      try {
+        const payload: unknown = await response.json();
+        const parsed = parseDiscordUserBadgesPayload(payload);
+        if (!parsed) {
+          return null;
+        }
+        for (const issue of parsed.skippedIssues) {
+          this.logger.warn(`Skipped unrecognized badge entry at ${issue} from Discord API`);
+        }
+        return parsed.badges;
+      } catch {
+        return null;
+      }
+    }
+
+    return null;
+  }
+
+  private async fetchUserProfileBadgesEndpoint(
+    token: string,
+    userId: string,
+  ): Promise<DiscordUserProfileBadgesPayload | null> {
+    const url = `${DISCORD_API_BASE}/users/${userId}/profile?with_mutual_guilds=false&with_mutual_friends=false&with_mutual_friends_count=false`;
+    if (this.isDevLogging) {
+      this.logger.debug(`Discord -> GET ${url}`);
+    }
+    const headers = await buildDiscordDesktopHeaders(token, {
+      includeContentType: false,
+      referrerCurrent: 'https://discord.com/channels/@me',
+    });
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error: unknown) {
+      if (this.isDevLogging) {
+        const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+        this.logger.warn(`Discord <- GET ${url} NETWORK_ERROR: ${detail}`);
+      }
+      return null;
+    }
+
+    recordDiscordServerDate(response.headers.get('date'));
+
+    if (!response.ok) {
+      await this.logUnexpectedResponse('GET', url, response, 'fetch user profile badges');
+      return null;
+    }
+
+    try {
+      const payload: unknown = await response.json();
+      return parseDiscordUserProfileBadgesPayload(payload);
+    } catch {
+      return null;
+    }
   }
 }

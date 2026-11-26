@@ -74,7 +74,11 @@ export function useAccountCompletedQuests(): { accountId: string | null; complet
         const response =
           questIds.length > 0
             ? await syncAllUserBadges(questIds, targetAccountId, controller.signal)
-            : await fetchUserBadges(targetAccountId, controller.signal);
+            : await fetchUserBadges({
+                accountId: targetAccountId,
+                includeDiscord: false,
+                signal: controller.signal,
+              });
         if (!controller.signal.aborted) {
           lastSyncedKey.current = syncKey;
           setBackendCompleted({ accountId: targetAccountId, count: response.completedQuests });

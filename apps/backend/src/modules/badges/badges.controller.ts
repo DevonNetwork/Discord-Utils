@@ -41,21 +41,42 @@ export class BadgesController {
   @Get()
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @ApiOperation({
-    summary: 'Fetch badge catalog and unlocks for the active connected account',
+    summary: 'Fetch badge catalog, quest-level unlocks, and live Discord badges',
   })
   @ApiQuery({
     name: 'accountId',
     required: false,
     description: 'Optional connected account ID instead of the active account.',
   })
-  @ApiOkResponse({ description: 'Badge catalog, unlocks, and quest level progress' })
+  @ApiQuery({
+    name: 'includeDiscord',
+    required: false,
+    description:
+      'Set to "false" in Local Mode to skip server-side Discord badge lookups and only return MongoDB quest progress.',
+  })
+  @ApiQuery({
+    name: 'target',
+    required: false,
+    description:
+      'Set to "self" to fetch live Discord badges for the signed-in owner Discord ID instead of the active connected account.',
+  })
+  @ApiOkResponse({
+    description: 'Badge catalog, unlocks, quest level progress, and Discord badges',
+  })
   @ApiUnauthorizedResponse({ description: 'Invalid session' })
   async getBadges(
     @Req() request: FastifyRequest,
     @Query('accountId') accountId?: string,
+    @Query('includeDiscord') includeDiscordParam?: string,
+    @Query('target') targetParam?: string,
   ): Promise<UserBadgesResponse> {
     const { user } = await this.resolveUser(request);
-    return this.badgesService.getBadgesForOwner(user._id, accountId);
+    const includeDiscord = includeDiscordParam?.toLowerCase() !== 'false';
+    const targetDiscordId = targetParam?.toLowerCase() === 'self' ? user.discordId : undefined;
+    return this.badgesService.getBadgesForOwner(user._id, accountId, {
+      includeDiscord,
+      targetDiscordId,
+    });
   }
 
   @Post('sync')

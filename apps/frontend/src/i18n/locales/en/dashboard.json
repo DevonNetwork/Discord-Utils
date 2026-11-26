@@ -15,7 +15,7 @@
     "permissionsTitle": "Permissions",
     "permissionsDescription": "Calculate and inspect Discord role and bot permission bitfields with clear flag explanations.",
     "badgesTitle": "Badges",
-    "badgesDescription": "Track quest-level badge unlocks stored for your connected Discord account, plus Nitro and Boost reference sets.",
+    "badgesDescription": "View live Discord profile badges, Nitro tenure, Server Boost level, and quest-level unlocks for your connected account.",
     "webhooksTitle": "Webhooks",
     "webhooksDescription": "Build, inspect, and test official Discord webhook payloads with structured validation.",
     "markdownTitle": "Markdown",
@@ -56,7 +56,7 @@
     },
     "badge": {
       "label": "Badges",
-      "summary": "Track quest-level badge unlocks stored in MongoDB, plus Nitro and Boost reference sets."
+      "summary": "View live Discord profile badges, Nitro and Server Boost tiers, and quest-level unlocks."
     },
     "webhooks": {
       "label": "Webhooks",
@@ -176,6 +176,7 @@
     "memberSince": "Member Since",
     "discordId": "Discord ID",
     "copyDiscordId": "Copy Discord ID",
+    "badgesLinkAria": "View all {{count}} Discord profile badges",
     "latestQuests": "Latest Quests",
     "latestLiveSubtitle": "The newest Quests on your active account.",
     "latestSampleSubtitle": "Sample Quests. Connect an account to see your own.",
@@ -203,10 +204,26 @@
   },
   "badges": {
     "heading": "Badges",
-    "subtitle": "Level badges unlock automatically as you complete Discord Quests. Nitro and Boost collections stay available for reference.",
-    "connectPrompt": "Connect a Discord account to track quest completions and unlock level badges.",
+    "subtitle": "Live Discord profile badges, Nitro tenure, Server Boost level, and quest-level milestones for your active connected account.",
+    "connectPrompt": "Connect a Discord account to load your live Discord badges, Nitro and Server Boost tiers, and quest-level unlocks.",
     "loading": "Loading badge progress…",
     "loadError": "Could not load badge progress. Try again in a moment.",
+    "discordLoadError": "Could not load live Discord badges right now. Try refreshing in a moment.",
+    "discordUnavailable": "Live Discord badges could not be fetched for this account right now.",
+    "discordEmpty": "No Discord profile badges were returned for this account yet.",
+    "refresh": "Refresh badges",
+    "refreshing": "Refreshing…",
+    "retry": "Retry",
+    "currentBadge": "Current",
+    "currentTierPill": "Current · {{tier}}",
+    "inactivePill": "Not active",
+    "syncingPill": "Syncing…",
+    "ownedCount_one": "{{count}} owned",
+    "ownedCount_other": "{{count}} owned",
+    "unlockedSince": "Unlocked {{date}}",
+    "subscribedSince": "Subscribed since {{date}}",
+    "boostingSince": "Boosting since {{date}}",
+    "tiersHeading": "Progression tiers",
     "questLevelEyebrow": "Quest level",
     "levelTitle": "Level {{level}}",
     "completedCount_one": "{{count}} completed quest",
@@ -216,12 +233,18 @@
     "newlyUnlocked": "Newly unlocked: {{list}}",
     "progressAria": "Progress toward next quest level",
     "sections": {
+      "discordBadgesTitle": "Discord profile badges",
+      "discordBadgesSubtitle": "Live badges and progression tiers loaded directly from your Discord account.",
       "questLevelsTitle": "Quest levels",
       "questLevelsSubtitle": "Awarded when your completed-quest count hits each milestone.",
       "nitroTitle": "Nitro",
-      "nitroSubtitle": "Discord Nitro badge set for reference.",
+      "nitroSubtitle": "Connect an account to detect your current Discord Nitro tenure badge.",
+      "nitroActiveSubtitle": "Your active Discord Nitro subscription and unlocked tenure milestones.",
+      "nitroInactiveSubtitle": "No active Nitro subscription detected on this account.",
       "boostTitle": "Server Boost",
-      "boostSubtitle": "Server Boosting badge set for reference."
+      "boostSubtitle": "Connect an account to detect your current Server Boosting tier.",
+      "boostActiveSubtitle": "Your active Server Boosting streak and unlocked milestone tiers.",
+      "boostInactiveSubtitle": "No active Server Boost streak detected on this account."
     }
   },
   "snowflake": {
