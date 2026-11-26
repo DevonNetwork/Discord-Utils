@@ -1,9 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { DiscordBadgesSnapshot } from '@discord-utils/shared';
 import { ApiClientError } from '@/lib/api-client';
-import { getCachedDiscordBadges, loadDiscordBadges } from '@/lib/discord-badges-store';
+import {
+  getCachedDiscordBadges,
+  getClientDiscordBadgesCacheSnapshot,
+  getFreshCachedDiscordBadgesFromStore,
+  getServerDiscordBadgesCacheSnapshot,
+  loadDiscordBadges,
+  subscribeDiscordBadgesCache,
+} from '@/lib/discord-badges-store';
 import { DiscordLocalError } from '@/lib/discord-local-client';
 import { useExecutionMode } from '@/lib/execution-mode-storage';
 
@@ -14,7 +21,7 @@ export interface UseDiscordBadgesOptions {
   fallbackErrorMessage?: string;
 }
 
-type DiscordBadgesState =
+type DiscordBadgesRequestState =
   | { key: string; status: 'loading' }
   | { key: string; status: 'ready'; snapshot: DiscordBadgesSnapshot }
   | { key: string; status: 'error'; message: string };
@@ -33,28 +40,40 @@ export function useDiscordBadges({
   fallbackErrorMessage = 'Could not load Discord badges.',
 }: UseDiscordBadgesOptions): UseDiscordBadgesResult {
   const mode = useExecutionMode();
-  const [reloadNonce, setReloadNonce] = useState(0);
-  const [state, setState] = useState<DiscordBadgesState | null>(null);
+  const [refreshRequest, setRefreshRequest] = useState<{ key: string; nonce: number } | null>(null);
+  const [requestState, setRequestState] = useState<DiscordBadgesRequestState | null>(null);
 
-  const activeKey = accountId && targetDiscordId ? `${accountId}:${targetDiscordId}:${mode}` : null;
-  const cachedSnapshot =
-    reloadNonce === 0 && accountId && targetDiscordId
-      ? getCachedDiscordBadges(accountId, targetDiscordId)
-      : null;
+  const cacheStore = useSyncExternalStore(
+    subscribeDiscordBadgesCache,
+    getClientDiscordBadgesCacheSnapshot,
+    getServerDiscordBadgesCacheSnapshot,
+  );
+
+  const cachedSnapshot = useMemo(
+    () =>
+      accountId && targetDiscordId
+        ? getFreshCachedDiscordBadgesFromStore(cacheStore, accountId, targetDiscordId)
+        : null,
+    [accountId, cacheStore, targetDiscordId],
+  );
+
+  const activeKey = accountId && targetDiscordId ? `${accountId}:${targetDiscordId}` : null;
+  const activeRefreshNonce =
+    activeKey && refreshRequest?.key === activeKey ? refreshRequest.nonce : 0;
 
   useEffect(() => {
     if (!accountId || !targetDiscordId || !activeKey) {
       return;
     }
 
-    const forceRefresh = reloadNonce > 0;
+    const forceRefresh = activeRefreshNonce > 0;
     if (!forceRefresh && getCachedDiscordBadges(accountId, targetDiscordId)) {
       return;
     }
 
     const controller = new AbortController();
     void (async () => {
-      setState({ key: activeKey, status: 'loading' });
+      setRequestState({ key: activeKey, status: 'loading' });
       try {
         const snapshot = await loadDiscordBadges({
           accountId,
@@ -65,7 +84,7 @@ export function useDiscordBadges({
           signal: controller.signal,
         });
         if (!controller.signal.aborted) {
-          setState({ key: activeKey, status: 'ready', snapshot });
+          setRequestState({ key: activeKey, status: 'ready', snapshot });
         }
       } catch (err: unknown) {
         if (controller.signal.aborted) {
@@ -75,16 +94,30 @@ export function useDiscordBadges({
           err instanceof DiscordLocalError || err instanceof ApiClientError
             ? err.message
             : fallbackErrorMessage;
-        setState({ key: activeKey, status: 'error', message });
+        setRequestState({ key: activeKey, status: 'error', message });
       }
     })();
 
     return () => controller.abort();
-  }, [accountId, activeKey, fallbackErrorMessage, mode, reloadNonce, target, targetDiscordId]);
+  }, [
+    accountId,
+    activeKey,
+    activeRefreshNonce,
+    fallbackErrorMessage,
+    mode,
+    target,
+    targetDiscordId,
+  ]);
 
   const refresh = useCallback(() => {
-    setReloadNonce((current) => current + 1);
-  }, []);
+    if (!activeKey) {
+      return;
+    }
+    setRefreshRequest((current) => ({
+      key: activeKey,
+      nonce: current?.key === activeKey ? current.nonce + 1 : 1,
+    }));
+  }, [activeKey]);
 
   if (!activeKey) {
     return {
@@ -95,20 +128,15 @@ export function useDiscordBadges({
     };
   }
 
-  const matched = state?.key === activeKey ? state : null;
-  if (cachedSnapshot && (!matched || matched.status !== 'loading')) {
-    return {
-      snapshot: matched?.status === 'ready' ? matched.snapshot : cachedSnapshot,
-      isLoading: false,
-      error: matched?.status === 'error' ? matched.message : null,
-      refresh,
-    };
-  }
+  const matched = requestState?.key === activeKey ? requestState : null;
+  const isLoading = matched?.status === 'loading' || (!cachedSnapshot && !matched);
+  const snapshot = cachedSnapshot ?? (matched?.status === 'ready' ? matched.snapshot : null);
+  const error = matched?.status === 'error' ? matched.message : null;
 
   return {
-    snapshot: matched?.status === 'ready' ? matched.snapshot : null,
-    isLoading: !matched || matched.status === 'loading',
-    error: matched?.status === 'error' ? matched.message : null,
+    snapshot,
+    isLoading,
+    error,
     refresh,
   };
 }
