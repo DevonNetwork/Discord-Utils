@@ -85,46 +85,17 @@ function BadgeImage({
   );
 }
 
-function StatusPill({
-  label,
-  tone = 'neutral',
-}: {
-  label: string;
-  tone?: 'discord' | 'active' | 'neutral';
-}) {
-  const toneClass =
-    tone === 'active'
-      ? 'bg-[#22ff73]/15 text-[#22ff73] ring-1 ring-[#22ff73]/30'
-      : tone === 'discord'
-        ? 'bg-[#5865f2] text-white'
-        : 'bg-white/[0.07] text-[#c5c0d2]';
-
-  return (
-    <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] ${toneClass}`}
-    >
-      {label}
-    </span>
-  );
-}
-
 function BadgeGrid({
   title,
   subtitle,
-  statusLabel,
-  statusTone,
   metaNote,
-  currentLabel,
   badges,
   unlockedIds,
   currentBadgeId,
 }: {
   title: string;
   subtitle: string;
-  statusLabel?: string | null;
-  statusTone?: 'discord' | 'active' | 'neutral';
   metaNote?: string | null;
-  currentLabel: string;
   badges: readonly BadgeDefinition[];
   unlockedIds: ReadonlySet<string>;
   currentBadgeId?: string | null;
@@ -133,13 +104,10 @@ function BadgeGrid({
     <section className="rounded-xl bg-[#121318] p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-medium tracking-[-0.02em] text-white">{title}</h2>
-            {statusLabel ? <StatusPill label={statusLabel} tone={statusTone} /> : null}
-          </div>
+          <h2 className="text-lg font-medium tracking-[-0.02em] text-white">{title}</h2>
           <p className="text-sm text-[#867e8e]">{subtitle}</p>
         </div>
-        {metaNote ? <p className="font-mono text-xs text-[#867e8e]">{metaNote}</p> : null}
+        {metaNote ? <p className="text-xs text-[#9c97a6]">{metaNote}</p> : null}
       </div>
 
       <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-9">
@@ -149,24 +117,23 @@ function BadgeGrid({
           return (
             <div
               key={badge.id}
-              className={`relative flex flex-col items-center gap-2 rounded-lg px-2 py-3 transition-opacity ${
+              className={`flex flex-col items-center gap-2 rounded-lg border px-2 py-3 ${
                 isCurrent
-                  ? 'bg-[#5865f2]/20 ring-1 ring-[#b39aff]/60'
+                  ? 'border-white/[0.22] bg-white/[0.11]'
                   : unlocked
-                    ? 'bg-[#5865f2]/12'
-                    : 'bg-[#14151a] opacity-40'
+                    ? 'border-white/[0.08] bg-white/[0.05]'
+                    : 'border-white/[0.03] bg-[#14151a] opacity-35'
               }`}
               title={badge.description}
             >
-              {isCurrent ? (
-                <span className="absolute -top-2 rounded bg-[#5865f2] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.04em] text-white">
-                  {currentLabel}
-                </span>
-              ) : null}
               <BadgeImage src={badge.src} alt={badge.label} className="size-10 object-contain" />
               <span
                 className={`text-center text-[11px] leading-tight ${
-                  unlocked ? 'font-medium text-white/90' : 'text-white/60'
+                  isCurrent
+                    ? 'font-semibold text-white'
+                    : unlocked
+                      ? 'font-medium text-white/85'
+                      : 'text-white/55'
                 }`}
               >
                 {badge.label}
@@ -182,13 +149,11 @@ function BadgeGrid({
 function DiscordBadgeCard({
   badge,
   intlLocale,
-  currentLabel,
   unlockedSinceLabel,
   tiersHeading,
 }: {
   badge: DiscordUserBadge;
   intlLocale: string;
-  currentLabel: string;
   unlockedSinceLabel: (date: string) => string;
   tiersHeading: string;
 }) {
@@ -205,11 +170,11 @@ function DiscordBadgeCard({
       className={`flex flex-col gap-4 rounded-xl border p-4 ${
         badge.owned
           ? 'border-white/[0.08] bg-[#16171d]'
-          : 'border-white/[0.04] bg-[#14151a] opacity-55'
+          : 'border-white/[0.04] bg-[#14151a] opacity-50'
       }`}
     >
       <div className="flex items-start gap-3.5">
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-[#0c0912] p-1.5">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-[#0f1015] p-1.5">
           <BadgeImage
             src={primaryIcon}
             fallbackSrc={localFallback}
@@ -219,20 +184,15 @@ function DiscordBadgeCard({
           />
         </div>
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-sm font-semibold text-white">{badge.name}</h3>
-            {badge.currentTierName ? (
-              <StatusPill label={badge.currentTierName} tone="discord" />
-            ) : null}
-          </div>
+          <h3 className="truncate text-sm font-semibold text-white">{badge.name}</h3>
           {badge.infoLabel ? (
-            <p className="truncate font-mono text-xs text-[#b39aff]">{badge.infoLabel}</p>
+            <p className="truncate text-xs font-medium text-[#c8c5d0]">{badge.infoLabel}</p>
           ) : null}
           {badge.description ? (
             <p className="text-xs leading-relaxed text-[#867e8e]">{badge.description}</p>
           ) : null}
           {obtainedDate ? (
-            <p className="text-[11px] text-[#757082]">{unlockedSinceLabel(obtainedDate)}</p>
+            <p className="text-[11px] text-[#6e6a7a]">{unlockedSinceLabel(obtainedDate)}</p>
           ) : null}
         </div>
       </div>
@@ -252,16 +212,15 @@ function DiscordBadgeCard({
               return (
                 <div
                   key={tier.key}
-                  className={`relative flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-center ${
+                  className={`flex flex-col items-center gap-1 rounded-lg border px-2 py-2 text-center ${
                     isCurrentTier
-                      ? 'bg-[#5865f2]/20 ring-1 ring-[#b39aff]/60'
+                      ? 'border-white/[0.22] bg-white/[0.11]'
                       : tier.owned
-                        ? 'bg-[#5865f2]/12'
-                        : 'bg-[#121318] opacity-40'
+                        ? 'border-white/[0.08] bg-white/[0.05]'
+                        : 'border-white/[0.03] bg-[#121318] opacity-35'
                   }`}
                   title={tier.milestoneText ? `${tier.name} · ${tier.milestoneText}` : tier.name}
                 >
-                  {isCurrentTier ? <span className="sr-only">{currentLabel}</span> : null}
                   <BadgeImage
                     src={tier.iconUrl}
                     fallbackSrc={tierFallback}
@@ -269,7 +228,15 @@ function DiscordBadgeCard({
                     size={28}
                     className="size-7 object-contain"
                   />
-                  <span className="truncate text-[10px] font-medium text-white/85">
+                  <span
+                    className={`truncate text-[10px] ${
+                      isCurrentTier
+                        ? 'font-semibold text-white'
+                        : tier.owned
+                          ? 'font-medium text-white/85'
+                          : 'text-white/60'
+                    }`}
+                  >
                     {tier.name}
                   </span>
                   {tier.milestoneText ? (
@@ -383,16 +350,6 @@ export function BadgeWorkspace() {
   const currentBoostBadgeId =
     discordSnapshot?.status === 'loaded' ? discordSnapshot.boost.currentBadgeId : null;
 
-  const currentNitroLabel = useMemo(() => {
-    if (!currentNitroBadgeId) return null;
-    return nitroBadges.find((item) => item.id === currentNitroBadgeId)?.label ?? null;
-  }, [currentNitroBadgeId, nitroBadges]);
-
-  const currentBoostLabel = useMemo(() => {
-    if (!currentBoostBadgeId) return null;
-    return boostBadges.find((item) => item.id === currentBoostBadgeId)?.label ?? null;
-  }, [boostBadges, currentBoostBadgeId]);
-
   const nitroSinceFormatted = formatShortDate(discordSnapshot?.nitro.since, intlLocale);
   const boostSinceFormatted = formatShortDate(discordSnapshot?.boost.since, intlLocale);
 
@@ -402,31 +359,6 @@ export function BadgeWorkspace() {
     }
     return [...discordSnapshot.badges].sort((a, b) => Number(b.owned) - Number(a.owned));
   }, [discordSnapshot]);
-
-  const ownedDiscordCount = useMemo(
-    () => discordBadgesList.filter((badge) => badge.owned).length,
-    [discordBadgesList],
-  );
-
-  const currentLabel = t('badges.currentBadge');
-
-  const nitroStatusLabel =
-    discordSnapshot?.status === 'loaded'
-      ? discordSnapshot.nitro.active && currentNitroLabel
-        ? t('badges.currentTierPill', { tier: currentNitroLabel })
-        : t('badges.inactivePill')
-      : isLoadingDiscord
-        ? t('badges.syncingPill')
-        : null;
-
-  const boostStatusLabel =
-    discordSnapshot?.status === 'loaded'
-      ? discordSnapshot.boost.active && currentBoostLabel
-        ? t('badges.currentTierPill', { tier: currentBoostLabel })
-        : t('badges.inactivePill')
-      : isLoadingDiscord
-        ? t('badges.syncingPill')
-        : null;
 
   return (
     <div className="space-y-6">
@@ -468,30 +400,60 @@ export function BadgeWorkspace() {
         </p>
       ) : null}
 
-      {accountId ? (
+      {badges ? (
         <section className="rounded-xl bg-[#121318] p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-medium tracking-[-0.02em] text-white">
-                  {t('badges.sections.discordBadgesTitle')}
-                </h2>
-                {discordSnapshot?.status === 'loaded' ? (
-                  <StatusPill
-                    label={t('badges.ownedCount', { count: ownedDiscordCount })}
-                    tone="active"
-                  />
-                ) : isLoadingDiscord ? (
-                  <StatusPill label={t('badges.syncingPill')} tone="neutral" />
-                ) : null}
-              </div>
-              <p className="text-sm text-[#867e8e]">{t('badges.sections.discordBadgesSubtitle')}</p>
+              <p className="text-xs uppercase tracking-[0.08em] text-[#867e8e]">
+                {t('badges.questLevelEyebrow')}
+              </p>
+              <p className="text-2xl font-medium tracking-[-0.02em] text-white">
+                {t('badges.levelTitle', { level: badges.level.level })}
+              </p>
+              <p className="text-sm text-[#867e8e]">
+                {t('badges.completedCount', { count: badges.completedQuests })}
+                {badges.level.nextThreshold === null
+                  ? t('badges.maxLevelSuffix')
+                  : t('badges.remainingSuffix', { remaining: badges.level.remaining })}
+              </p>
             </div>
-            {activeConnectedAccount ? (
-              <p className="font-mono text-xs text-[#867e8e]" dir="ltr">
-                @{activeConnectedAccount.username}
+            {badges.newlyUnlocked.length > 0 ? (
+              <p className="text-sm text-[#d4d1dc]">
+                {t('badges.newlyUnlocked', { list: badges.newlyUnlocked.join(', ') })}
               </p>
             ) : null}
+          </div>
+          <div
+            className="mt-4 h-2 overflow-hidden rounded bg-white/[0.07]"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(badges.level.progress * 100)}
+            aria-label={t('badges.progressAria')}
+          >
+            <div
+              className="h-full rounded bg-[#e4e0ed] transition-[width] duration-300"
+              style={{ width: `${Math.round(badges.level.progress * 100)}%` }}
+            />
+          </div>
+        </section>
+      ) : null}
+
+      <BadgeGrid
+        title={t('badges.sections.questLevelsTitle')}
+        subtitle={t('badges.sections.questLevelsSubtitle')}
+        badges={levelBadges}
+        unlockedIds={unlockedIds}
+        currentBadgeId={currentLevelBadgeId}
+      />
+
+      {accountId ? (
+        <section className="rounded-xl bg-[#121318] p-5 sm:p-6">
+          <div className="space-y-1">
+            <h2 className="text-lg font-medium tracking-[-0.02em] text-white">
+              {t('badges.sections.discordBadgesTitle')}
+            </h2>
+            <p className="text-sm text-[#867e8e]">{t('badges.sections.discordBadgesSubtitle')}</p>
           </div>
 
           {discordError ? (
@@ -536,7 +498,6 @@ export function BadgeWorkspace() {
                     key={badge.id}
                     badge={badge}
                     intlLocale={intlLocale}
-                    currentLabel={currentLabel}
                     unlockedSinceLabel={(date) => t('badges.unlockedSince', { date })}
                     tiersHeading={t('badges.tiersHeading')}
                   />
@@ -560,12 +521,9 @@ export function BadgeWorkspace() {
               : t('badges.sections.nitroInactiveSubtitle')
             : t('badges.sections.nitroSubtitle')
         }
-        statusLabel={nitroStatusLabel}
-        statusTone={discordSnapshot?.nitro.active ? 'active' : 'neutral'}
         metaNote={
           nitroSinceFormatted ? t('badges.subscribedSince', { date: nitroSinceFormatted }) : null
         }
-        currentLabel={currentLabel}
         badges={nitroBadges}
         unlockedIds={unlockedIds}
         currentBadgeId={currentNitroBadgeId}
@@ -580,63 +538,12 @@ export function BadgeWorkspace() {
               : t('badges.sections.boostInactiveSubtitle')
             : t('badges.sections.boostSubtitle')
         }
-        statusLabel={boostStatusLabel}
-        statusTone={discordSnapshot?.boost.active ? 'active' : 'neutral'}
         metaNote={
           boostSinceFormatted ? t('badges.boostingSince', { date: boostSinceFormatted }) : null
         }
-        currentLabel={currentLabel}
         badges={boostBadges}
         unlockedIds={unlockedIds}
         currentBadgeId={currentBoostBadgeId}
-      />
-
-      {badges ? (
-        <section className="rounded-xl bg-[#121318] p-5 sm:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-xs uppercase tracking-[0.08em] text-[#867e8e]">
-                {t('badges.questLevelEyebrow')}
-              </p>
-              <p className="text-2xl font-medium tracking-[-0.02em] text-white">
-                {t('badges.levelTitle', { level: badges.level.level })}
-              </p>
-              <p className="text-sm text-[#867e8e]">
-                {t('badges.completedCount', { count: badges.completedQuests })}
-                {badges.level.nextThreshold === null
-                  ? t('badges.maxLevelSuffix')
-                  : t('badges.remainingSuffix', { remaining: badges.level.remaining })}
-              </p>
-            </div>
-            {badges.newlyUnlocked.length > 0 ? (
-              <p className="text-sm text-[#22ff73]">
-                {t('badges.newlyUnlocked', { list: badges.newlyUnlocked.join(', ') })}
-              </p>
-            ) : null}
-          </div>
-          <div
-            className="mt-4 h-2 overflow-hidden rounded bg-[#18191f]"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(badges.level.progress * 100)}
-            aria-label={t('badges.progressAria')}
-          >
-            <div
-              className="h-full rounded bg-[#5865f2] transition-[width] duration-300"
-              style={{ width: `${Math.round(badges.level.progress * 100)}%` }}
-            />
-          </div>
-        </section>
-      ) : null}
-
-      <BadgeGrid
-        title={t('badges.sections.questLevelsTitle')}
-        subtitle={t('badges.sections.questLevelsSubtitle')}
-        currentLabel={currentLabel}
-        badges={levelBadges}
-        unlockedIds={unlockedIds}
-        currentBadgeId={currentLevelBadgeId}
       />
     </div>
   );
