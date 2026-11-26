@@ -76,6 +76,12 @@ describe('quest-i18n', () => {
       getLocalizedQuestSecondaryCta({ ...playNowQuest, secondaryCtaLabel: 'Get Tickets' }, tAr),
     ).toBe('احجز التذاكر');
     expect(
+      getLocalizedQuestSecondaryCta({ ...playNowQuest, secondaryCtaLabel: 'Get Offer' }, tAr),
+    ).toBe('احصل على العرض');
+    expect(
+      getLocalizedQuestSecondaryCta({ ...playNowQuest, secondaryCtaLabel: 'get the offer' }, tAr),
+    ).toBe('احصل على العرض');
+    expect(
       getLocalizedQuestSecondaryCta({ ...playNowQuest, secondaryCtaLabel: 'Wishlist Now' }, tAr),
     ).toBe('أضف لقائمة الأمنيات');
     expect(

@@ -26,6 +26,8 @@ const SECONDARY_CTA_KEY_MAP: Readonly<Record<string, string>> = {
   'start now': 'getStarted',
   'get tickets': 'getTickets',
   'buy tickets': 'getTickets',
+  'get offer': 'getOffer',
+  'get the offer': 'getOffer',
   'get the app': 'getApp',
   'get app': 'getApp',
   'get game': 'getNow',
