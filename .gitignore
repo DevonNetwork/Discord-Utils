@@ -51,3 +51,6 @@ Desktop.ini
 *.njsproj
 *.sln
 *.sw?
+
+# Impeccable design hook cache
+.impeccable
