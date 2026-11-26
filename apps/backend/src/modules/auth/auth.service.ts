@@ -1,12 +1,22 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import type {
-  AppLanguage,
-  AuthMeResponse,
-  AuthSessionSummary,
-  AuthUser,
-  LogoutResponse,
-  UpdateLanguagePreferenceResponse,
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import {
+  parseUserAgent,
+  type AccountSession,
+  type AccountSessionsResponse,
+  type AppLanguage,
+  type AuthMeResponse,
+  type AuthSessionSummary,
+  type AuthUser,
+  type LogoutResponse,
+  type RevokeSessionsResponse,
+  type UpdateLanguagePreferenceResponse,
 } from '@discord-utils/shared';
 import { OAuthService } from '../oauth/oauth.service';
 import type { SessionDocument } from '../sessions/schemas/session.schema';
@@ -188,6 +198,53 @@ export class AuthService {
     };
   }
 
+  async listSessions(
+    rawToken: string | undefined,
+    clientIp: string | null,
+  ): Promise<AccountSessionsResponse> {
+    const { user, session: current } = await this.resolveAuthenticatedContext(rawToken, clientIp);
+    const sessions = await this.sessionsService.listActiveSessionsForUser(user._id);
+
+    return {
+      currentSessionId: current.sessionId,
+      sessions: sessions.map((session) => this.toAccountSession(session, current.sessionId)),
+    };
+  }
+
+  async revokeSession(
+    rawToken: string | undefined,
+    clientIp: string | null,
+    sessionId: string,
+  ): Promise<RevokeSessionsResponse> {
+    const { user, session: current } = await this.resolveAuthenticatedContext(rawToken, clientIp);
+    if (sessionId === current.sessionId) {
+      throw new BadRequestException('Use log out to end the session you are using now.');
+    }
+
+    const now = new Date();
+    const revoked = await this.sessionsService.revokeSessionForUser(user._id, sessionId, now);
+    if (!revoked) {
+      throw new NotFoundException('That session was not found or has already ended.');
+    }
+
+    return { revokedCount: 1, revokedAt: now.toISOString() };
+  }
+
+  async revokeOtherSessions(
+    rawToken: string | undefined,
+    clientIp: string | null,
+  ): Promise<RevokeSessionsResponse> {
+    const { user, session: current } = await this.resolveAuthenticatedContext(rawToken, clientIp);
+    const now = new Date();
+    const revokedCount = await this.sessionsService.revokeOtherSessionsForUser(
+      user._id,
+      current.sessionId,
+      now,
+    );
+
+    return { revokedCount, revokedAt: now.toISOString() };
+  }
+
   async logout(rawToken: string | undefined, clientIp: string | null): Promise<LogoutResponse> {
     const now = new Date();
 
@@ -366,6 +423,21 @@ export class AuthService {
       preferredLanguage: user.preferredLanguage ?? null,
       firstLoginAt: user.firstLoginAt.toISOString(),
       lastLoginAt: user.lastLoginAt.toISOString(),
+    };
+  }
+
+  private toAccountSession(session: SessionDocument, currentSessionId: string): AccountSession {
+    const userAgent = session.userAgent ?? null;
+    return {
+      sessionId: session.sessionId,
+      isCurrent: session.sessionId === currentSessionId,
+      ipAddress: session.ipAddress ?? null,
+      lastIpAddress: session.lastIpAddress ?? null,
+      userAgent,
+      device: parseUserAgent(userAgent),
+      firstLoginAt: session.firstLoginAt.toISOString(),
+      lastActiveAt: session.lastActiveAt.toISOString(),
+      expiresAt: session.expiresAt.toISOString(),
     };
   }
 

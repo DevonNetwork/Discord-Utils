@@ -2,11 +2,14 @@ import type {} from '@fastify/cookie';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
   HttpStatus,
   Logger,
+  Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -16,7 +19,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  ApiBadRequestResponse,
   ApiFoundResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -25,9 +30,11 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import {
   DEFAULT_LANGUAGE,
+  type AccountSessionsResponse,
   type AuthErrorCode,
   type AuthMeResponse,
   type LogoutResponse,
+  type RevokeSessionsResponse,
   type UpdateLanguagePreferenceResponse,
 } from '@discord-utils/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -200,6 +207,67 @@ export class AuthController {
     }
   }
 
+  @Get('sessions')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @Header('Cache-Control', 'no-store, private')
+  @ApiOperation({
+    summary: 'List open sessions for the signed-in account',
+    description:
+      'Returns every unexpired active session owned by the signed-in user with its sign-in IP, last seen IP, raw User-Agent, parsed device, and activity timestamps. The session making the request is flagged with isCurrent.',
+  })
+  @ApiOkResponse({ description: 'Open sessions, most recently active first' })
+  @ApiUnauthorizedResponse({ description: 'Missing, logged out, or expired session' })
+  async listSessions(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<AccountSessionsResponse> {
+    return this.withSessionCookie(request, reply, (rawToken, clientIp) =>
+      this.authService.listSessions(rawToken, clientIp),
+    );
+  }
+
+  @Delete('sessions/:sessionId')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @Header('Cache-Control', 'no-store, private')
+  @ApiOperation({
+    summary: 'Sign out one of your other sessions',
+    description:
+      'Marks another session owned by the signed-in user as revoked (isActive=false, status=revoked) without deleting it. The current session must use POST /auth/logout instead.',
+  })
+  @ApiOkResponse({ description: 'Session revoked' })
+  @ApiBadRequestResponse({ description: 'Invalid session ID, or the ID is the current session' })
+  @ApiNotFoundResponse({ description: 'Session not found, not owned, or already ended' })
+  @ApiUnauthorizedResponse({ description: 'Missing, logged out, or expired session' })
+  async revokeSession(
+    @Param('sessionId', new ParseUUIDPipe()) sessionId: string,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RevokeSessionsResponse> {
+    return this.withSessionCookie(request, reply, (rawToken, clientIp) =>
+      this.authService.revokeSession(rawToken, clientIp, sessionId),
+    );
+  }
+
+  @Post('sessions/revoke-others')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Header('Cache-Control', 'no-store, private')
+  @ApiOperation({
+    summary: 'Sign out every other session',
+    description:
+      'Revokes all active sessions owned by the signed-in user except the one making the request.',
+  })
+  @ApiOkResponse({ description: 'Number of sessions revoked' })
+  @ApiUnauthorizedResponse({ description: 'Missing, logged out, or expired session' })
+  async revokeOtherSessions(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RevokeSessionsResponse> {
+    return this.withSessionCookie(request, reply, (rawToken, clientIp) =>
+      this.authService.revokeOtherSessions(rawToken, clientIp),
+    );
+  }
+
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -219,6 +287,24 @@ export class AuthController {
     this.clearSessionCookie(reply);
 
     return result;
+  }
+
+  private async withSessionCookie<T>(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    action: (rawToken: string | undefined, clientIp: string | null) => Promise<T>,
+  ): Promise<T> {
+    const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
+    const rawToken = request.cookies?.[sessionCookieName];
+
+    try {
+      return await action(rawToken, extractClientIp(request));
+    } catch (error: unknown) {
+      if (error instanceof UnauthorizedException && rawToken) {
+        this.clearSessionCookie(reply);
+      }
+      throw error;
+    }
   }
 
   private clearSessionCookie(reply: FastifyReply): void {

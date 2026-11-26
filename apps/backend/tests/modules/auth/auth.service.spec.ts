@@ -1,4 +1,9 @@
-import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../src/modules/auth/auth.service';
@@ -575,5 +580,114 @@ describe('AuthService', () => {
     );
     expect(updated).toEqual({ preferredLanguage: 'ar' });
     expect(usersService.updatePreferredLanguage).toHaveBeenCalledWith(userId, 'ar');
+  });
+
+  describe('session management', () => {
+    const CHROME_WINDOWS =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+    function setup(overrides: Partial<Record<keyof SessionsService, unknown>> = {}) {
+      const userId = new Types.ObjectId();
+      const user = createUserFixture(userId, { profileSyncedAt: new Date() });
+      const current = createSessionFixture(userId, user.discordId);
+      const usersService = {
+        findById: vi.fn().mockResolvedValue(user),
+        touchLastActive: vi.fn().mockResolvedValue(undefined),
+      } as unknown as UsersService;
+      const sessionsService = {
+        validateAndTouchSession: vi.fn().mockResolvedValue(current),
+        ...overrides,
+      } as unknown as SessionsService;
+      const service = new AuthService(
+        {} as DiscordOAuthClient,
+        usersService,
+        {} as OAuthService,
+        sessionsService,
+      );
+      return { service, sessionsService, userId, current };
+    }
+
+    it('lists sessions with parsed devices and flags the current one', async () => {
+      const userId = new Types.ObjectId();
+      const other = {
+        ...createSessionFixture(userId, '175928847299117063'),
+        sessionId: 'session-uuid-2',
+        ipAddress: '198.51.100.7',
+        lastIpAddress: '198.51.100.8',
+        userAgent: CHROME_WINDOWS,
+      };
+      const { service, current } = setup({
+        listActiveSessionsForUser: vi
+          .fn()
+          .mockImplementation(() =>
+            Promise.resolve([
+              { ...current, ipAddress: null, lastIpAddress: null, userAgent: null },
+              other,
+            ]),
+          ),
+      });
+
+      const result = await service.listSessions('token', '127.0.0.1');
+
+      expect(result.currentSessionId).toBe('session-uuid-1');
+      expect(result.sessions.map((session) => session.isCurrent)).toEqual([true, false]);
+      expect(result.sessions[1]).toMatchObject({
+        ipAddress: '198.51.100.7',
+        lastIpAddress: '198.51.100.8',
+        device: { browser: 'Chrome', browserVersion: '131', os: 'Windows', deviceType: 'desktop' },
+      });
+      expect(result.sessions[0]?.device.deviceType).toBe('unknown');
+    });
+
+    it('refuses to revoke the current session through the revoke endpoint', async () => {
+      const revokeSessionForUser = vi.fn();
+      const { service } = setup({ revokeSessionForUser });
+
+      await expect(service.revokeSession('token', null, 'session-uuid-1')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(revokeSessionForUser).not.toHaveBeenCalled();
+    });
+
+    it('scopes revocation to the owner and reports missing sessions as not found', async () => {
+      const revokeSessionForUser = vi
+        .fn()
+        .mockResolvedValueOnce({ sessionId: 'session-uuid-2' })
+        .mockResolvedValueOnce(null);
+      const { service, userId } = setup({ revokeSessionForUser });
+
+      await expect(service.revokeSession('token', null, 'session-uuid-2')).resolves.toMatchObject({
+        revokedCount: 1,
+      });
+      expect(revokeSessionForUser).toHaveBeenCalledWith(userId, 'session-uuid-2', expect.any(Date));
+      await expect(service.revokeSession('token', null, 'session-uuid-3')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('revokes every other session while keeping the current one', async () => {
+      const revokeOtherSessionsForUser = vi.fn().mockResolvedValue(2);
+      const { service, userId } = setup({ revokeOtherSessionsForUser });
+
+      const result = await service.revokeOtherSessions('token', null);
+
+      expect(result.revokedCount).toBe(2);
+      expect(revokeOtherSessionsForUser).toHaveBeenCalledWith(
+        userId,
+        'session-uuid-1',
+        expect.any(Date),
+      );
+    });
+
+    it('rejects session management without a valid session', async () => {
+      const { service } = setup({ validateAndTouchSession: vi.fn().mockResolvedValue(null) });
+
+      await expect(service.listSessions('token', null)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      await expect(service.listSessions(undefined, null)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
   });
 });

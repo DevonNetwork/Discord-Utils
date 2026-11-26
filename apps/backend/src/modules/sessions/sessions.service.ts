@@ -6,6 +6,8 @@ import type { Model, Types } from 'mongoose';
 import type { AppEnv } from '../../config/env.validation';
 import { Session, type SessionDocument } from './schemas/session.schema';
 
+const MAX_LISTED_SESSIONS = 50;
+
 export interface CreateSessionInput {
   userId: Types.ObjectId;
   discordId: string;
@@ -111,6 +113,64 @@ export class SessionsService {
       .exec();
 
     return updated;
+  }
+
+  /**
+   * Lists unexpired active sessions for one user, most recently active first.
+   */
+  async listActiveSessionsForUser(
+    userId: Types.ObjectId,
+    now: Date = new Date(),
+  ): Promise<SessionDocument[]> {
+    return this.sessionModel
+      .find({ userId, isActive: true, status: 'active', expiresAt: { $gt: now } })
+      .sort({ lastActiveAt: -1 })
+      .limit(MAX_LISTED_SESSIONS)
+      .exec();
+  }
+
+  /**
+   * Revokes one active session owned by the user. Returns null when the session does not
+   * exist, belongs to someone else, or has already ended.
+   */
+  async revokeSessionForUser(
+    userId: Types.ObjectId,
+    sessionId: string,
+    now: Date = new Date(),
+  ): Promise<SessionDocument | null> {
+    return this.sessionModel
+      .findOneAndUpdate(
+        { userId, sessionId, isActive: true },
+        { $set: this.buildRevokedUpdate(now) },
+        { returnDocument: 'after' },
+      )
+      .exec();
+  }
+
+  /**
+   * Revokes every active session owned by the user except the one making the request.
+   */
+  async revokeOtherSessionsForUser(
+    userId: Types.ObjectId,
+    keepSessionId: string,
+    now: Date = new Date(),
+  ): Promise<number> {
+    const result = await this.sessionModel
+      .updateMany(
+        { userId, isActive: true, sessionId: { $ne: keepSessionId } },
+        { $set: this.buildRevokedUpdate(now) },
+      )
+      .exec();
+    return result.modifiedCount;
+  }
+
+  private buildRevokedUpdate(now: Date) {
+    return {
+      isActive: false,
+      status: 'revoked' as const,
+      loggedOutAt: now,
+      logoutReason: 'revoked_by_user',
+    };
   }
 
   /**

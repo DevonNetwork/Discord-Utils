@@ -143,4 +143,74 @@ describe('SessionsService', () => {
       { returnDocument: 'after' },
     );
   });
+
+  it('lists only unexpired active sessions for the user, newest activity first', async () => {
+    const exec = vi.fn().mockResolvedValue([{ sessionId: 'a' }]);
+    const limit = vi.fn().mockReturnValue({ exec });
+    const sort = vi.fn().mockReturnValue({ limit });
+    const find = vi.fn().mockReturnValue({ sort });
+    const service = new SessionsService(
+      { find } as unknown as Model<SessionDocument>,
+      createConfigStub(),
+    );
+    const userId = new Types.ObjectId();
+    const now = new Date('2026-11-27T00:00:00.000Z');
+
+    const result = await service.listActiveSessionsForUser(userId, now);
+
+    expect(result).toEqual([{ sessionId: 'a' }]);
+    expect(find).toHaveBeenCalledWith({
+      userId,
+      isActive: true,
+      status: 'active',
+      expiresAt: { $gt: now },
+    });
+    expect(sort).toHaveBeenCalledWith({ lastActiveAt: -1 });
+    expect(limit).toHaveBeenCalledWith(50);
+  });
+
+  it('revokes one owned active session without deleting it', async () => {
+    const exec = vi.fn().mockResolvedValue({ sessionId: 'b', status: 'revoked' });
+    const findOneAndUpdate = vi.fn().mockReturnValue({ exec });
+    const service = new SessionsService(
+      { findOneAndUpdate } as unknown as Model<SessionDocument>,
+      createConfigStub(),
+    );
+    const userId = new Types.ObjectId();
+    const now = new Date('2026-11-27T00:00:00.000Z');
+
+    await service.revokeSessionForUser(userId, 'b', now);
+
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { userId, sessionId: 'b', isActive: true },
+      {
+        $set: {
+          isActive: false,
+          status: 'revoked',
+          loggedOutAt: now,
+          logoutReason: 'revoked_by_user',
+        },
+      },
+      { returnDocument: 'after' },
+    );
+  });
+
+  it('revokes every other active session and reports how many changed', async () => {
+    const exec = vi.fn().mockResolvedValue({ modifiedCount: 3 });
+    const updateMany = vi.fn().mockReturnValue({ exec });
+    const service = new SessionsService(
+      { updateMany } as unknown as Model<SessionDocument>,
+      createConfigStub(),
+    );
+    const userId = new Types.ObjectId();
+
+    const count = await service.revokeOtherSessionsForUser(userId, 'current');
+
+    expect(count).toBe(3);
+    expect(updateMany.mock.calls[0]?.[0]).toEqual({
+      userId,
+      isActive: true,
+      sessionId: { $ne: 'current' },
+    });
+  });
 });

@@ -319,4 +319,69 @@ describe('AuthController', () => {
       HttpStatus.FOUND,
     );
   });
+
+  it('clears the session cookie when listing sessions with a stale cookie', async () => {
+    const authServiceMock = {
+      listSessions: vi.fn().mockRejectedValue(new UnauthorizedException('Session is invalid')),
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AuthController],
+      providers: [
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: ConfigService, useValue: createConfigValueMap() },
+      ],
+    }).compile();
+
+    const controller = moduleRef.get(AuthController);
+    const reply = createReplyStub();
+    const request = {
+      cookies: { du_session: 'stale-token' },
+      headers: {},
+      ip: '127.0.0.1',
+      socket: { remoteAddress: '127.0.0.1' },
+    } as unknown as FastifyRequest;
+
+    await expect(controller.listSessions(request, reply)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(authServiceMock.listSessions).toHaveBeenCalledWith('stale-token', expect.anything());
+    expect(reply.clearCookie).toHaveBeenCalledWith('du_session', expect.any(Object));
+  });
+
+  it('passes the session ID through when revoking another session', async () => {
+    const authServiceMock = {
+      revokeSession: vi
+        .fn()
+        .mockResolvedValue({ revokedCount: 1, revokedAt: '2026-11-27T00:00:00.000Z' }),
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AuthController],
+      providers: [
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: ConfigService, useValue: createConfigValueMap() },
+      ],
+    }).compile();
+
+    const controller = moduleRef.get(AuthController);
+    const reply = createReplyStub();
+    const request = {
+      cookies: { du_session: 'token' },
+      headers: {},
+      ip: '127.0.0.1',
+      socket: { remoteAddress: '127.0.0.1' },
+    } as unknown as FastifyRequest;
+    const sessionId = '3f2b8c1e-7d4a-4c9b-9a2e-1b5d6f7a8c9d';
+
+    const result = await controller.revokeSession(sessionId, request, reply);
+
+    expect(result.revokedCount).toBe(1);
+    expect(authServiceMock.revokeSession).toHaveBeenCalledWith(
+      'token',
+      expect.anything(),
+      sessionId,
+    );
+    expect(reply.clearCookie).not.toHaveBeenCalled();
+  });
 });
