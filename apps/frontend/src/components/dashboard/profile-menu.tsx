@@ -265,11 +265,8 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                   <p className="truncate text-[17px] font-semibold leading-snug tracking-[-0.015em] text-white">
                     {displayedAccount.displayName}
                   </p>
-                  <p
-                    dir="ltr"
-                    className="truncate text-start text-[13px] leading-snug text-[#b5bac1]"
-                  >
-                    @{displayedAccount.username}
+                  <p className="truncate text-[13px] leading-snug text-[#b5bac1]">
+                    <span dir="ltr">@{displayedAccount.username}</span>
                   </p>
                   {switcher.isUsingDifferentTokenAccount ? (
                     <p className="mt-1 truncate text-[11.5px] leading-snug text-[#80848e]">
@@ -462,11 +459,8 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                           <span className="block truncate text-[13.5px] font-medium leading-tight text-white">
                             {account.displayName}
                           </span>
-                          <span
-                            dir="ltr"
-                            className="mt-0.5 block truncate text-start text-[11.5px] leading-tight text-[#949ba4]"
-                          >
-                            @{account.username}
+                          <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[#949ba4]">
+                            <span dir="ltr">@{account.username}</span>
                           </span>
                         </span>
 
@@ -558,11 +552,8 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
               <span className="block truncate text-[13.5px] font-semibold leading-tight text-white">
                 {displayedAccount.displayName}
               </span>
-              <span
-                dir="ltr"
-                className="mt-0.5 block truncate text-start text-[11.5px] leading-tight text-[#949ba4]"
-              >
-                @{displayedAccount.username}
+              <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[#949ba4]">
+                <span dir="ltr">@{displayedAccount.username}</span>
               </span>
             </span>
             <ChevronsVerticalGlyph

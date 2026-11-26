@@ -62,8 +62,8 @@ export function SettingsWorkspace() {
             <UserAvatar user={user} size={72} />
             <div className="space-y-1">
               <h2 className="text-lg font-medium text-white">{user.displayName}</h2>
-              <p dir="ltr" className="text-start font-mono text-xs text-[#867e8e]">
-                @{user.username}
+              <p className="font-mono text-xs text-[#867e8e]">
+                <span dir="ltr">@{user.username}</span>
               </p>
               <p className="font-mono text-[11px] text-[#757082]">
                 {user.avatar ? t('settings.avatarMetaCustom') : t('settings.avatarMetaDefault')}

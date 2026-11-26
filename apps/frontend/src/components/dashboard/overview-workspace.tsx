@@ -109,8 +109,8 @@ export function OverviewWorkspace() {
                 <h2 className="truncate text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
                   {user.displayName}
                 </h2>
-                <p dir="ltr" className="truncate text-start font-mono text-sm text-[#867e8e]">
-                  @{user.username}
+                <p className="truncate font-mono text-sm text-[#867e8e]">
+                  <span dir="ltr">@{user.username}</span>
                 </p>
               </div>
             </div>
