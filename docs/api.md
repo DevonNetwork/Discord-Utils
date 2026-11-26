@@ -13,6 +13,9 @@ All routes are served by the backend under `/api/v1`. With the default config th
 | `GET`    | `/auth/me`                           | session | Current user and session summary                                                 |
 | `PATCH`  | `/auth/language`                     | session | Save the signed-in user's preferred website language (`en` or `ar`)              |
 | `POST`   | `/auth/logout`                       | session | End the current session                                                          |
+| `GET`    | `/auth/sessions`                     | session | List open sessions with IP, device, and activity for the signed-in account       |
+| `DELETE` | `/auth/sessions/:sessionId`          | session | Sign out one of your other sessions                                              |
+| `POST`   | `/auth/sessions/revoke-others`       | session | Sign out every session except the current one                                    |
 | `GET`    | `/accounts`                          | session | List connected Discord token accounts (metadata only)                            |
 | `POST`   | `/accounts`                          | session | Save a connected Discord account (accepts browser-verified profile from user IP) |
 | `POST`   | `/accounts/qr`                       | session | Start a Discord Remote Auth v2 QR session and return the QR URL                  |
@@ -54,6 +57,14 @@ Persists `{ language: 'en' | 'ar' }` on the authenticated user's `users.preferre
 ### `POST /auth/logout`
 
 Marks the session `isActive: false` with `status: 'logged_out'`. The row is kept so there's a login history.
+
+### `GET /auth/sessions` / `DELETE /auth/sessions/:sessionId` / `POST /auth/sessions/revoke-others`
+
+Owner-scoped session management for the Settings page. All three return `Cache-Control: no-store, private`.
+
+- `GET /auth/sessions`: returns `{ currentSessionId, sessions[] }` for every unexpired active session, most recently active first (max 50). Each entry has `ipAddress` (sign-in IP), `lastIpAddress`, the raw `userAgent`, a parsed `device` (`browser`, `browserVersion`, `os`, `deviceType`), `firstLoginAt`, `lastActiveAt`, `expiresAt`, and `isCurrent`.
+- `DELETE /auth/sessions/:sessionId`: `sessionId` must be a UUID. Marks that session `isActive: false`, `status: 'revoked'` (the row is kept for history). Returns `400` for the current session (use `POST /auth/logout`) and `404` if the session is not yours or already ended.
+- `POST /auth/sessions/revoke-others`: revokes every other active session and returns `{ revokedCount, revokedAt }`.
 
 ### `POST /accounts/qr` / `GET /accounts/qr/:sessionId` / `DELETE /accounts/qr/:sessionId`
 
