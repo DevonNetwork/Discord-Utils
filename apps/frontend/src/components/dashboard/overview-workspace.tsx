@@ -11,7 +11,7 @@ import {
   selectOverviewProfileBadges,
 } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
-import { LocalizedLink, useAppLanguage } from '@/components/i18n/localized-link';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import { CheckGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import { useDashboardAuth } from './dashboard-auth-context';
 import { AccountLevelCard } from './account-level-card';
@@ -92,10 +92,10 @@ export function OverviewWorkspace() {
 
       <section
         aria-label={t('overview.discordProfileAria')}
-        className="w-full overflow-hidden rounded-2xl bg-[#121318]"
+        className="w-full rounded-2xl bg-[#121318]"
       >
         <div
-          className="relative h-52 w-full overflow-hidden sm:h-60 lg:h-68"
+          className="relative h-52 w-full overflow-hidden rounded-t-2xl sm:h-60 lg:h-68"
           style={{
             backgroundColor: accentHex ?? '#20222f',
           }}
@@ -140,10 +140,10 @@ export function OverviewWorkspace() {
                   </h2>
 
                   {profileBadges.length > 0 ? (
-                    <LocalizedLink
-                      href="/dashboard/badge"
+                    <div
+                      role="list"
                       aria-label={t('overview.badgesLinkAria', { count: profileBadges.length })}
-                      className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#181920] px-2 py-1 transition-colors hover:border-[#5865f2]/60 hover:bg-[#1e202b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b39aff]"
+                      className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#181920] px-2 py-1"
                     >
                       {profileBadges.map((badge) => {
                         const safeUrl = sanitizeDiscordBadgeIconUrl(badge.iconUrl);
@@ -152,8 +152,10 @@ export function OverviewWorkspace() {
                         return (
                           <span
                             key={badge.id}
-                            title={badge.tooltip}
-                            className="inline-flex size-5 items-center justify-center"
+                            role="listitem"
+                            tabIndex={0}
+                            aria-label={badge.tooltip}
+                            className="group relative inline-flex size-5 items-center justify-center outline-none"
                           >
                             <Image
                               src={safeUrl}
@@ -170,10 +172,16 @@ export function OverviewWorkspace() {
                               }
                               className="size-5 object-contain"
                             />
+                            <span
+                              role="tooltip"
+                              className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-white/[0.1] bg-[#0c0912] px-2.5 py-1 text-[11px] font-medium text-[#e4e0ed] opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                            >
+                              {badge.tooltip}
+                            </span>
                           </span>
                         );
                       })}
-                    </LocalizedLink>
+                    </div>
                   ) : null}
                 </div>
                 <p className="truncate font-mono text-sm text-[#867e8e]">

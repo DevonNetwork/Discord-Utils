@@ -1008,8 +1008,8 @@ export function buildDiscordBadgesSnapshot(
       seenNormalizedNames.add(dedupKey);
 
       const iconUrl =
-        resolveLocalDiscordBadgeIcon({ id: profileBadge.id, name: displayName }) ??
-        buildDiscordBadgeIconUrl(profileBadge.icon);
+        buildDiscordBadgeIconUrl(profileBadge.icon) ??
+        resolveLocalDiscordBadgeIcon({ id: profileBadge.id, name: displayName });
       normalizedBadges.push({
         id: `discord-profile-${profileBadge.id}`,
         badgeId: profileBadge.id,
