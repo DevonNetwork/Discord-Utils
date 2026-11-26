@@ -1,10 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CloseCrossGlyph, SidebarPanelGlyph } from '@/components/icons/nav-icons';
+import {
+  ChevronRightGlyph,
+  CloseCrossGlyph,
+  SidebarPanelGlyph,
+} from '@/components/icons/nav-icons';
 import {
   DASHBOARD_NAV_GROUPS,
   isNavItemActive,
@@ -14,11 +27,16 @@ import {
 import { ProfileMenu } from './profile-menu';
 import {
   clampSidebarWidth,
+  getClientCollapsedSidebarGroupsSnapshot,
+  getServerCollapsedSidebarGroupsSnapshot,
   SIDEBAR_COLLAPSED_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
   SIDEBAR_RESIZE_STEP,
   SIDEBAR_RESIZE_STEP_LARGE,
+  subscribeCollapsedSidebarGroups,
+  toggleCollapsedSidebarGroup,
+  writeStoredCollapsedSidebarGroups,
 } from './sidebar-layout';
 
 interface SidebarNavProps {
@@ -44,6 +62,20 @@ export function SidebarNav({
 }: SidebarNavProps) {
   const pathname = usePathname();
   const [isResizing, setIsResizing] = useState(false);
+  const collapsedGroups = useSyncExternalStore(
+    subscribeCollapsedSidebarGroups,
+    getClientCollapsedSidebarGroupsSnapshot,
+    getServerCollapsedSidebarGroupsSnapshot,
+  );
+  const collapsedGroupSet = useMemo(() => new Set(collapsedGroups), [collapsedGroups]);
+
+  const handleToggleGroup = useCallback(
+    (groupId: string) => {
+      writeStoredCollapsedSidebarGroups(toggleCollapsedSidebarGroup(collapsedGroups, groupId));
+    },
+    [collapsedGroups],
+  );
+
   const dragStateRef = useRef<{
     startX: number;
     startWidth: number;
@@ -160,131 +192,208 @@ export function SidebarNav({
 
   const settingsActive = isNavItemActive(SETTINGS_NAV_ITEM.href, pathname);
 
-  const renderSidebarBody = (isCollapsed: boolean, isMobileDrawer: boolean) => (
-    <div className="flex h-full flex-col bg-[#121318] text-white">
-      <div className="flex h-[68px] shrink-0 items-center px-3">
-        <div className="flex min-w-0 flex-1 items-center pl-[6px]">
-          <Link
-            href="/dashboard"
-            onClick={isMobileDrawer ? onCloseMobile : undefined}
-            title={isCollapsed ? 'Discord Utils' : undefined}
-            className="flex min-w-0 flex-1 items-center rounded-lg transition-opacity hover:opacity-90"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-              <Image
-                src="/discord-utils-icon.png"
-                alt=""
-                width={36}
-                height={36}
-                priority
-                className="h-9 w-9 object-contain"
-              />
-            </span>
+  const renderSidebarBody = (isCollapsed: boolean, isMobileDrawer: boolean) => {
+    const firstExpandedGroupIndex = DASHBOARD_NAV_GROUPS.findIndex(
+      (candidate) => !collapsedGroupSet.has(candidate.id),
+    );
 
-            <span
-              className={`grid min-w-0 flex-1 transition-[grid-template-columns,opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                isCollapsed
-                  ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0'
-                  : 'translate-x-0 grid-cols-[1fr] opacity-100 delay-[35ms]'
-              }`}
+    return (
+      <div className="flex h-full flex-col bg-[#121318] text-white">
+        <div className="flex h-[68px] shrink-0 items-center px-3">
+          <div className="flex min-w-0 flex-1 items-center pl-[6px]">
+            <Link
+              href="/dashboard"
+              onClick={isMobileDrawer ? onCloseMobile : undefined}
+              title={isCollapsed ? 'Discord Utils' : undefined}
+              className="flex min-w-0 flex-1 items-center rounded-lg transition-opacity hover:opacity-90"
             >
-              <span className="block min-w-0 overflow-hidden whitespace-nowrap pl-3">
-                <span className="block truncate text-[15px] font-semibold leading-tight tracking-[-0.025em] text-white">
-                  discord.utils
-                </span>
-                <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[#787384]">
-                  Personal workspace
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+                <Image
+                  src="/discord-utils-icon.png"
+                  alt=""
+                  width={36}
+                  height={36}
+                  priority
+                  className="h-9 w-9 object-contain"
+                />
+              </span>
+
+              <span
+                className={`grid min-w-0 flex-1 transition-[grid-template-columns,opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  isCollapsed
+                    ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0'
+                    : 'translate-x-0 grid-cols-[1fr] opacity-100 delay-[35ms]'
+                }`}
+              >
+                <span className="block min-w-0 overflow-hidden whitespace-nowrap pl-3">
+                  <span className="block truncate text-[15px] font-semibold leading-tight tracking-[-0.025em] text-white">
+                    discord.utils
+                  </span>
+                  <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[#787384]">
+                    Personal workspace
+                  </span>
                 </span>
               </span>
-            </span>
-          </Link>
+            </Link>
 
-          {isMobileDrawer ? (
-            <button
-              type="button"
-              onClick={onCloseMobile}
-              aria-label="Close navigation menu"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#867e8e] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.96]"
-            >
-              <CloseCrossGlyph className="h-4 w-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              tabIndex={isCollapsed ? -1 : 0}
-              aria-hidden={isCollapsed}
-              aria-label="Collapse sidebar"
-              title="Collapse sidebar"
-              className={`flex h-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg text-[#7d7889] transition-[width,opacity,transform,color,background-color] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.06] hover:text-white active:scale-[0.96] motion-reduce:transition-none ${
-                isCollapsed
-                  ? 'pointer-events-none w-0 scale-90 opacity-0'
-                  : 'w-8 scale-100 opacity-100'
-              }`}
-            >
-              <SidebarPanelGlyph className="h-[18px] w-[18px] shrink-0" />
-            </button>
-          )}
+            {isMobileDrawer ? (
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                aria-label="Close navigation menu"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#867e8e] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.96]"
+              >
+                <CloseCrossGlyph className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                tabIndex={isCollapsed ? -1 : 0}
+                aria-hidden={isCollapsed}
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+                className={`flex h-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg text-[#7d7889] transition-[width,opacity,transform,color,background-color] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.06] hover:text-white active:scale-[0.96] motion-reduce:transition-none ${
+                  isCollapsed
+                    ? 'pointer-events-none w-0 scale-90 opacity-0'
+                    : 'w-8 scale-100 opacity-100'
+                }`}
+              >
+                <SidebarPanelGlyph className="h-[18px] w-[18px] shrink-0" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
 
-      <nav
-        aria-label="Workspace navigation"
-        className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-4"
-      >
-        <div className="space-y-5">
-          {DASHBOARD_NAV_GROUPS.map((group, groupIndex) => (
-            <div key={group.id} className="space-y-1">
-              <div className="relative flex h-5 items-center px-2.5">
-                <p
-                  className={`truncate text-[11px] font-medium uppercase tracking-[0.09em] text-[#666272] transition-[opacity,transform] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                    isCollapsed
-                      ? 'pointer-events-none -translate-x-1.5 opacity-0'
-                      : 'translate-x-0 opacity-100 delay-[40ms]'
-                  }`}
-                >
-                  {group.label}
-                </p>
+        <nav
+          aria-label="Workspace navigation"
+          className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-4"
+        >
+          <div>
+            {DASHBOARD_NAV_GROUPS.map((group, groupIndex) => {
+              const isGroupCollapsed = collapsedGroupSet.has(group.id);
+              const isLastGroup = groupIndex === DASHBOARD_NAV_GROUPS.length - 1;
+              const hasActiveItem = group.items.some((item) =>
+                isNavItemActive(item.href, pathname),
+              );
+              const panelId = `sidebar-group-${isMobileDrawer ? 'mobile' : 'desktop'}-${group.id}`;
+              const showRailDivider =
+                !isGroupCollapsed &&
+                firstExpandedGroupIndex !== -1 &&
+                groupIndex > firstExpandedGroupIndex;
+              const hideInCollapsedRail = isCollapsed && isGroupCollapsed;
 
-                {groupIndex > 0 ? (
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute left-1/2 top-1/2 h-px w-5 -translate-x-1/2 -translate-y-1/2 bg-white/[0.08] transition-opacity duration-[200ms] motion-reduce:transition-none ${
-                      isCollapsed ? 'opacity-100 delay-[60ms]' : 'opacity-0'
+              return (
+                <section key={group.id} aria-label={group.label}>
+                  <div
+                    className={`-mx-1 grid transition-[grid-template-rows,opacity] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      hideInCollapsedRail
+                        ? 'pointer-events-none my-0 grid-rows-[0fr] opacity-0'
+                        : '-my-1 grid-rows-[1fr] opacity-100'
                     }`}
-                  />
-                ) : null}
-              </div>
+                  >
+                    <div className="overflow-hidden px-1 py-1">
+                      <div
+                        className={`relative flex h-7 items-center ${
+                          isGroupCollapsed && !isLastGroup ? 'mb-1' : ''
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleToggleGroup(group.id)}
+                          aria-expanded={!isGroupCollapsed}
+                          aria-controls={panelId}
+                          aria-hidden={isCollapsed}
+                          tabIndex={isCollapsed ? -1 : 0}
+                          title={
+                            isGroupCollapsed ? `Expand ${group.label}` : `Collapse ${group.label}`
+                          }
+                          className={`group/section flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left transition-[opacity,transform,background-color,color] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.04] active:scale-[0.985] motion-reduce:transition-none ${
+                            isCollapsed
+                              ? 'pointer-events-none -translate-x-1.5 opacity-0'
+                              : 'translate-x-0 opacity-100 delay-[40ms]'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`truncate text-[11px] font-medium uppercase tracking-[0.09em] transition-colors duration-150 ${
+                                isGroupCollapsed && hasActiveItem
+                                  ? 'text-[#cbc6d8] group-hover/section:text-white'
+                                  : 'text-[#666272] group-hover/section:text-[#b4aec2]'
+                              }`}
+                            >
+                              {group.label}
+                            </span>
 
-              <ul className="space-y-0.5">
-                {group.items.map((item) => (
-                  <li key={item.id}>
-                    <SidebarLink
-                      item={item}
-                      active={isNavItemActive(item.href, pathname)}
-                      collapsed={isCollapsed}
-                      onSelect={isMobileDrawer ? onCloseMobile : undefined}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+                            {isGroupCollapsed && hasActiveItem ? (
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#b39aff]"
+                              />
+                            ) : null}
+                          </span>
+
+                          <ChevronRightGlyph
+                            className={`h-3.5 w-3.5 shrink-0 text-[#5b5768] transition-[transform,color] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/section:text-[#b4aec2] motion-reduce:transition-none ${
+                              isGroupCollapsed ? 'rotate-0' : 'rotate-90'
+                            }`}
+                          />
+                        </button>
+
+                        {showRailDivider ? (
+                          <span
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute left-1/2 top-1/2 h-px w-5 -translate-x-1/2 -translate-y-1/2 bg-white/[0.08] transition-opacity duration-[200ms] motion-reduce:transition-none ${
+                              isCollapsed ? 'opacity-100 delay-[60ms]' : 'opacity-0'
+                            }`}
+                          />
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    id={panelId}
+                    aria-hidden={isGroupCollapsed}
+                    inert={isGroupCollapsed || undefined}
+                    className={`-mx-1 grid transition-[grid-template-rows,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      isGroupCollapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'
+                    }`}
+                  >
+                    <div className="overflow-hidden px-1">
+                      <ul className={`space-y-0.5 pt-1 ${isLastGroup ? 'pb-1' : 'pb-4'}`}>
+                        {group.items.map((item) => (
+                          <li key={item.id}>
+                            <SidebarLink
+                              item={item}
+                              active={isNavItemActive(item.href, pathname)}
+                              collapsed={isCollapsed}
+                              onSelect={isMobileDrawer ? onCloseMobile : undefined}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div className="shrink-0 space-y-2.5 px-3 py-3">
+          <SidebarLink
+            item={SETTINGS_NAV_ITEM}
+            active={settingsActive}
+            collapsed={isCollapsed}
+            onSelect={isMobileDrawer ? onCloseMobile : undefined}
+          />
+
+          <ProfileMenu collapsed={isCollapsed} />
         </div>
-      </nav>
-
-      <div className="shrink-0 space-y-2.5 px-3 py-3">
-        <SidebarLink
-          item={SETTINGS_NAV_ITEM}
-          active={settingsActive}
-          collapsed={isCollapsed}
-          onSelect={isMobileDrawer ? onCloseMobile : undefined}
-        />
-
-        <ProfileMenu collapsed={isCollapsed} />
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <>
