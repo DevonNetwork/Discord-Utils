@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addUtcMonths,
+  BOOST_BADGE_CATALOG,
   buildDiscordBadgesSnapshot,
   calculateCompletedMonths,
   getAccountLevelProgress,
+  getBadgeCountdownParts,
   LEVEL_BADGE_CATALOG,
+  NITRO_BADGE_CATALOG,
   parseDiscordUserBadgesPayload,
   parseDiscordUserProfileBadgesPayload,
   resolveBoostBadgeIds,
+  resolveCatalogUnlockDates,
   resolveLevelBadgeIds,
   resolveLocalDiscordBadgeIcon,
+  resolveNextDiscordBadgeTierUnlock,
+  resolveNextTenureBadgeUnlock,
   resolveNitroBadgeIds,
   sanitizeDiscordBadgeIconUrl,
   selectOverviewProfileBadges,
@@ -218,5 +225,114 @@ describe('badge progression', () => {
         unlocked: [],
       }).newlyUnlocked,
     ).toEqual([]);
+  });
+
+  it('computes calendar-accurate UTC month additions and countdown breakdowns', () => {
+    // Month-end clamping: Jan 31 + 1 month -> Feb 28 (non-leap year)
+    expect(addUtcMonths('2026-01-31T15:30:45.000Z', 1)?.toISOString()).toBe(
+      '2026-02-28T15:30:45.000Z',
+    );
+    // Exact 3 hours, 50 minutes, 30 seconds countdown
+    const nowMs = Date.parse('2026-11-27T01:00:00.000Z');
+    const shortTarget = '2026-11-27T04:50:30.000Z';
+    expect(getBadgeCountdownParts(shortTarget, nowMs)).toEqual({
+      totalMs: (3 * 3600 + 50 * 60 + 30) * 1000,
+      years: 0,
+      months: 0,
+      days: 0,
+      hours: 3,
+      minutes: 50,
+      seconds: 30,
+    });
+
+    // Exact 3 months countdown
+    expect(getBadgeCountdownParts('2027-02-27T01:00:00.000Z', nowMs)).toEqual({
+      totalMs: Date.parse('2027-02-27T01:00:00.000Z') - nowMs,
+      years: 0,
+      months: 3,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+    });
+
+    // Past target clamps cleanly to zero
+    expect(getBadgeCountdownParts('2026-11-26T00:00:00.000Z', nowMs)?.totalMs).toBe(0);
+  });
+
+  it('resolves next Nitro, Server Boost, and Account Age unlock timestamps', () => {
+    const nowMs = Date.parse('2026-06-01T00:00:00.000Z');
+    const nitroTenure = {
+      active: true,
+      months: 24,
+      currentBadgeId: 'nitro-24',
+      unlockedBadgeIds: ['nitro', 'nitro-1', 'nitro-3', 'nitro-6', 'nitro-12', 'nitro-24'],
+      since: '2024-01-10T12:30:00.000Z',
+    };
+    const nextNitro = resolveNextTenureBadgeUnlock(NITRO_BADGE_CATALOG, nitroTenure, nowMs);
+    expect(nextNitro).toEqual({
+      badgeId: 'nitro-36',
+      label: '3 years',
+      iconUrl: '/nitro/premium_tenure_36_month_v2.png',
+      unlockAt: '2027-01-10T12:30:00.000Z',
+    });
+
+    const lockedDates = resolveCatalogUnlockDates(NITRO_BADGE_CATALOG, nitroTenure);
+    expect(lockedDates.get('nitro-36')).toBe('2027-01-10T12:30:00.000Z');
+    expect(lockedDates.get('nitro-72')).toBe('2030-01-10T12:30:00.000Z');
+    expect(lockedDates.has('nitro-24')).toBe(false);
+
+    const maxBoostTenure = {
+      active: true,
+      months: 24,
+      currentBadgeId: 'boost-24',
+      unlockedBadgeIds: BOOST_BADGE_CATALOG.map((badge) => badge.id),
+      since: '2024-01-01T00:00:00.000Z',
+    };
+    expect(resolveNextTenureBadgeUnlock(BOOST_BADGE_CATALOG, maxBoostTenure, nowMs)).toBeNull();
+
+    const accountAgeUnlock = resolveNextDiscordBadgeTierUnlock(
+      {
+        id: 'discord-badge-account-age',
+        badgeId: '99',
+        name: 'Account Age',
+        description: null,
+        levelingInstructions: null,
+        infoLabel: null,
+        rarity: null,
+        iconUrl: null,
+        simpleIconUrl: null,
+        complexIconUrl: null,
+        isEarnable: true,
+        owned: true,
+        obtainedAt: null,
+        currentTierKey: 'tier-1',
+        currentTierName: 'Veteran',
+        nextTierKey: 'tier-2',
+        tiers: [
+          {
+            key: 'tier-1',
+            name: 'Veteran',
+            rarity: null,
+            iconUrl: null,
+            owned: true,
+            milestoneText: '5 years',
+            obtainedAt: null,
+          },
+          {
+            key: 'tier-2',
+            name: 'Legend',
+            rarity: null,
+            iconUrl: null,
+            owned: false,
+            milestoneText: '10 years',
+            obtainedAt: null,
+          },
+        ],
+      },
+      { discordUserId: '218779355461976064', nowMs },
+    );
+    expect(accountAgeUnlock?.badgeId).toBe('tier-2');
+    expect(accountAgeUnlock?.unlockAt.startsWith('2026-08-26T')).toBe(true);
   });
 });

@@ -1,16 +1,22 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import {
   BOOST_BADGE_CATALOG,
+  getBadgeCountdownParts,
   LANGUAGE_METADATA,
   LEVEL_BADGE_CATALOG,
   NITRO_BADGE_CATALOG,
+  resolveCatalogUnlockDates,
   resolveLocalDiscordBadgeIcon,
+  resolveNextDiscordBadgeTierUnlock,
+  resolveNextTenureBadgeUnlock,
   sanitizeDiscordBadgeIconUrl,
+  type BadgeCountdownParts,
   type BadgeDefinition,
   type DiscordUserBadge,
+  type NextBadgeUnlock,
   type UserBadgesResponse,
 } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
@@ -34,6 +40,53 @@ function formatShortDate(isoTimestamp: string | null | undefined, locale: string
     year: 'numeric',
     timeZone: 'UTC',
   }).format(parsed);
+}
+
+function formatUnlockDateTime(
+  isoTimestamp: string | null | undefined,
+  locale: string,
+): string | null {
+  if (!isoTimestamp) {
+    return null;
+  }
+  const parsed = new Date(isoTimestamp);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  }).format(parsed);
+}
+
+function joinListParts(parts: readonly string[], locale: string): string {
+  if (parts.length <= 1) {
+    return parts[0] ?? '';
+  }
+  if (typeof Intl !== 'undefined' && typeof Intl.ListFormat === 'function') {
+    return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(parts);
+  }
+  return parts.join(', ');
+}
+
+function useLiveClockMs(enabled: boolean): number | null {
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
+    const immediate = setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = setInterval(() => setNowMs(Date.now()), 1_000);
+
+    return () => {
+      clearTimeout(immediate);
+      clearInterval(interval);
+    };
+  }, [enabled]);
+
+  return enabled ? nowMs : null;
 }
 
 function BadgeImage({
@@ -85,6 +138,66 @@ function BadgeImage({
   );
 }
 
+function NextUnlockCountdown({
+  nextUnlock,
+  nowMs,
+  intlLocale,
+  formatCountdown,
+  nextUnlockHeading,
+  unlocksOnLabel,
+  compact = false,
+}: {
+  nextUnlock: NextBadgeUnlock;
+  nowMs: number | null;
+  intlLocale: string;
+  formatCountdown: (parts: BadgeCountdownParts) => string;
+  nextUnlockHeading: string;
+  unlocksOnLabel: string;
+  compact?: boolean;
+}) {
+  const countdownParts = nowMs !== null ? getBadgeCountdownParts(nextUnlock.unlockAt, nowMs) : null;
+  const countdownText = countdownParts ? formatCountdown(countdownParts) : null;
+  const exactDateTime = formatUnlockDateTime(nextUnlock.unlockAt, intlLocale);
+
+  return (
+    <div
+      className={
+        compact
+          ? 'flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3'
+          : 'mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/[0.08] bg-[#16171d] px-4 py-3'
+      }
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        {nextUnlock.iconUrl ? (
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#0f1015] p-1">
+            <BadgeImage
+              src={nextUnlock.iconUrl}
+              alt={nextUnlock.label}
+              size={24}
+              className="size-6 object-contain"
+            />
+          </div>
+        ) : null}
+        <div className="min-w-0 space-y-0.5">
+          <p className="truncate text-xs text-[#867e8e]">{nextUnlockHeading}</p>
+          <p className="font-mono text-xs font-medium text-[#e4e0ed] tabular-nums sm:text-sm">
+            {countdownText ?? '—'}
+          </p>
+        </div>
+      </div>
+
+      {exactDateTime ? (
+        <div className="space-y-0.5 sm:text-end">
+          <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#757082]">
+            {unlocksOnLabel}
+          </p>
+          <p className="font-mono text-xs text-[#c8c5d0] tabular-nums">{exactDateTime}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function BadgeGrid({
   title,
   subtitle,
@@ -92,6 +205,14 @@ function BadgeGrid({
   badges,
   unlockedIds,
   currentBadgeId,
+  nextUnlock,
+  unlockDatesByBadgeId,
+  nowMs,
+  intlLocale,
+  formatCountdown,
+  nextUnlockHeading,
+  unlocksOnLabel,
+  formatUnlocksOnTooltip,
 }: {
   title: string;
   subtitle: string;
@@ -99,6 +220,14 @@ function BadgeGrid({
   badges: readonly BadgeDefinition[];
   unlockedIds: ReadonlySet<string>;
   currentBadgeId?: string | null;
+  nextUnlock?: NextBadgeUnlock | null;
+  unlockDatesByBadgeId?: ReadonlyMap<string, string>;
+  nowMs?: number | null;
+  intlLocale: string;
+  formatCountdown?: (parts: BadgeCountdownParts) => string;
+  nextUnlockHeading?: string;
+  unlocksOnLabel?: string;
+  formatUnlocksOnTooltip?: (dateTime: string) => string;
 }) {
   return (
     <section className="rounded-xl bg-[#121318] p-5 sm:p-6">
@@ -110,10 +239,30 @@ function BadgeGrid({
         {metaNote ? <p className="text-xs text-[#9c97a6]">{metaNote}</p> : null}
       </div>
 
+      {nextUnlock && formatCountdown && nextUnlockHeading && unlocksOnLabel ? (
+        <NextUnlockCountdown
+          nextUnlock={nextUnlock}
+          nowMs={nowMs ?? null}
+          intlLocale={intlLocale}
+          formatCountdown={formatCountdown}
+          nextUnlockHeading={nextUnlockHeading}
+          unlocksOnLabel={unlocksOnLabel}
+        />
+      ) : null}
+
       <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-9">
         {badges.map((badge) => {
           const unlocked = unlockedIds.has(badge.id);
           const isCurrent = Boolean(currentBadgeId && currentBadgeId === badge.id);
+          const unlockIso = unlockDatesByBadgeId?.get(badge.id);
+          const formattedUnlockDate = unlockIso
+            ? formatUnlockDateTime(unlockIso, intlLocale)
+            : null;
+          const tileTitle =
+            !unlocked && formattedUnlockDate && formatUnlocksOnTooltip
+              ? `${badge.description} · ${formatUnlocksOnTooltip(formattedUnlockDate)}`
+              : badge.description;
+
           return (
             <div
               key={badge.id}
@@ -124,7 +273,7 @@ function BadgeGrid({
                     ? 'border-white/[0.08] bg-white/[0.05]'
                     : 'border-white/[0.03] bg-[#14151a] opacity-35'
               }`}
-              title={badge.description}
+              title={tileTitle}
             >
               <BadgeImage src={badge.src} alt={badge.label} className="size-10 object-contain" />
               <span
@@ -148,14 +297,24 @@ function BadgeGrid({
 
 function DiscordBadgeCard({
   badge,
+  nextTierUnlock,
+  nowMs,
   intlLocale,
   unlockedSinceLabel,
   tiersHeading,
+  formatCountdown,
+  nextUnlockHeading,
+  unlocksOnLabel,
 }: {
   badge: DiscordUserBadge;
+  nextTierUnlock: NextBadgeUnlock | null;
+  nowMs: number | null;
   intlLocale: string;
   unlockedSinceLabel: (date: string) => string;
   tiersHeading: string;
+  formatCountdown: (parts: BadgeCountdownParts) => string;
+  nextUnlockHeading: (label: string) => string;
+  unlocksOnLabel: string;
 }) {
   const obtainedDate = formatShortDate(badge.obtainedAt, intlLocale);
   const localFallback = resolveLocalDiscordBadgeIcon({
@@ -247,6 +406,18 @@ function DiscordBadgeCard({
             })}
           </div>
         </div>
+      ) : null}
+
+      {nextTierUnlock ? (
+        <NextUnlockCountdown
+          nextUnlock={nextTierUnlock}
+          nowMs={nowMs}
+          intlLocale={intlLocale}
+          formatCountdown={formatCountdown}
+          nextUnlockHeading={nextUnlockHeading(nextTierUnlock.label)}
+          unlocksOnLabel={unlocksOnLabel}
+          compact
+        />
       ) : null}
     </article>
   );
@@ -360,6 +531,89 @@ export function BadgeWorkspace() {
     return [...discordSnapshot.badges].sort((a, b) => Number(b.owned) - Number(a.owned));
   }, [discordSnapshot]);
 
+  const nextNitroUnlock = useMemo(
+    () =>
+      discordSnapshot?.status === 'loaded'
+        ? resolveNextTenureBadgeUnlock(nitroBadges, discordSnapshot.nitro)
+        : null,
+    [discordSnapshot, nitroBadges],
+  );
+
+  const nextBoostUnlock = useMemo(
+    () =>
+      discordSnapshot?.status === 'loaded'
+        ? resolveNextTenureBadgeUnlock(boostBadges, discordSnapshot.boost)
+        : null,
+    [boostBadges, discordSnapshot],
+  );
+
+  const nitroUnlockDates = useMemo(
+    () =>
+      discordSnapshot?.status === 'loaded'
+        ? resolveCatalogUnlockDates(nitroBadges, discordSnapshot.nitro)
+        : new Map<string, string>(),
+    [discordSnapshot, nitroBadges],
+  );
+
+  const boostUnlockDates = useMemo(
+    () =>
+      discordSnapshot?.status === 'loaded'
+        ? resolveCatalogUnlockDates(boostBadges, discordSnapshot.boost)
+        : new Map<string, string>(),
+    [boostBadges, discordSnapshot],
+  );
+
+  const discordBadgeNextUnlocks = useMemo(() => {
+    const map = new Map<string, NextBadgeUnlock>();
+    for (const badge of discordBadgesList) {
+      const unlock = resolveNextDiscordBadgeTierUnlock(badge, {
+        discordUserId: targetDiscordId,
+      });
+      if (unlock) {
+        map.set(badge.id, unlock);
+      }
+    }
+    return map;
+  }, [discordBadgesList, targetDiscordId]);
+
+  const hasAnyCountdown = Boolean(
+    nextNitroUnlock || nextBoostUnlock || discordBadgeNextUnlocks.size > 0,
+  );
+  const nowMs = useLiveClockMs(hasAnyCountdown);
+
+  const formatCountdown = useCallback(
+    (parts: BadgeCountdownParts): string => {
+      if (parts.totalMs <= 0) {
+        return t('badges.countdownReady');
+      }
+
+      const segments: string[] = [];
+      if (parts.years > 0) {
+        segments.push(t('badges.countdownUnits.year', { count: parts.years }));
+      }
+      if (parts.months > 0) {
+        segments.push(t('badges.countdownUnits.month', { count: parts.months }));
+      }
+      if (parts.days > 0) {
+        segments.push(t('badges.countdownUnits.day', { count: parts.days }));
+      }
+      if (parts.hours > 0) {
+        segments.push(t('badges.countdownUnits.hour', { count: parts.hours }));
+      }
+      if (parts.minutes > 0) {
+        segments.push(t('badges.countdownUnits.minute', { count: parts.minutes }));
+      }
+      if (parts.seconds > 0 || segments.length === 0) {
+        segments.push(t('badges.countdownUnits.second', { count: parts.seconds }));
+      }
+
+      return t('badges.countdownIn', { duration: joinListParts(segments, intlLocale) });
+    },
+    [intlLocale, t],
+  );
+
+  const unlocksOnLabel = t('badges.unlocksOnLabel');
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -445,6 +699,7 @@ export function BadgeWorkspace() {
         badges={levelBadges}
         unlockedIds={unlockedIds}
         currentBadgeId={currentLevelBadgeId}
+        intlLocale={intlLocale}
       />
 
       {accountId ? (
@@ -497,9 +752,14 @@ export function BadgeWorkspace() {
                   <DiscordBadgeCard
                     key={badge.id}
                     badge={badge}
+                    nextTierUnlock={discordBadgeNextUnlocks.get(badge.id) ?? null}
+                    nowMs={nowMs}
                     intlLocale={intlLocale}
                     unlockedSinceLabel={(date) => t('badges.unlockedSince', { date })}
                     tiersHeading={t('badges.tiersHeading')}
+                    formatCountdown={formatCountdown}
+                    nextUnlockHeading={(label) => t('badges.nextUnlockLabel', { label })}
+                    unlocksOnLabel={unlocksOnLabel}
                   />
                 ))}
               </div>
@@ -527,6 +787,18 @@ export function BadgeWorkspace() {
         badges={nitroBadges}
         unlockedIds={unlockedIds}
         currentBadgeId={currentNitroBadgeId}
+        nextUnlock={nextNitroUnlock}
+        unlockDatesByBadgeId={nitroUnlockDates}
+        nowMs={nowMs}
+        intlLocale={intlLocale}
+        formatCountdown={formatCountdown}
+        nextUnlockHeading={
+          nextNitroUnlock
+            ? t('badges.nextUnlockLabel', { label: nextNitroUnlock.label })
+            : undefined
+        }
+        unlocksOnLabel={unlocksOnLabel}
+        formatUnlocksOnTooltip={(dateTime) => t('badges.unlocksOnTooltip', { dateTime })}
       />
 
       <BadgeGrid
@@ -544,6 +816,18 @@ export function BadgeWorkspace() {
         badges={boostBadges}
         unlockedIds={unlockedIds}
         currentBadgeId={currentBoostBadgeId}
+        nextUnlock={nextBoostUnlock}
+        unlockDatesByBadgeId={boostUnlockDates}
+        nowMs={nowMs}
+        intlLocale={intlLocale}
+        formatCountdown={formatCountdown}
+        nextUnlockHeading={
+          nextBoostUnlock
+            ? t('badges.nextUnlockLabel', { label: nextBoostUnlock.label })
+            : undefined
+        }
+        unlocksOnLabel={unlocksOnLabel}
+        formatUnlocksOnTooltip={(dateTime) => t('badges.unlocksOnTooltip', { dateTime })}
       />
     </div>
   );

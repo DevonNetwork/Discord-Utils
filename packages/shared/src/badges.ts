@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ConnectedAccountSummarySchema } from './accounts';
-import { SnowflakeIdSchema } from './snowflake';
+import { decodeSnowflake, SnowflakeIdSchema } from './snowflake';
 
 export const MAX_SYNC_BADGE_QUEST_IDS = 500;
 
@@ -1152,4 +1152,252 @@ export function selectOverviewProfileBadges(
   }
 
   return items;
+}
+
+export interface BadgeCountdownParts {
+  totalMs: number;
+  years: number;
+  months: number;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
+export interface NextBadgeUnlock {
+  badgeId: string;
+  label: string;
+  iconUrl: string | null;
+  unlockAt: string;
+}
+
+function addUtcMonthsToDate(base: Date, monthsToAdd: number): Date {
+  const totalMonths = base.getUTCFullYear() * 12 + base.getUTCMonth() + monthsToAdd;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(base.getUTCDate(), daysInTargetMonth);
+
+  return new Date(
+    Date.UTC(
+      targetYear,
+      targetMonth,
+      clampedDay,
+      base.getUTCHours(),
+      base.getUTCMinutes(),
+      base.getUTCSeconds(),
+      base.getUTCMilliseconds(),
+    ),
+  );
+}
+
+/**
+ * Adds whole UTC calendar months to an ISO timestamp while clamping month-end
+ * dates (e.g. Jan 31 + 1 month -> Feb 28/29) and preserving time-of-day.
+ */
+export function addUtcMonths(
+  isoTimestamp: string | null | undefined,
+  monthsToAdd: number,
+): Date | null {
+  if (!isoTimestamp || !Number.isInteger(monthsToAdd) || monthsToAdd < 0) {
+    return null;
+  }
+  const base = new Date(isoTimestamp);
+  if (Number.isNaN(base.getTime())) {
+    return null;
+  }
+  return addUtcMonthsToDate(base, monthsToAdd);
+}
+
+/**
+ * Breaks the remaining time until `unlockAtIso` into calendar-accurate years,
+ * months, days, hours, minutes, and seconds.
+ */
+export function getBadgeCountdownParts(
+  unlockAtIso: string | null | undefined,
+  nowMs: number = Date.now(),
+): BadgeCountdownParts | null {
+  if (!unlockAtIso) {
+    return null;
+  }
+  const target = new Date(unlockAtIso);
+  if (Number.isNaN(target.getTime()) || !Number.isFinite(nowMs)) {
+    return null;
+  }
+
+  const totalMs = target.getTime() - nowMs;
+  if (totalMs <= 0) {
+    return {
+      totalMs: 0,
+      years: 0,
+      months: 0,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+    };
+  }
+
+  const now = new Date(nowMs);
+  let totalMonths =
+    (target.getUTCFullYear() - now.getUTCFullYear()) * 12 +
+    (target.getUTCMonth() - now.getUTCMonth());
+
+  if (totalMonths < 0) {
+    totalMonths = 0;
+  }
+
+  let cursor = addUtcMonthsToDate(now, totalMonths);
+  while (totalMonths > 0 && cursor.getTime() > target.getTime()) {
+    totalMonths -= 1;
+    cursor = addUtcMonthsToDate(now, totalMonths);
+  }
+  while (addUtcMonthsToDate(now, totalMonths + 1).getTime() <= target.getTime()) {
+    totalMonths += 1;
+    cursor = addUtcMonthsToDate(now, totalMonths);
+  }
+
+  const remainingMs = Math.max(0, target.getTime() - cursor.getTime());
+  const days = Math.floor(remainingMs / 86_400_000);
+  const hours = Math.floor((remainingMs % 86_400_000) / 3_600_000);
+  const minutes = Math.floor((remainingMs % 3_600_000) / 60_000);
+  const seconds = Math.floor((remainingMs % 60_000) / 1_000);
+
+  return {
+    totalMs,
+    years: Math.floor(totalMonths / 12),
+    months: totalMonths % 12,
+    days,
+    hours,
+    minutes,
+    seconds,
+  };
+}
+
+/**
+ * Resolves the next locked Nitro or Server Boost milestone badge along with
+ * its exact UTC unlock timestamp derived from `tenure.since`.
+ */
+export function resolveNextTenureBadgeUnlock(
+  catalog: readonly BadgeDefinition[],
+  tenure: DiscordTenureBadgeStatus | null | undefined,
+  nowMs: number = Date.now(),
+): NextBadgeUnlock | null {
+  if (!tenure || !tenure.active || !tenure.since) {
+    return null;
+  }
+
+  const unlockedSet = new Set(tenure.unlockedBadgeIds);
+  let firstDueLocked: NextBadgeUnlock | null = null;
+
+  for (const badge of catalog) {
+    if (badge.requiredMonths === null || unlockedSet.has(badge.id)) {
+      continue;
+    }
+    const targetDate = addUtcMonths(tenure.since, badge.requiredMonths);
+    if (!targetDate) {
+      continue;
+    }
+
+    const candidate: NextBadgeUnlock = {
+      badgeId: badge.id,
+      label: badge.label,
+      iconUrl: badge.src,
+      unlockAt: targetDate.toISOString(),
+    };
+
+    if (targetDate.getTime() > nowMs) {
+      return candidate;
+    }
+    if (!firstDueLocked) {
+      firstDueLocked = candidate;
+    }
+  }
+
+  return firstDueLocked;
+}
+
+/**
+ * Computes the exact unlock ISO timestamp for every locked milestone badge
+ * in a Nitro or Server Boost catalog when tenure start time is known.
+ */
+export function resolveCatalogUnlockDates(
+  catalog: readonly BadgeDefinition[],
+  tenure: DiscordTenureBadgeStatus | null | undefined,
+): ReadonlyMap<string, string> {
+  const result = new Map<string, string>();
+  if (!tenure || !tenure.active || !tenure.since) {
+    return result;
+  }
+
+  const unlockedSet = new Set(tenure.unlockedBadgeIds);
+  for (const badge of catalog) {
+    if (badge.requiredMonths === null || unlockedSet.has(badge.id)) {
+      continue;
+    }
+    const targetDate = addUtcMonths(tenure.since, badge.requiredMonths);
+    if (targetDate) {
+      result.set(badge.id, targetDate.toISOString());
+    }
+  }
+  return result;
+}
+
+/**
+ * Resolves the next time-based tier unlock for evolving Discord profile badges
+ * whose milestones specify months or years (such as Account Age).
+ */
+export function resolveNextDiscordBadgeTierUnlock(
+  badge: DiscordUserBadge,
+  options: { discordUserId?: string | null; nowMs?: number } = {},
+): NextBadgeUnlock | null {
+  if (!badge.owned || badge.tiers.length === 0) {
+    return null;
+  }
+
+  const nextTier =
+    (badge.nextTierKey
+      ? badge.tiers.find((tier) => tier.key === badge.nextTierKey && !tier.owned)
+      : undefined) ?? badge.tiers.find((tier) => !tier.owned);
+
+  if (!nextTier) {
+    return null;
+  }
+
+  const targetMonths =
+    parseMonthsFromMilestoneText(nextTier.milestoneText, 'nitro') ??
+    parseMonthsFromMilestoneText(nextTier.name, 'nitro');
+  if (targetMonths === null || targetMonths <= 0) {
+    return null;
+  }
+
+  let baseTimestamp: string | null = null;
+  if (/account\s*age/i.test(badge.name) && options.discordUserId) {
+    const parsedId = SnowflakeIdSchema.safeParse(options.discordUserId);
+    if (parsedId.success) {
+      baseTimestamp = decodeSnowflake(parsedId.data).isoTimestamp;
+    }
+  } else if (
+    (isNitroSubscriptionRawBadge({ name: badge.name, info_label: badge.infoLabel }) ||
+      isServerBoostRawBadge({ name: badge.name, info_label: badge.infoLabel })) &&
+    badge.obtainedAt
+  ) {
+    baseTimestamp = badge.obtainedAt;
+  }
+
+  if (!baseTimestamp) {
+    return null;
+  }
+
+  const targetDate = addUtcMonths(baseTimestamp, targetMonths);
+  if (!targetDate) {
+    return null;
+  }
+
+  return {
+    badgeId: nextTier.key,
+    label: nextTier.milestoneText ? `${nextTier.name} · ${nextTier.milestoneText}` : nextTier.name,
+    iconUrl: nextTier.iconUrl,
+    unlockAt: targetDate.toISOString(),
+  };
 }
