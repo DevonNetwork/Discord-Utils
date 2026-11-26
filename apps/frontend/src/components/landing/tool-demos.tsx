@@ -1,7 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { decodeSnowflake, SnowflakeIdSchema, type DecodedSnowflake } from '@discord-utils/shared';
+import {
+  decodeSnowflake,
+  LANGUAGE_METADATA,
+  SnowflakeIdSchema,
+  type DecodedSnowflake,
+} from '@discord-utils/shared';
+import { Trans, useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import {
   buildDiscordTimestampFormats,
   formatRelativeTimestamp,
@@ -19,19 +26,17 @@ import {
   useNow,
 } from '@/components/landing/discord-chat';
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'medium' });
-
 const SNOWFLAKE_EXAMPLES = [
-  { label: 'Sample user', id: '175928847299117063' },
-  { label: 'Dune quest', id: '1554267506372255815' },
-  { label: 'Nintendo quest', id: '1550194203613462641' },
+  { key: 'sampleUser', id: '175928847299117063' },
+  { key: 'duneQuest', id: '1554267506372255815' },
+  { key: 'nintendoQuest', id: '1550194203613462641' },
 ] as const;
 
 const BIT_SEGMENTS = [
-  { key: 'timestamp', label: 'Timestamp', bits: 42, start: 0, color: '#5865f2' },
-  { key: 'worker', label: 'Worker', bits: 5, start: 42, color: '#32f3e9' },
-  { key: 'process', label: 'Process', bits: 5, start: 47, color: '#b36bff' },
-  { key: 'increment', label: 'Increment', bits: 12, start: 52, color: '#ff7ad9' },
+  { key: 'timestamp', bits: 42, start: 0, color: '#5865f2' },
+  { key: 'worker', bits: 5, start: 42, color: '#32f3e9' },
+  { key: 'process', bits: 5, start: 47, color: '#b36bff' },
+  { key: 'increment', bits: 12, start: 52, color: '#ff7ad9' },
 ] as const;
 
 function decodeOrNull(value: string): DecodedSnowflake | null {
@@ -39,24 +44,39 @@ function decodeOrNull(value: string): DecodedSnowflake | null {
 }
 
 export function SnowflakeDemo() {
+  const { t } = useT('landing');
+  const language = useAppLanguage();
+  const intlLocale = LANGUAGE_METADATA[language].intlLocale;
   const [value, setValue] = useState<string>(SNOWFLAKE_EXAMPLES[0].id);
   const now = useNow();
   const decoded = useMemo(() => decodeOrNull(value), [value]);
   const showError = value.trim().length > 0 && !decoded;
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(intlLocale, { dateStyle: 'long', timeStyle: 'medium' }),
+    [intlLocale],
+  );
+
+  const relativeAge =
+    decoded && now
+      ? language === 'en'
+        ? formatRelativeTimestamp(decoded.timestampMs, now, intlLocale).replace(' ago', ' old')
+        : formatRelativeTimestamp(decoded.timestampMs, now, intlLocale)
+      : '…';
 
   return (
     <div className="rounded-2xl bg-[#0d0e12] p-5 sm:p-6">
       <label htmlFor="landing-snowflake" className="text-xs font-medium text-white/50">
-        Discord ID
+        {t('tools.snowflakeDemo.label')}
       </label>
       <input
         id="landing-snowflake"
+        dir="ltr"
         inputMode="numeric"
         autoComplete="off"
         spellCheck={false}
         value={value}
         onChange={(event) => setValue(event.target.value.replace(/[^\d]/g, ''))}
-        placeholder="Paste a user, server, channel or message ID"
+        placeholder={t('tools.snowflakeDemo.placeholder')}
         aria-invalid={showError}
         aria-describedby="landing-snowflake-hint"
         className={`${CONTROL_CLASS} mt-2 font-mono`}
@@ -70,19 +90,20 @@ export function SnowflakeDemo() {
             onClick={() => setValue(example.id)}
             className={`${CHIP_CLASS} ${value === example.id ? CHIP_ACTIVE : CHIP_IDLE}`}
           >
-            {example.label}
+            {t(`tools.snowflakeDemo.examples.${example.key}`)}
           </button>
         ))}
       </div>
 
       <p id="landing-snowflake-hint" className="mt-2 min-h-5 text-xs text-[#f27474]" role="status">
-        {showError ? 'A Discord ID is a number with 17 to 20 digits.' : ''}
+        {showError ? t('tools.snowflakeDemo.error') : ''}
       </p>
 
       <div className="mt-1">
         <div>
           <div
             aria-hidden="true"
+            dir="ltr"
             className="flex h-5 overflow-hidden rounded font-mono text-[8px] leading-5"
           >
             {BIT_SEGMENTS.map((segment) => (
@@ -108,7 +129,7 @@ export function SnowflakeDemo() {
                   className="size-2 rounded-sm"
                   style={{ backgroundColor: segment.color }}
                 />
-                {segment.label} · {segment.bits}
+                {t(`tools.snowflakeDemo.segments.${segment.key}`)} · {segment.bits}
               </span>
             ))}
           </div>
@@ -120,29 +141,32 @@ export function SnowflakeDemo() {
           {decoded ? (
             <div className="space-y-1 text-[15px] leading-relaxed text-[#dbdee1]">
               <p>
-                That ID was created{' '}
+                {t('tools.snowflakeDemo.createdPrefix')}
                 {now ? (
                   <TimestampPill ms={decoded.timestampMs}>
-                    {DATE_FORMAT.format(decoded.timestampMs)}
+                    {dateFormat.format(decoded.timestampMs)}
                   </TimestampPill>
                 ) : (
                   '…'
                 )}
-                .
+                {t('tools.snowflakeDemo.createdSuffix')}
               </p>
               <p>
-                It is{' '}
-                <span className="font-medium text-white">
-                  {now
-                    ? formatRelativeTimestamp(decoded.timestampMs, now).replace(' ago', ' old')
-                    : '…'}
-                </span>
-                , made by worker {decoded.workerId}, process {decoded.processId}, increment{' '}
-                {decoded.increment}.
+                <Trans
+                  ns="landing"
+                  i18nKey="tools.snowflakeDemo.ageLine"
+                  values={{
+                    age: relativeAge,
+                    worker: decoded.workerId,
+                    process: decoded.processId,
+                    increment: decoded.increment,
+                  }}
+                  components={{ age: <span className="font-medium text-white" /> }}
+                />
               </p>
             </div>
           ) : (
-            <p className="text-[15px] text-white/50">Paste a Discord ID and I will decode it.</p>
+            <p className="text-[15px] text-white/50">{t('tools.snowflakeDemo.empty')}</p>
           )}
         </ChatMessage>
       </div>
@@ -154,6 +178,9 @@ const STYLE_ORDER: readonly DiscordTimestampStyle[] = ['R', 'f', 'F', 'D', 'd', 
 const DEFAULT_LEAD_MS = 2 * 3_600_000;
 
 export function TimestampDemo() {
+  const { t } = useT(['landing', 'dashboard']);
+  const language = useAppLanguage();
+  const intlLocale = LANGUAGE_METADATA[language].intlLocale;
   const now = useNow();
   const [pickedValue, setPickedValue] = useState<string | null>(null);
   const [style, setStyle] = useState<DiscordTimestampStyle>('R');
@@ -167,8 +194,9 @@ export function TimestampDemo() {
   }, [inputValue]);
 
   const formats = useMemo(
-    () => (date && now ? buildDiscordTimestampFormats(date, new Date(now)) : []),
-    [date, now],
+    () =>
+      date && now ? buildDiscordTimestampFormats(date, new Date(now), undefined, intlLocale) : [],
+    [date, intlLocale, now],
   );
   const selected = formats.find((format) => format.style === style);
 
@@ -176,22 +204,21 @@ export function TimestampDemo() {
     <div className="rounded-2xl bg-[#0d0e12] p-5 sm:p-6">
       <ChatMessage now={now}>
         <p className="text-[15px] leading-relaxed text-[#dbdee1]">
-          Game night starts{' '}
+          {t('tools.timestampDemo.messageBefore')}
           <TimestampPill ms={date ? date.getTime() : null}>
             {selected?.preview ?? '…'}
           </TimestampPill>
-          . See you there!
+          {t('tools.timestampDemo.messageAfter')}
         </p>
       </ChatMessage>
-      <p className="mt-3 text-xs text-white/40">
-        Everyone in the server sees this in their own time zone.
-      </p>
+      <p className="mt-3 text-xs text-white/40">{t('tools.timestampDemo.timezoneHint')}</p>
 
       <label htmlFor="landing-timestamp" className="mt-6 block text-xs font-medium text-white/50">
-        Pick a date and time
+        {t('tools.timestampDemo.pickLabel')}
       </label>
       <input
         id="landing-timestamp"
+        dir="ltr"
         type="datetime-local"
         value={inputValue}
         onChange={(event) => setPickedValue(event.target.value)}
@@ -199,30 +226,31 @@ export function TimestampDemo() {
       />
 
       <fieldset className="mt-4">
-        <legend className="text-xs font-medium text-white/50">Style</legend>
+        <legend className="text-xs font-medium text-white/50">
+          {t('tools.timestampDemo.styleLabel')}
+        </legend>
         <div className="mt-2 flex flex-wrap gap-2">
-          {STYLE_ORDER.map((option) => {
-            const label = formats.find((format) => format.style === option)?.label ?? option;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={style === option}
-                onClick={() => setStyle(option)}
-                className={`${CHIP_CLASS} ${style === option ? CHIP_ACTIVE : CHIP_IDLE}`}
-              >
-                {label}
-              </button>
-            );
-          })}
+          {STYLE_ORDER.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={style === option}
+              onClick={() => setStyle(option)}
+              className={`${CHIP_CLASS} ${style === option ? CHIP_ACTIVE : CHIP_IDLE}`}
+            >
+              {t(`timestamps.styles.${option}`, { ns: 'dashboard' })}
+            </button>
+          ))}
         </div>
       </fieldset>
 
       <div className="mt-5 flex items-center justify-between gap-3 rounded-md bg-[#19191d] px-3.5 py-2.5">
-        <code className="truncate font-mono text-sm text-[#aab1ff]">
+        <code dir="ltr" className="truncate font-mono text-sm text-[#aab1ff]">
           {selected?.tag ?? '<t:…>'}
         </code>
-        {selected ? <CopyButton value={selected.tag} label="Copy timestamp code" /> : null}
+        {selected ? (
+          <CopyButton value={selected.tag} label={t('tools.timestampDemo.copyCode')} />
+        ) : null}
       </div>
     </div>
   );

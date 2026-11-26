@@ -1,0 +1,271 @@
+{
+  "chat": {
+    "todayAt": "اليوم الساعة {{time}}",
+    "messageChannel": "مراسلة #{{channel}}",
+    "appBadge": "تطبيق",
+    "copyLabel": "نسخ {{label}}"
+  },
+  "validation": {
+    "validReady": "حمولة صالحة وجاهزة للإرسال."
+  },
+  "textEditor": {
+    "formattingAria": "تنسيق {{label}}",
+    "bold": "عريض",
+    "italic": "مائل",
+    "underline": "تحته خط",
+    "strikethrough": "يتوسطه خط",
+    "editText": "تحرير النص",
+    "previewFormatting": "معاينة التنسيق",
+    "insertEmoji": "إدراج إيموجي",
+    "emojiPickerAria": "منتقي الإيموجي",
+    "insertEmojiItem": "إدراج {{emoji}}",
+    "nothingToPreview": "لا يوجد محتوى للمعاينة بعد."
+  },
+  "fields": {
+    "removeLabel": "إزالة {{label}}",
+    "emoji": "إيموجي",
+    "none": "بدون",
+    "loadingEmojiPicker": "جارٍ تحميل منتقي الإيموجي…",
+    "customEmoji": "إيموجي Discord مخصص",
+    "use": "استخدام",
+    "url": "رابط",
+    "upload": "رفع صورة",
+    "pasteOrUpload": "الصق رابطًا أو ارفع صورة من جهازك"
+  },
+  "embed": {
+    "messageFormatAria": "صيغة الرسالة",
+    "classicEmbed": "بطاقة Embed كلاسيكية",
+    "componentsV2": "Components V2",
+    "messageContent": "محتوى الرسالة",
+    "embedColor": "لون البطاقة",
+    "titleUrl": "رابط العنوان",
+    "authorIcon": "أيقونة المؤلف",
+    "author": "المؤلف",
+    "title": "العنوان",
+    "description": "الوصف",
+    "thumbnail": "صورة مصغّرة",
+    "addField": "إضافة حقل",
+    "fieldNumber": "الحقل {{number}}",
+    "inline": "على نفس السطر",
+    "deleteFieldAria": "حذف الحقل {{number}}",
+    "fieldNameAria": "اسم الحقل {{number}}",
+    "fieldNamePlaceholder": "اسم الحقل",
+    "fieldValueAria": "قيمة الحقل {{number}}",
+    "fieldValuePlaceholder": "قيمة الحقل",
+    "image": "صورة",
+    "addImageHint": "أضف رابط صورة أو ارفع ملفًا",
+    "showTimestamp": "إظهار الطابع الزمني",
+    "footerIcon": "أيقونة التذييل",
+    "footer": "التذييل",
+    "footerPlaceholder": "نص التذييل",
+    "nestedHeading": "بطاقة رد متداخلة",
+    "nestedColor": "لون البطاقة المتداخلة",
+    "nestedAuthor": "المؤلف المتداخل",
+    "nestedTitle": "العنوان المتداخل",
+    "nestedDescription": "الوصف المتداخل",
+    "nestedThumbnail": "الصورة المصغرة المتداخلة",
+    "nestedImage": "الصورة المتداخلة",
+    "nestedFooter": "التذييل المتداخل",
+    "container": "حاوية",
+    "noAccentSuffix": " · بدون لون مميز",
+    "componentsCount": "{{count}}/{{max}} مكونات",
+    "containerAccentColor": "اللون المميز للحاوية",
+    "emptyContainer": "حاوية فارغة. أضف مكوّنًا من الأسفل.",
+    "emptyContainerPreview": "هذه الحاوية فارغة.",
+    "addComponent": "إضافة مكوّن",
+    "moveUpAria": "نقل {{label}} للأعلى",
+    "moveDownAria": "نقل {{label}} للأسفل",
+    "deleteBlockAria": "حذف {{label}}",
+    "textContent": "المحتوى النصي",
+    "sectionText": "نص القسم",
+    "buttonAccessory": "زر ملحق",
+    "thumbnailAccessory": "صورة مصغرة ملحقة",
+    "accessoryButton": "الزر الملحق",
+    "sectionThumbnail": "صورة القسم المصغرة",
+    "thumbnailUploadHint": "رابط صورة مصغرة أو رفع ملف",
+    "buttonLabel": "التسمية",
+    "buttonPrefix": "الزر {{number}}",
+    "emojiSuffix": "إيموجي {{prefix}}",
+    "labelSuffix": "تسمية {{prefix}}",
+    "urlSuffix": "رابط {{prefix}}",
+    "removeButtonAria": "إزالة الزر {{number}}",
+    "addButton": "إضافة زر {{count}}/{{max}}",
+    "showDivider": "إظهار خط فاصل",
+    "largeSpacing": "تباعد كبير",
+    "mediaPrefix": "الوسائط {{number}}",
+    "mediaDescAria": "وصف الوسائط {{number}}",
+    "optionalDescription": "وصف اختياري",
+    "removeMediaAria": "إزالة الوسائط {{number}}",
+    "removeItem": "إزالة العنصر",
+    "addMedia": "إضافة وسائط {{count}}/{{max}}",
+    "actionEmoji": "إيموجي الإجراء",
+    "actionLabel": "تسمية الإجراء",
+    "actionLabelPlaceholder": "تسمية الزر",
+    "style": "النمط",
+    "styles": {
+      "Primary": "أساسي",
+      "Secondary": "ثانوي",
+      "Success": "نجاح",
+      "Danger": "خطر"
+    },
+    "buttonFallback": "زر",
+    "actionFallback": "إجراء",
+    "nestedResponse": "رد متداخل",
+    "blocks": {
+      "text": "نص",
+      "section": "قسم + ملحق",
+      "buttons": "أزرار روابط",
+      "separator": "فاصل",
+      "media": "معرض وسائط",
+      "action": "إجراء + بطاقة متداخلة"
+    }
+  },
+  "markdown": {
+    "message": "الرسالة",
+    "insertFormattingAria": "إدراج تنسيق",
+    "emptyPreview": "ابدأ بالكتابة لمشاهدة المعاينة هنا.",
+    "snippets": {
+      "bold": "عريض",
+      "italic": "مائل",
+      "underline": "تحته خط",
+      "strike": "مشطوب",
+      "spoiler": "نص مخفي",
+      "heading": "عنوان",
+      "subtext": "نص فرعي",
+      "quote": "اقتباس",
+      "codeBlock": "كتلة كود",
+      "timestamp": "طابع زمني"
+    },
+    "cheatSheet": {
+      "bold": "نص عريض",
+      "spoiler": "نص مخفي يُكشف عند النقر",
+      "headings": "عناوين في بداية السطر",
+      "subtext": "نص فرعي رمادي صغير",
+      "codeBlock": "كتلة كود مع تحديد لغة البرمجة",
+      "maskedLink": "رابط مخفي بنص"
+    }
+  },
+  "permissions": {
+    "bitfield": "حقل البت (Bitfield)",
+    "bitfieldError": "استخدم عددًا صحيحًا يقع ضمن نطاق 64 بت.",
+    "sensitiveHint": "صلاحية حساسة. امنحها فقط للبوتات والرتب التي تثق بها تمامًا.",
+    "clientIdLabel": "معرّف عميل البوت (اختياري، لإنشاء رابط دعوة)",
+    "copyInviteLink": "نسخ رابط الدعوة",
+    "zeroSummary": "حقل البت `0` لا يمنح **أي صلاحيات**. لا يرى البوت إلا ما يراه @everyone.",
+    "summaryHeader_zero": "**حقل البت** `{{value}}` لا يمنح أي صلاحيات:",
+    "summaryHeader_one": "**حقل البت** `{{value}}` يمنح صلاحية واحدة:",
+    "summaryHeader_two": "**حقل البت** `{{value}}` يمنح صلاحيتين:",
+    "summaryHeader_few": "**حقل البت** `{{value}}` يمنح {{count}} صلاحيات:",
+    "summaryHeader_many": "**حقل البت** `{{value}}` يمنح {{count}} صلاحية:",
+    "summaryHeader_other": "**حقل البت** `{{value}}` يمنح {{count}} صلاحية:",
+    "unknownBitsNote": "-# يفعّل أيضًا بتّات خارج هذه القائمة: `{{bits}}`",
+    "adminWarning": "> ⚠️ صلاحية **المسؤول** تتجاوز جميع الصلاحيات أعلاه. امنحها فقط للبوتات الموثوقة تمامًا.",
+    "groups": {
+      "General": "عام",
+      "Text": "نصية",
+      "Voice": "صوتية",
+      "Moderation": "إشراف"
+    },
+    "flags": {
+      "VIEW_CHANNEL": {
+        "label": "عرض القنوات",
+        "description": "رؤية القنوات النصية والانضمام إلى القنوات الصوتية"
+      },
+      "MANAGE_CHANNELS": {
+        "label": "إدارة القنوات",
+        "description": "إنشاء القنوات وتعديلها وحذفها"
+      },
+      "MANAGE_ROLES": {
+        "label": "إدارة الرتب",
+        "description": "إنشاء الرتب الأدنى وتعيينها للأعضاء"
+      },
+      "MANAGE_GUILD": {
+        "label": "إدارة السيرفر",
+        "description": "تغيير اسم السيرفر وأيقونته وإعداداته"
+      },
+      "MANAGE_WEBHOOKS": {
+        "label": "إدارة Webhooks",
+        "description": "إنشاء وتعديل وحذف Webhooks للقنوات"
+      },
+      "ADMINISTRATOR": {
+        "label": "مسؤول",
+        "description": "يمنح جميع الصلاحيات ويتجاوز استثناءات القنوات"
+      },
+      "SEND_MESSAGES": {
+        "label": "إرسال الرسائل",
+        "description": "نشر الرسائل في القنوات النصية"
+      },
+      "EMBED_LINKS": {
+        "label": "تضمين الروابط",
+        "description": "عرض بطاقات Embed ومعاينات الروابط"
+      },
+      "ATTACH_FILES": {
+        "label": "إرفاق الملفات",
+        "description": "رفع الصور والملفات في المحادثة"
+      },
+      "READ_MESSAGE_HISTORY": {
+        "label": "قراءة سجل الرسائل",
+        "description": "قراءة الرسائل المرسلة قبل الانضمام"
+      },
+      "MENTION_EVERYONE": {
+        "label": "الإشارة لـ @everyone",
+        "description": "إرسال إشعار لجميع أعضاء القناة"
+      },
+      "ADD_REACTIONS": {
+        "label": "إضافة التفاعلات",
+        "description": "إضافة ردود فعل بالإيموجي على الرسائل"
+      },
+      "USE_EXTERNAL_EMOJIS": {
+        "label": "إيموجي خارجية",
+        "description": "استخدام إيموجي من سيرفرات أخرى"
+      },
+      "MANAGE_MESSAGES": {
+        "label": "إدارة الرسائل",
+        "description": "حذف أو تثبيت رسائل الأعضاء الآخرين"
+      },
+      "CONNECT": {
+        "label": "الاتصال",
+        "description": "الانضمام إلى القنوات الصوتية"
+      },
+      "SPEAK": {
+        "label": "التحدث",
+        "description": "التحدث في القنوات الصوتية"
+      },
+      "MUTE_MEMBERS": {
+        "label": "كتم الأعضاء",
+        "description": "كتم صوت الأعضاء في القنوات الصوتية"
+      },
+      "MOVE_MEMBERS": {
+        "label": "نقل الأعضاء",
+        "description": "نقل الأعضاء بين القنوات الصوتية"
+      },
+      "KICK_MEMBERS": {
+        "label": "طرد الأعضاء",
+        "description": "إزالة الأعضاء من السيرفر"
+      },
+      "BAN_MEMBERS": {
+        "label": "حظر الأعضاء",
+        "description": "حظر الأعضاء نهائيًا من السيرفر"
+      },
+      "MODERATE_MEMBERS": {
+        "label": "تقييد الأعضاء مؤقتًا",
+        "description": "إسكات الأعضاء مؤقتًا على مستوى السيرفر"
+      }
+    }
+  },
+  "webhook": {
+    "username": "اسم المستخدم",
+    "avatarUrl": "رابط الصورة الرمزية",
+    "content": "المحتوى",
+    "webhookUrlLabel": "اختبار عبر Webhook الخاص بك (اختياري)",
+    "webhookPrivacyNote": "يُرسَل مباشرةً من متصفحك إلى Discord. لا يُحفظ الرابط ولا يُرسَل إلى Discord Utils أبدًا، وتُعطّل الإشارات حتى لا يُزعج أحد.",
+    "sendTest": "إرسال اختبار",
+    "sending": "جارٍ الإرسال…",
+    "invalidUrl": "هذا ليس رابط Discord Webhook صالحًا.",
+    "delivered": "تم الإرسال. تحقّق من قناتك.",
+    "statusError": "استجاب Discord برمز الحالة {{status}}.",
+    "networkError": "تعذّر الوصول إلى Discord. تحقّق من الرابط وحاول مجددًا.",
+    "fallbackAuthor": "Webhook",
+    "nothingToSend": "لا يوجد محتوى للإرسال بعد."
+  }
+}

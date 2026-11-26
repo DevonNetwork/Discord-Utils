@@ -1,8 +1,11 @@
 'use client';
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Image from 'next/image';
 import { Copy, TickCircle } from 'iconsax-reactjs';
+import { LANGUAGE_METADATA } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 
 const clockListeners = new Set<() => void>();
 let clockTimer: number | null = null;
@@ -38,7 +41,6 @@ export function useNow(): number | null {
 }
 
 export const CLOCK_FORMAT = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' });
-const TOOLTIP_DATE_FORMAT = new Intl.DateTimeFormat('en-US', { dateStyle: 'full' });
 
 export const CONTROL_CLASS =
   'h-11 w-full rounded-md bg-[#19191d] px-3.5 text-[15px] text-white placeholder:text-white/30 focus:bg-[#1e1e23]';
@@ -51,11 +53,16 @@ export const CHIP_IDLE = 'bg-[#19191d] text-white/60 hover:bg-[#222228] hover:te
 
 export const DEFAULT_AUTHOR = { name: 'Mommy Meer', avatar: '/avatars/image.png' } as const;
 
-export function formatTooltip(ms: number): string {
-  return `${TOOLTIP_DATE_FORMAT.format(ms)} ${CLOCK_FORMAT.format(ms)}`;
+export function formatTooltip(ms: number, locale: string = 'en-US'): string {
+  const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+  const clockFmt = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
+  return `${dateFmt.format(ms)} ${clockFmt.format(ms)}`;
 }
 
 export function DiscordTooltip({ ms, children }: { ms: number | null; children: ReactNode }) {
+  const language = useAppLanguage();
+  const intlLocale = LANGUAGE_METADATA[language].intlLocale;
+
   if (ms === null) return <>{children}</>;
 
   return (
@@ -67,7 +74,7 @@ export function DiscordTooltip({ ms, children }: { ms: number | null; children: 
         role="tooltip"
         className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-max max-w-[16rem] -translate-x-1/2 translate-y-1 rounded-lg bg-[#111214] px-3 py-2 text-center text-sm font-semibold leading-snug text-[#dbdee1] opacity-0 shadow-[0_8px_16px_rgba(0,0,0,0.35)] transition-[opacity,translate] duration-100 group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100 group-hover/tip:translate-y-0 group-hover/tip:opacity-100"
       >
-        {formatTooltip(ms)}
+        {formatTooltip(ms, intlLocale)}
         <span
           aria-hidden="true"
           className="absolute top-full left-1/2 -translate-x-1/2 border-x-[6px] border-t-[6px] border-x-transparent border-t-[#111214]"
@@ -151,6 +158,15 @@ export function ChatMessage({
   nameColor = '#f6c48f',
   badge,
 }: ChatMessageProps) {
+  const { t } = useT('builders');
+  const language = useAppLanguage();
+  const intlLocale = LANGUAGE_METADATA[language].intlLocale;
+  const clockFormat = useMemo(
+    () => new Intl.DateTimeFormat(intlLocale, { timeStyle: 'short' }),
+    [intlLocale],
+  );
+  const resolvedBadge = badge === 'APP' ? t('chat.appBadge') : badge;
+
   return (
     <div className="flex gap-3">
       <ChatAvatar key={avatar} src={avatar} name={name} />
@@ -159,14 +175,14 @@ export function ChatMessage({
           <span className="truncate font-medium" style={{ color: nameColor }}>
             {name}
           </span>
-          {badge ? (
+          {resolvedBadge ? (
             <span className="rounded-[3px] bg-[#5865f2] px-1 text-[10px] font-semibold leading-4 text-white">
-              {badge}
+              {resolvedBadge}
             </span>
           ) : null}
-          <span className="ml-0.5 shrink-0 text-xs text-white/40">
+          <span className="ms-0.5 shrink-0 text-xs text-white/40">
             <DiscordTooltip ms={now}>
-              Today at {now ? CLOCK_FORMAT.format(now) : '—'}
+              {t('chat.todayAt', { time: now ? clockFormat.format(now) : '—' })}
             </DiscordTooltip>
           </span>
         </p>
@@ -185,6 +201,8 @@ export function ChatFrame({
   children: ReactNode;
   className?: string;
 }) {
+  const { t } = useT('builders');
+
   return (
     <div className={`flex flex-col overflow-hidden rounded-xl bg-[#1a1a1e] ${className}`}>
       <div className="flex h-12 shrink-0 items-center gap-2 bg-[#1a1a1e] px-4 shadow-[0_1px_0_rgba(0,0,0,0.4)]">
@@ -196,7 +214,7 @@ export function ChatFrame({
       <div className="flex-1 space-y-5 px-4 py-5">{children}</div>
       <div className="px-4 pb-4">
         <div className="flex h-11 items-center rounded-lg bg-[#222327] px-4 text-sm text-white/35">
-          Message #{channel}
+          {t('chat.messageChannel', { channel })}
         </div>
       </div>
     </div>
@@ -204,6 +222,7 @@ export function ChatFrame({
 }
 
 export function CopyButton({ value, label }: { value: string; label: string }) {
+  const { t } = useT('common');
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -228,7 +247,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       ) : (
         <Copy size={14} aria-hidden="true" />
       )}
-      <span>{copied ? 'Copied' : 'Copy'}</span>
+      <span>{copied ? t('actions.copied') : t('actions.copy')}</span>
     </button>
   );
 }

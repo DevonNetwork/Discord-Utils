@@ -38,6 +38,12 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html[lang='ar'] body,
+  html[dir='rtl'] body {
+    font-family: var(--font-arabic), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0;
+  }
+
   code,
   pre,
   kbd,
@@ -89,6 +95,17 @@
   from {
     opacity: 0.7;
     transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes du-drawer-enter-rtl {
+  from {
+    opacity: 0.7;
+    transform: translateX(100%);
   }
   to {
     opacity: 1;
@@ -300,6 +317,10 @@
   animation: du-drawer-enter 240ms var(--ease-fluid) both;
 }
 
+[dir='rtl'] .du-drawer-in {
+  animation-name: du-drawer-enter-rtl;
+}
+
 .du-backdrop-in {
   animation: du-backdrop-enter 180ms ease-out both;
 }
@@ -319,6 +340,15 @@
     linear-gradient(to right, transparent 30%, #000 55%, #000 88%, transparent);
   mask-composite: intersect;
   mix-blend-mode: screen;
+}
+
+[dir='rtl'] .du-hero-video {
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent, #000 22%, #000 70%, transparent),
+    linear-gradient(to left, transparent 30%, #000 55%, #000 88%, transparent);
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 22%, #000 70%, transparent),
+    linear-gradient(to left, transparent 30%, #000 55%, #000 88%, transparent);
 }
 
 @keyframes du-badge-pop {

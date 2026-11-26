@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Danger, TickCircle } from 'iconsax-reactjs';
+import { useT } from 'next-i18next/client';
 import type { ValidationIssue } from '@/lib/discord-payloads';
 import { CopyButton, LABEL_CLASS } from '@/components/landing/discord-chat';
 
@@ -32,11 +33,13 @@ export function Field({
 }
 
 export function ValidationStatus({ issues }: { issues: readonly ValidationIssue[] }) {
+  const { t } = useT('builders');
+
   if (issues.length === 0) {
     return (
       <p role="status" className="flex items-center gap-2 text-xs font-medium text-[#46d984]">
         <TickCircle size={16} variant="Bold" color="#23a55a" aria-hidden="true" />
-        Valid payload. Ready to send.
+        {t('validation.validReady')}
       </p>
     );
   }
@@ -56,7 +59,10 @@ export function ValidationStatus({ issues }: { issues: readonly ValidationIssue[
             aria-hidden="true"
           />
           <span>
-            <code className="font-mono text-[#f8a5a7]">{issue.path}</code> {issue.message}
+            <code dir="ltr" className="font-mono text-[#f8a5a7]">
+              {issue.path}
+            </code>{' '}
+            {issue.message}
           </span>
         </p>
       ))}
@@ -65,15 +71,21 @@ export function ValidationStatus({ issues }: { issues: readonly ValidationIssue[
 }
 
 export function JsonPanel({ value, label }: { value: unknown; label: string }) {
+  const { t } = useT('builders');
   const json = JSON.stringify(value, null, 2);
 
   return (
     <div className="overflow-hidden rounded-xl bg-[#111116]">
       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-        <span className="font-mono text-xs text-white/45">{label}</span>
-        <CopyButton value={json} label={`Copy ${label}`} />
+        <span dir="ltr" className="font-mono text-xs text-white/45">
+          {label}
+        </span>
+        <CopyButton value={json} label={t('chat.copyLabel', { label })} />
       </div>
-      <pre className="max-h-64 overflow-y-auto px-4 pb-4 whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-[#aab1ff]">
+      <pre
+        dir="ltr"
+        className="max-h-64 overflow-y-auto px-4 pb-4 text-left whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-[#aab1ff]"
+      >
         <code>{json}</code>
       </pre>
     </div>

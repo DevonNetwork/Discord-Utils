@@ -1,7 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { decodeSnowflake, SnowflakeIdSchema, type DecodedSnowflake } from '@discord-utils/shared';
+import {
+  decodeSnowflake,
+  LANGUAGE_METADATA,
+  SnowflakeIdSchema,
+  type DecodedSnowflake,
+} from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import { CheckGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import { formatUtcTimestamp } from '@/lib/timestamp-utils';
 import { useDashboardAuth } from './dashboard-auth-context';
@@ -9,6 +16,9 @@ import { useDashboardAuth } from './dashboard-auth-context';
 const EXAMPLE_DISCORD_ID = '175928847299117063';
 
 export function SnowflakeWorkspace() {
+  const { t } = useT(['dashboard', 'common']);
+  const language = useAppLanguage();
+  const intlLocale = LANGUAGE_METADATA[language].intlLocale;
   const { user } = useDashboardAuth();
   const [input, setInput] = useState(user.discordId);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -26,12 +36,12 @@ export function SnowflakeWorkspace() {
     if (!parsed.success) {
       return {
         decoded: null,
-        error: 'Enter a valid 17 to 20 digit Discord Snowflake ID.',
+        error: t('snowflake.invalidError'),
       };
     }
 
     return { decoded: decodeSnowflake(parsed.data), error: null };
-  }, [input]);
+  }, [input, t]);
 
   async function copyValue(key: string, value: string): Promise<void> {
     try {
@@ -45,24 +55,23 @@ export function SnowflakeWorkspace() {
 
   const decoded = inspection.decoded;
   const discordTag = decoded ? `<t:${Math.floor(decoded.timestampMs / 1000)}:F>` : '';
-  const readableUtc = decoded ? `${formatUtcTimestamp(decoded.isoTimestamp)} UTC` : '';
+  const readableUtc = decoded ? `${formatUtcTimestamp(decoded.isoTimestamp, intlLocale)} UTC` : '';
+  const copyLabel = t('actions.copy', { ns: 'common' });
+  const copiedLabel = t('actions.copied', { ns: 'common' });
 
   return (
     <div className="space-y-6">
       <header className="space-y-1.5">
         <h1 className="text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">
-          Snowflake ID Inspector
+          {t('snowflake.heading')}
         </h1>
-        <p className="text-sm text-[#867e8e]">
-          Decode any 64-bit Discord user, server, channel, or message ID into its timestamp and
-          internal bitfields.
-        </p>
+        <p className="text-sm text-[#867e8e]">{t('snowflake.subtitle')}</p>
       </header>
 
       <section className="rounded-xl bg-[#121318] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label htmlFor="workspace-snowflake-input" className="text-sm font-medium text-white">
-            Discord Snowflake ID
+            {t('snowflake.inputLabel')}
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -70,26 +79,27 @@ export function SnowflakeWorkspace() {
               onClick={() => setInput(user.discordId)}
               className="du-btn du-btn-neutral h-7 px-2.5 font-mono text-xs text-[#d6d2e0]"
             >
-              Use my ID
+              {t('snowflake.useMyId')}
             </button>
             <button
               type="button"
               onClick={() => setInput(EXAMPLE_DISCORD_ID)}
               className="du-btn du-btn-neutral h-7 px-2.5 font-mono text-xs text-[#a59fb2]"
             >
-              Example ID
+              {t('snowflake.exampleId')}
             </button>
           </div>
         </div>
 
         <input
           id="workspace-snowflake-input"
+          dir="ltr"
           type="text"
           inputMode="numeric"
           spellCheck={false}
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="Paste a 17 to 20 digit Discord ID"
+          placeholder={t('snowflake.placeholder')}
           className="mt-3 h-11 w-full rounded-lg bg-[#19191d] px-4 font-mono text-sm text-white placeholder-[#757082] outline-none transition-colors focus:bg-[#1e1e23]"
         />
 
@@ -101,47 +111,57 @@ export function SnowflakeWorkspace() {
       </section>
 
       {decoded ? (
-        <section aria-label="Decoded Snowflake fields" className="space-y-4">
+        <section aria-label={t('snowflake.decodedFieldsAria')} className="space-y-4">
           <div className="grid gap-3.5 sm:grid-cols-3">
-            <MetricTile label="Internal Worker ID" value={String(decoded.workerId)} />
-            <MetricTile label="Internal Process ID" value={String(decoded.processId)} />
-            <MetricTile label="Increment" value={String(decoded.increment)} />
+            <MetricTile label={t('snowflake.workerId')} value={String(decoded.workerId)} />
+            <MetricTile label={t('snowflake.processId')} value={String(decoded.processId)} />
+            <MetricTile label={t('snowflake.increment')} value={String(decoded.increment)} />
           </div>
 
           <div className="overflow-hidden rounded-xl bg-[#121318]">
             <div className="divide-y divide-white/[0.06]">
               <CopyableFieldRow
-                label="Created at (UTC)"
+                label={t('snowflake.createdAtUtc')}
                 value={readableUtc}
                 copied={copiedKey === 'utc'}
+                copyLabel={copyLabel}
+                copiedLabel={copiedLabel}
                 onCopy={() => void copyValue('utc', readableUtc)}
               />
               <CopyableFieldRow
-                label="ISO 8601 timestamp"
+                label={t('snowflake.isoTimestamp')}
                 value={decoded.isoTimestamp}
                 mono
                 copied={copiedKey === 'iso'}
+                copyLabel={copyLabel}
+                copiedLabel={copiedLabel}
                 onCopy={() => void copyValue('iso', decoded.isoTimestamp)}
               />
               <CopyableFieldRow
-                label="Discord timestamp tag"
+                label={t('snowflake.discordTag')}
                 value={discordTag}
                 mono
                 copied={copiedKey === 'tag'}
+                copyLabel={copyLabel}
+                copiedLabel={copiedLabel}
                 onCopy={() => void copyValue('tag', discordTag)}
               />
               <CopyableFieldRow
-                label="Unix milliseconds"
+                label={t('snowflake.unixMs')}
                 value={String(decoded.timestampMs)}
                 mono
                 copied={copiedKey === 'unix'}
+                copyLabel={copyLabel}
+                copiedLabel={copiedLabel}
                 onCopy={() => void copyValue('unix', String(decoded.timestampMs))}
               />
               <CopyableFieldRow
-                label="64-bit binary"
+                label={t('snowflake.binary64')}
                 value={decoded.binary}
                 mono
                 copied={copiedKey === 'binary'}
+                copyLabel={copyLabel}
+                copiedLabel={copiedLabel}
                 onCopy={() => void copyValue('binary', decoded.binary)}
               />
             </div>
@@ -156,7 +176,9 @@ function MetricTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-[#121318] px-5 py-4">
       <p className="text-xs text-[#867e8e]">{label}</p>
-      <p className="mt-1.5 font-mono text-xl font-medium text-white">{value}</p>
+      <p dir="ltr" className="mt-1.5 text-start font-mono text-xl font-medium text-white">
+        {value}
+      </p>
     </div>
   );
 }
@@ -166,17 +188,28 @@ interface CopyableFieldRowProps {
   value: string;
   mono?: boolean;
   copied: boolean;
+  copyLabel: string;
+  copiedLabel: string;
   onCopy: () => void;
 }
 
-function CopyableFieldRow({ label, value, mono = false, copied, onCopy }: CopyableFieldRowProps) {
+function CopyableFieldRow({
+  label,
+  value,
+  mono = false,
+  copied,
+  copyLabel,
+  copiedLabel,
+  onCopy,
+}: CopyableFieldRowProps) {
   return (
     <div className="flex items-center justify-between gap-4 px-5 py-3.5">
       <div className="min-w-0">
         <p className="text-xs text-[#867e8e]">{label}</p>
         <p
+          dir={mono ? 'ltr' : undefined}
           title={value}
-          className={`mt-0.5 truncate text-sm text-white ${mono ? 'font-mono' : 'font-medium'}`}
+          className={`mt-0.5 truncate text-start text-sm text-white ${mono ? 'font-mono' : 'font-medium'}`}
         >
           {value}
         </p>
@@ -190,12 +223,12 @@ function CopyableFieldRow({ label, value, mono = false, copied, onCopy }: Copyab
         {copied ? (
           <>
             <CheckGlyph className="h-3.5 w-3.5 text-[#22ff73]" />
-            <span>Copied</span>
+            <span>{copiedLabel}</span>
           </>
         ) : (
           <>
             <CopyGlyph className="h-3.5 w-3.5" />
-            <span>Copy</span>
+            <span>{copyLabel}</span>
           </>
         )}
       </button>

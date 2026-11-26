@@ -9,22 +9,23 @@ import {
   type ReactNode,
 } from 'react';
 import { EmojiHappy, Eye, EyeSlash } from 'iconsax-reactjs';
+import { useT } from 'next-i18next/client';
 import { insertText, toggleWrap, type TextEdit } from '@/lib/text-format';
 import { DiscordMarkdown } from '@/components/landing/discord-markdown-view';
 import { useNow } from '@/components/landing/discord-chat';
 
 const FORMATS = [
-  { marker: '**', label: 'Bold', shortcut: 'b', glyph: <span className="font-black">B</span> },
+  { marker: '**', key: 'bold', shortcut: 'b', glyph: <span className="font-black">B</span> },
   {
     marker: '*',
-    label: 'Italic',
+    key: 'italic',
     shortcut: 'i',
     glyph: <span className="font-serif italic">I</span>,
   },
-  { marker: '__', label: 'Underline', shortcut: 'u', glyph: <span className="underline">U</span> },
+  { marker: '__', key: 'underline', shortcut: 'u', glyph: <span className="underline">U</span> },
   {
     marker: '~~',
-    label: 'Strikethrough',
+    key: 'strikethrough',
     shortcut: null,
     glyph: <span className="line-through">S</span>,
   },
@@ -110,6 +111,7 @@ export function DiscordTextEditor({
   maxLength,
   rows = 4,
 }: DiscordTextEditorProps) {
+  const { t } = useT('builders');
   const now = useNow();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingSelection = useRef<TextEdit | null>(null);
@@ -167,25 +169,28 @@ export function DiscordTextEditor({
     <div className="overflow-visible rounded-md bg-[#19191d]">
       <div
         role="toolbar"
-        aria-label={`${label} formatting`}
+        aria-label={t('textEditor.formattingAria', { label })}
         className="flex items-center gap-0.5 rounded-t-md bg-[#222327] px-1.5 py-1"
       >
-        {FORMATS.map((format) => (
-          <ToolbarButton
-            key={format.marker}
-            label={
-              format.shortcut
-                ? `${format.label} (Ctrl+${format.shortcut.toUpperCase()})`
-                : format.label
-            }
-            onClick={() => apply((start, end) => toggleWrap(value, start, end, format.marker))}
-          >
-            {format.glyph}
-          </ToolbarButton>
-        ))}
+        {FORMATS.map((format) => {
+          const formatLabel = t(`textEditor.${format.key}`);
+          return (
+            <ToolbarButton
+              key={format.marker}
+              label={
+                format.shortcut
+                  ? `${formatLabel} (Ctrl+${format.shortcut.toUpperCase()})`
+                  : formatLabel
+              }
+              onClick={() => apply((start, end) => toggleWrap(value, start, end, format.marker))}
+            >
+              {format.glyph}
+            </ToolbarButton>
+          );
+        })}
         <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-white/[0.12]" />
         <ToolbarButton
-          label={preview ? 'Edit text' : 'Preview formatting'}
+          label={preview ? t('textEditor.editText') : t('textEditor.previewFormatting')}
           active={preview}
           onClick={() => setPreview((current) => !current)}
         >
@@ -196,9 +201,9 @@ export function DiscordTextEditor({
           )}
         </ToolbarButton>
 
-        <div ref={emojiRef} className="relative ml-auto">
+        <div ref={emojiRef} className="relative ms-auto">
           <ToolbarButton
-            label="Insert emoji"
+            label={t('textEditor.insertEmoji')}
             active={emojiOpen}
             onClick={() => setEmojiOpen((open) => !open)}
           >
@@ -207,14 +212,14 @@ export function DiscordTextEditor({
           {emojiOpen ? (
             <div
               role="dialog"
-              aria-label="Emoji picker"
-              className="du-popover-in absolute top-full right-0 z-40 mt-1.5 grid w-[248px] grid-cols-8 gap-0.5 rounded-lg bg-[#18181b] p-2 shadow-2xl"
+              aria-label={t('textEditor.emojiPickerAria')}
+              className="du-popover-in absolute top-full end-0 z-40 mt-1.5 grid w-[248px] grid-cols-8 gap-0.5 rounded-lg bg-[#18181b] p-2 shadow-2xl"
             >
               {EMOJIS.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
-                  aria-label={`Insert ${emoji}`}
+                  aria-label={t('textEditor.insertEmojiItem', { emoji })}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {
                     apply((start, end) => insertText(value, start, end, emoji));
@@ -239,7 +244,7 @@ export function DiscordTextEditor({
           {value.trim() ? (
             <DiscordMarkdown source={value} now={now} />
           ) : (
-            <p className="text-sm text-white/35">Nothing to preview yet.</p>
+            <p className="text-sm text-white/35">{t('textEditor.nothingToPreview')}</p>
           )}
         </div>
       ) : (
@@ -257,7 +262,7 @@ export function DiscordTextEditor({
         />
       )}
       {maxLength !== undefined ? (
-        <p className="px-3.5 pb-2 text-right text-[10px] text-white/35 tabular-nums">
+        <p className="px-3.5 pb-2 text-end text-[10px] text-white/35 tabular-nums">
           {value.length}/{maxLength}
         </p>
       ) : null}

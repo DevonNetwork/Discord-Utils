@@ -11,6 +11,7 @@ All routes are served by the backend under `/api/v1`. With the default config th
 | `GET`    | `/auth/discord`                      | none    | Start Discord sign-in                                                            |
 | `GET`    | `/auth/discord/callback`             | none    | Finish sign-in, set the session cookie, redirect                                 |
 | `GET`    | `/auth/me`                           | session | Current user and session summary                                                 |
+| `PATCH`  | `/auth/language`                     | session | Save the signed-in user's preferred website language (`en` or `ar`)              |
 | `POST`   | `/auth/logout`                       | session | End the current session                                                          |
 | `GET`    | `/accounts`                          | session | List connected Discord token accounts (metadata only)                            |
 | `POST`   | `/accounts`                          | session | Save a connected Discord account (accepts browser-verified profile from user IP) |
@@ -45,6 +46,10 @@ Checks the `state`, exchanges the authorization code, saves the user, encrypted 
 ### `GET /auth/me`
 
 Reads the session cookie, bumps `lastActiveAt`, automatically refreshes stale Discord profile metadata (including avatar and banner hashes) using the stored encrypted OAuth tokens (rotating via `refresh_token` if needed), and returns the user plus a session summary. Accepts an optional `?refresh=true` query flag to bypass the 5-minute sync TTL (with a short cooldown) when an avatar or banner asset fails to load. Returns `401` without a valid active session.
+
+### `PATCH /auth/language`
+
+Persists `{ language: 'en' | 'ar' }` on the authenticated user's `users.preferredLanguage` field in MongoDB and returns `{ preferredLanguage }`. Also returned on `GET /auth/me` so signed-in users keep their chosen language across sessions.
 
 ### `POST /auth/logout`
 

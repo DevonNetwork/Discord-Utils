@@ -1,0 +1,330 @@
+{
+  "meta": {
+    "dashboardTitle": "Dashboard",
+    "dashboardDescription": "Your Discord-Utils workspace.",
+    "overviewTitle": "Overview",
+    "overviewDescription": "Workspace overview and quick access to Discord-Utils tools.",
+    "questsTitle": "Quests",
+    "questsDescription": "Browse available Discord quests, preview rewards, and track progress.",
+    "snowflakeTitle": "Snowflake ID",
+    "snowflakeDescription": "Decode any 64-bit Discord Snowflake ID into timestamps and bitfields.",
+    "timestampsTitle": "Timestamps",
+    "timestampsDescription": "Generate dynamic Discord timestamp tags for any date and time.",
+    "embedBuilderTitle": "Embed Builder",
+    "embedBuilderDescription": "Compose rich Discord embeds and Components V2 messages with a live Discord preview.",
+    "permissionsTitle": "Permissions",
+    "permissionsDescription": "Calculate and inspect Discord role and bot permission bitfields with clear flag explanations.",
+    "badgesTitle": "Badges",
+    "badgesDescription": "Track quest-level badge unlocks stored for your connected Discord account, plus Nitro and Boost reference sets.",
+    "webhooksTitle": "Webhooks",
+    "webhooksDescription": "Build, inspect, and test official Discord webhook payloads with structured validation.",
+    "markdownTitle": "Markdown",
+    "markdownDescription": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting.",
+    "settingsTitle": "Settings",
+    "settingsDescription": "Review your connected Discord profile, 4K PNG avatar, language, and active session."
+  },
+  "groups": {
+    "workspace": "Workspace",
+    "utilities": "Utilities",
+    "developer": "Developer",
+    "account": "Account"
+  },
+  "navItems": {
+    "overview": {
+      "label": "Overview",
+      "summary": "Account identity, active session health, and quick access to Discord utilities."
+    },
+    "quests": {
+      "label": "Quests",
+      "summary": "Browse available Discord quests, preview rewards, and track progress."
+    },
+    "snowflake": {
+      "label": "Snowflake ID",
+      "summary": "Decode any 64-bit Discord ID into its exact creation time, worker, process, and bitfields."
+    },
+    "timestamps": {
+      "label": "Timestamps",
+      "summary": "Generate dynamic Discord timestamp tags that automatically adapt to every member timezone."
+    },
+    "embed-builder": {
+      "label": "Embed Builder",
+      "summary": "Compose rich Discord embeds visually and export clean, schema-validated JSON payloads."
+    },
+    "permissions": {
+      "label": "Permissions",
+      "summary": "Calculate and inspect Discord role and bot permission bitfields with clear flag explanations."
+    },
+    "badge": {
+      "label": "Badges",
+      "summary": "Track quest-level badge unlocks stored in MongoDB, plus Nitro and Boost reference sets."
+    },
+    "webhooks": {
+      "label": "Webhooks",
+      "summary": "Build, inspect, and test official Discord webhook payloads with structured validation."
+    },
+    "markdown": {
+      "label": "Markdown",
+      "summary": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting."
+    },
+    "settings": {
+      "label": "Settings",
+      "summary": "Review your Discord profile, 4K PNG avatar asset, language, and current session metadata."
+    }
+  },
+  "shell": {
+    "openNav": "Open navigation menu",
+    "closeNav": "Close navigation menu",
+    "dismissNav": "Dismiss navigation menu",
+    "navMenu": "Navigation menu",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "primarySidebar": "Primary sidebar",
+    "workspaceNavigation": "Workspace navigation",
+    "resizeSidebar": "Resize sidebar",
+    "resizeSidebarHint": "Drag to resize sidebar · Double-click to reset",
+    "expandGroup": "Expand {{label}}",
+    "collapseGroup": "Collapse {{label}}",
+    "loadingWorkspace": "Loading workspace",
+    "sessionCheck": "SESSION CHECK",
+    "unableToLoad": "Unable to load your dashboard",
+    "backendUnreachable": "Could not connect to the backend service to verify your session. Make sure the API server is running and try again.",
+    "logoutFailed": "Could not complete sign out. Please try again.",
+    "backToSignIn": "Back to sign in"
+  },
+  "profileMenu": {
+    "accountMenu": "Account menu",
+    "openAccountMenu": "Open account menu",
+    "collapsedAccountMenu": "{{summary}} account menu",
+    "signedInAs": "Signed in as @{{username}}",
+    "signedInOnWebAs": "Signed in on web as @{{username}}",
+    "tokenActive": "Token active",
+    "websiteSession": "Website session",
+    "webSessionSuffix": " · Web session",
+    "switchAccounts": "Switch Accounts",
+    "copyUserId": "Copy User ID",
+    "copiedUserId": "Copied User ID",
+    "addAccount": "Add Account",
+    "logOut": "Log Out",
+    "loggingOut": "Logging out...",
+    "backToProfile": "Back to profile menu",
+    "removeSavedToken": "Remove saved token",
+    "removeSavedTokenAria": "Remove saved token for {{name}}",
+    "removeAccount": "Remove account",
+    "removeAccountAria": "Remove {{name}}",
+    "errors": {
+      "copyUserId": "Could not copy user ID to clipboard.",
+      "switchMain": "Could not switch back to your main account right now. Try again.",
+      "switchAccount": "Could not switch account right now. Try again.",
+      "removeAccount": "Could not remove that account. Try again."
+    }
+  },
+  "addAccountModal": {
+    "closeDialog": "Close add account dialog",
+    "title": "Add an Account",
+    "description": "Connect a Discord account to switch profiles and load live Quests.",
+    "methodLabel": "Account connection method",
+    "pasteTokenTab": "Paste Token",
+    "scanQrTab": "Scan QR Code",
+    "tokenLabel": "Account Token",
+    "show": "Show",
+    "hide": "Hide",
+    "tokenPlaceholder": "Paste your Discord token",
+    "invalidToken": "Enter a valid Discord account token.",
+    "verifyBrowserError": "Could not verify your token directly from your browser. Try again.",
+    "localModeNote": "Your token is verified directly from your browser using your own IP, encrypted at rest on the backend, and kept only in browser memory.",
+    "serverModeNote": "Your token is verified directly from your browser using your own IP, encrypted at rest on the backend, and never stored in your browser.",
+    "verifying": "Verifying...",
+    "submit": "Add Account"
+  },
+  "qrPanel": {
+    "couldNotGenerate": "Could not generate QR code",
+    "startupFallbackError": "Could not reach the backend to generate a Discord QR code. Try again.",
+    "lostConnectionError": "Lost connection to the backend while waiting for QR login.",
+    "pasteTokenInstead": "Paste token instead",
+    "pasteToken": "Paste token",
+    "connecting": "Connecting to Discord...",
+    "settingUp": "Setting up a secure Remote Auth session for your QR code.",
+    "expiresIn": "Expires in {{time}}",
+    "readyToScan": "Ready to scan",
+    "scanInstructions": "Open Discord on your phone, scan this QR code, or tap the link below on mobile to approve login.",
+    "openDiscordLink": "Open Discord link",
+    "copyLink": "Copy link",
+    "securityNote": "Once confirmed, the backend verifies and encrypts your token at rest without exposing it to your browser.",
+    "avatarAlt": "{{username}} Discord avatar",
+    "checkPhone": "Check your phone, @{{username}}",
+    "qrScanned": "QR code scanned",
+    "approvePromptBefore": "Tap ",
+    "approvePromptBold": "Yes, log me in",
+    "approvePromptAfter": " in your Discord mobile app to connect this account.",
+    "waitingApproval": "Waiting for approval ({{time}})",
+    "startOver": "Start over with a new QR code",
+    "connectingAccount": "Connecting your Discord account...",
+    "verifyingProfile": "Verifying profile and encrypting credentials on the backend.",
+    "accountConnected": "Account connected",
+    "switchedActive": "Switched active account to {{name}}.",
+    "accountLinked": "Your Discord account is now linked.",
+    "expiredTitle": "QR code expired",
+    "cancelledTitle": "Login cancelled",
+    "failedTitle": "QR login could not finish",
+    "generateFallback": "Generate a new QR code to try again.",
+    "generateNew": "Generate new QR code"
+  },
+  "overview": {
+    "heading": "Overview",
+    "discordProfileAria": "Discord profile",
+    "bannerAlt": "{{name}} Discord profile banner",
+    "memberSince": "Member Since",
+    "discordId": "Discord ID",
+    "copyDiscordId": "Copy Discord ID",
+    "latestQuests": "Latest Quests",
+    "latestLiveSubtitle": "The newest Quests on your active account.",
+    "latestSampleSubtitle": "Sample Quests. Connect an account to see your own.",
+    "viewAll": "View all",
+    "noActiveQuests": "No active Quests right now. Check back soon."
+  },
+  "accountLevel": {
+    "badgeAlt": "Level {{level}} badge",
+    "levelLabel": "Level {{level}} · {{name}}",
+    "questsCompleted_one": "{{count}} Quest completed",
+    "questsCompleted_other": "{{count}} Quests completed",
+    "maxReached": "Max level reached. Your fire burns at full strength.",
+    "remainingToNext": "{{remaining}} more to reach Level {{nextLevel}}. Every completed Quest makes the fire stronger.",
+    "progressAria": "Progress to level {{level}}",
+    "levelBadgesAria": "Level badges",
+    "badgeTooltip": "Level {{level}} · {{name}} · {{threshold}} Quests",
+    "names": {
+      "1": "Spark",
+      "2": "Kindling",
+      "3": "Blaze",
+      "4": "Inferno",
+      "5": "Starfire",
+      "6": "Supernova"
+    }
+  },
+  "badges": {
+    "heading": "Badges",
+    "subtitle": "Level badges unlock automatically as you complete Discord Quests. Nitro and Boost collections stay available for reference.",
+    "connectPrompt": "Connect a Discord account to track quest completions and unlock level badges.",
+    "loading": "Loading badge progress…",
+    "loadError": "Could not load badge progress. Try again in a moment.",
+    "questLevelEyebrow": "Quest level",
+    "levelTitle": "Level {{level}}",
+    "completedCount_one": "{{count}} completed quest",
+    "completedCount_other": "{{count}} completed quests",
+    "maxLevelSuffix": " · max level",
+    "remainingSuffix": " · {{remaining}} to next level",
+    "newlyUnlocked": "Newly unlocked: {{list}}",
+    "progressAria": "Progress toward next quest level",
+    "sections": {
+      "questLevelsTitle": "Quest levels",
+      "questLevelsSubtitle": "Awarded when your completed-quest count hits each milestone.",
+      "nitroTitle": "Nitro",
+      "nitroSubtitle": "Discord Nitro badge set for reference.",
+      "boostTitle": "Server Boost",
+      "boostSubtitle": "Server Boosting badge set for reference."
+    }
+  },
+  "snowflake": {
+    "heading": "Snowflake ID Inspector",
+    "subtitle": "Decode any 64-bit Discord user, server, channel, or message ID into its timestamp and internal bitfields.",
+    "inputLabel": "Discord Snowflake ID",
+    "useMyId": "Use my ID",
+    "exampleId": "Example ID",
+    "placeholder": "Paste a 17 to 20 digit Discord ID",
+    "invalidError": "Enter a valid 17 to 20 digit Discord Snowflake ID.",
+    "decodedFieldsAria": "Decoded Snowflake fields",
+    "workerId": "Internal Worker ID",
+    "processId": "Internal Process ID",
+    "increment": "Increment",
+    "createdAtUtc": "Created at (UTC)",
+    "isoTimestamp": "ISO 8601 timestamp",
+    "discordTag": "Discord timestamp tag",
+    "unixMs": "Unix milliseconds",
+    "binary64": "64-bit binary"
+  },
+  "timestamps": {
+    "heading": "Timestamp Builder",
+    "subtitle": "Pick any date and time to generate dynamic Discord timestamp syntax that adapts to every reader's local timezone.",
+    "inputLabel": "Date and local time",
+    "invalidError": "Select a valid date and time to generate timestamp formats.",
+    "tableAria": "Generated Discord timestamp formats",
+    "offsets": {
+      "now": "Now",
+      "oneHour": "+1 hour",
+      "oneDay": "+1 day",
+      "oneWeek": "+1 week"
+    },
+    "columns": {
+      "style": "Style",
+      "preview": "Preview",
+      "syntax": "Syntax",
+      "action": "Action"
+    },
+    "styles": {
+      "t": "Short time",
+      "T": "Long time",
+      "d": "Short date",
+      "D": "Long date",
+      "f": "Date & time",
+      "F": "Full date & time",
+      "R": "Relative"
+    }
+  },
+  "toolPages": {
+    "embedBuilderHeading": "Embed Builder",
+    "embedBuilderSubtitle": "Compose classic embeds or Components V2 with optional accent color, emoji, media uploads, and nested response embeds. Preview live and copy validated JSON.",
+    "markdownHeading": "Markdown",
+    "markdownSubtitle": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting. Use the toolbar for bold, italic, underline, strike, preview, and emoji.",
+    "permissionsHeading": "Permissions",
+    "permissionsSubtitle": "Calculate and inspect Discord role and bot permission bitfields with clear flag explanations. Paste a number to decode it, or click flags to build one.",
+    "webhooksHeading": "Webhooks",
+    "webhooksSubtitle": "Build, inspect, and test official Discord webhook payloads with structured validation, then send a test to your own channel."
+  },
+  "plannedTool": {
+    "heading": "Queued for this workspace",
+    "body": "{{label}} is reserved in your sidebar navigation and will use official Discord formats and validation rules. In the meantime, you can use the live utilities below.",
+    "openSnowflake": "Open Snowflake ID",
+    "openTimestamps": "Open Timestamps"
+  },
+  "settings": {
+    "heading": "Settings",
+    "subtitle": "Manage your connected Discord profile, interface language, quest execution mode, and active workspace session.",
+    "avatarMetaCustom": "4K PNG avatar (4096 x 4096)",
+    "avatarMetaDefault": "4K PNG avatar (Default Discord PNG)",
+    "open4kPng": "Open 4K PNG",
+    "discordId": "Discord ID",
+    "accountCreated": "Discord account created",
+    "firstSignIn": "First sign-in",
+    "sessionExpires": "Session expires",
+    "language": {
+      "heading": "Language",
+      "description": "Choose the interface language for Discord Utils. Your choice is saved to your account and remembered on every visit.",
+      "activeBadge": "{{name}} ({{dir}})",
+      "englishDescription": "Default interface language · Left-to-right layout",
+      "arabicDescription": "Full Arabic interface · Right-to-left layout",
+      "saving": "Saving preference...",
+      "savedHint": "Synced with your browser and account profile.",
+      "active": "Active"
+    },
+    "localMode": {
+      "heading": "Local Mode",
+      "enabledBadge": "Enabled (Browser IP)",
+      "offBadge": "Off (Server Mode)",
+      "description": "Enabled by default. Sends Discord token checks, quest lookups, enrollments, and video progress directly from your browser using your own IP address so region-specific quests appear. Only play-quest heartbeats use an Electron desktop-header relay (with your browser locale, timezone, and session ID) because browsers cannot set desktop User-Agent headers.",
+      "disableSr": "Disable Local Mode",
+      "enableSr": "Enable Local Mode",
+      "whereRequestsRun": "Where Discord requests run",
+      "whereLocal": "Directly from this browser tab using your own network IP",
+      "whereServer": "Through the Discord-Utils backend server",
+      "howTokensHandled": "How account tokens are handled",
+      "tokensLocal": "Encrypted at rest, held only in tab memory (never localStorage), and cleared on logout or mode switch",
+      "tokensServer": "Encrypted at rest on the backend and never sent to your browser"
+    },
+    "session": {
+      "heading": "Current session",
+      "description": "Signing out ends this browser session while keeping your Discord account untouched.",
+      "logOut": "Log out",
+      "loggingOut": "Logging out..."
+    }
+  }
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useT } from 'next-i18next/client';
 import {
   buildBotInviteUrl,
   computePermissions,
@@ -22,31 +23,8 @@ import { BOT_AUTHOR, Field } from '@/components/landing/builders/builder-ui';
 const INITIAL_KEYS = ['VIEW_CHANNEL', 'SEND_MESSAGES', 'EMBED_LINKS', 'READ_MESSAGE_HISTORY'];
 const CLIENT_ID_PATTERN = /^\d{17,20}$/;
 
-function describePermissions(value: bigint): string {
-  const decoded = decodePermissions(value);
-  if (decoded.value === 0n) {
-    return 'Bitfield `0` grants **no permissions**. The bot can only see what @everyone can.';
-  }
-
-  const isAdmin = decoded.flags.some((flag) => flag.key === 'ADMINISTRATOR');
-  const lines = [
-    `**Bitfield** \`${decoded.value.toString()}\` grants ${decoded.flags.length} permission${decoded.flags.length === 1 ? '' : 's'}:`,
-    ...decoded.flags.map(
-      (flag) => `- ${flag.dangerous ? '⚠️' : '✅'} **${flag.label}**: ${flag.description}`,
-    ),
-  ];
-  if (decoded.unknownBits !== 0n) {
-    lines.push(`-# Also sets bits outside this list: \`${decoded.unknownBits.toString()}\``);
-  }
-  if (isAdmin) {
-    lines.push(
-      '> ⚠️ **Administrator** overrides everything above. Only give it to bots you fully trust.',
-    );
-  }
-  return lines.join('\n');
-}
-
 export function PermissionsDemo() {
+  const { t } = useT('builders');
   const now = useNow();
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(INITIAL_KEYS));
   const [rawBitfield, setRawBitfield] = useState<string | null>(null);
@@ -79,12 +57,42 @@ export function PermissionsDemo() {
   const inviteUrl = CLIENT_ID_PATTERN.test(clientId) ? buildBotInviteUrl(clientId, value) : null;
   const activeKeys = new Set(decodePermissions(value).flags.map((flag) => flag.key));
 
+  const permissionSummary = useMemo(() => {
+    const decoded = decodePermissions(value);
+    if (decoded.value === 0n) {
+      return t('permissions.zeroSummary');
+    }
+
+    const isAdmin = decoded.flags.some((flag) => flag.key === 'ADMINISTRATOR');
+    const lines = [
+      t('permissions.summaryHeader', {
+        value: decoded.value.toString(),
+        count: decoded.flags.length,
+      }),
+      ...decoded.flags.map((flag) => {
+        const flagLabel = t(`permissions.flags.${flag.key}.label`, { defaultValue: flag.label });
+        const flagDescription = t(`permissions.flags.${flag.key}.description`, {
+          defaultValue: flag.description,
+        });
+        return `- ${flag.dangerous ? '⚠️' : '✅'} **${flagLabel}**: ${flagDescription}`;
+      }),
+    ];
+    if (decoded.unknownBits !== 0n) {
+      lines.push(t('permissions.unknownBitsNote', { bits: decoded.unknownBits.toString() }));
+    }
+    if (isAdmin) {
+      lines.push(t('permissions.adminWarning'));
+    }
+    return lines.join('\n');
+  }, [t, value]);
+
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
       <div className="space-y-5">
-        <Field id="permissions-bitfield" label="Bitfield">
+        <Field id="permissions-bitfield" label={t('permissions.bitfield')}>
           <input
             id="permissions-bitfield"
+            dir="ltr"
             inputMode="numeric"
             autoComplete="off"
             value={rawBitfield ?? computed.toString()}
@@ -94,21 +102,29 @@ export function PermissionsDemo() {
           />
         </Field>
         {bitfieldError ? (
-          <p className="-mt-3 text-xs text-[#f27474]">Use a whole number that fits in 64 bits.</p>
+          <p className="-mt-3 text-xs text-[#f27474]">{t('permissions.bitfieldError')}</p>
         ) : null}
 
         {PERMISSION_GROUPS.map((group) => (
           <fieldset key={group}>
-            <legend className="text-xs font-medium text-white/50">{group}</legend>
+            <legend className="text-xs font-medium text-white/50">
+              {t(`permissions.groups.${group}`, { defaultValue: group })}
+            </legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {PERMISSION_FLAGS.filter((flag) => flag.group === group).map((flag) => {
                 const on = activeKeys.has(flag.key);
+                const flagLabel = t(`permissions.flags.${flag.key}.label`, {
+                  defaultValue: flag.label,
+                });
+                const flagDescription = t(`permissions.flags.${flag.key}.description`, {
+                  defaultValue: flag.description,
+                });
                 return (
                   <button
                     key={flag.key}
                     type="button"
                     aria-pressed={on}
-                    title={flag.description}
+                    title={flagDescription}
                     onClick={() => toggle(flag.key)}
                     className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${
                       on
@@ -121,7 +137,7 @@ export function PermissionsDemo() {
                     {flag.dangerous ? (
                       <span aria-hidden="true" className="size-1.5 rounded-full bg-[#f23f43]" />
                     ) : null}
-                    {flag.label}
+                    {flagLabel}
                   </button>
                 );
               })}
@@ -130,12 +146,13 @@ export function PermissionsDemo() {
         ))}
         <p className="flex items-center gap-1.5 text-[11px] text-white/40">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-[#f23f43]" />
-          Sensitive permission. Give it only to bots and roles you trust.
+          {t('permissions.sensitiveHint')}
         </p>
 
-        <Field id="permissions-client-id" label="Bot client ID (optional, for an invite link)">
+        <Field id="permissions-client-id" label={t('permissions.clientIdLabel')}>
           <input
             id="permissions-client-id"
+            dir="ltr"
             inputMode="numeric"
             autoComplete="off"
             placeholder="123456789012345678"
@@ -146,15 +163,19 @@ export function PermissionsDemo() {
         </Field>
         {inviteUrl ? (
           <div className="flex items-center justify-between gap-3 rounded-md bg-[#19191d] px-3.5 py-2.5">
-            <code className="truncate font-mono text-xs text-[#aab1ff]">{inviteUrl}</code>
-            <CopyButton value={inviteUrl} label="Copy invite link" />
+            <code dir="ltr" className="truncate font-mono text-xs text-[#aab1ff]">
+              {inviteUrl}
+            </code>
+            <CopyButton value={inviteUrl} label={t('permissions.copyInviteLink')} />
           </div>
         ) : null}
       </div>
 
       <ChatFrame channel="bot-commands" className="h-full">
         <ChatMessage now={now}>
-          <DiscordMarkdown source={`/permissions value:${value.toString()}`} now={now} />
+          <div dir="ltr" className="text-start">
+            <DiscordMarkdown source={`/permissions value:${value.toString()}`} now={now} />
+          </div>
         </ChatMessage>
         <ChatMessage
           now={now}
@@ -163,7 +184,7 @@ export function PermissionsDemo() {
           nameColor="#ffffff"
           badge="APP"
         >
-          <DiscordMarkdown source={describePermissions(value)} now={now} />
+          <DiscordMarkdown source={permissionSummary} now={now} />
         </ChatMessage>
       </ChatFrame>
     </div>

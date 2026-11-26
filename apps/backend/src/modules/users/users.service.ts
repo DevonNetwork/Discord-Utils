@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { buildDiscordAvatarUrl } from '@discord-utils/shared';
+import { buildDiscordAvatarUrl, type AppLanguage } from '@discord-utils/shared';
 import type { Model, Types } from 'mongoose';
 import { User, type UserDocument } from './schemas/user.schema';
 
@@ -90,6 +90,27 @@ export class UsersService {
 
   async touchLastActive(userId: string | Types.ObjectId, now: Date = new Date()): Promise<void> {
     await this.userModel.updateOne({ _id: userId }, { $set: { lastActiveAt: now } }).exec();
+  }
+
+  async updatePreferredLanguage(
+    userId: string | Types.ObjectId,
+    preferredLanguage: AppLanguage,
+    now: Date = new Date(),
+  ): Promise<UserDocument | null> {
+    return this.userModel
+      .findByIdAndUpdate(
+        userId,
+        {
+          $set: {
+            preferredLanguage,
+            lastActiveAt: now,
+          },
+        },
+        {
+          returnDocument: 'after',
+        },
+      )
+      .exec();
   }
 
   private buildDiscordProfileFields(input: UpsertDiscordUserInput) {

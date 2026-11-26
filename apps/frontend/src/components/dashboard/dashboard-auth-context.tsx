@@ -10,14 +10,19 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type {
   AddConnectedAccountResponse,
+  AppLanguage,
   AuthMeResponse,
   AuthSessionSummary,
   AuthUser,
   ConnectedAccount,
 } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
+import { getSavedBrowserLanguage, writeStoredLanguage } from '@/i18n/language-storage';
+import { localizePath } from '@/i18n/paths';
 import {
   activateConnectedAccount,
   deactivateConnectedAccount,
@@ -25,6 +30,7 @@ import {
   fetchCurrentUser,
   logoutCurrentSession,
   removeConnectedAccount,
+  updateUserLanguagePreference,
 } from '@/lib/api-client';
 import { connectAccountWithBrowserVerification } from '@/lib/connect-account-token';
 import { clearCompletedQuestsForAccount } from '@/lib/completed-quests-store';
@@ -51,6 +57,7 @@ interface DashboardAuthContextValue {
   logout: () => Promise<void>;
   clearLogoutError: () => void;
   refreshProfile: () => Promise<void>;
+  updatePreferredLanguageInState: (language: AppLanguage) => void;
   connectedAccounts: readonly ConnectedAccount[];
   activeConnectedAccount: ConnectedAccount | null;
   isLoadingAccounts: boolean;
@@ -68,6 +75,9 @@ interface DashboardAuthContextValue {
 const DashboardAuthContext = createContext<DashboardAuthContextValue | null>(null);
 
 export function useDashboardSessionLoader() {
+  const { t } = useT('dashboard');
+  const language = useAppLanguage();
+  const pathname = usePathname();
   const router = useRouter();
   const [state, setState] = useState<DashboardAuthStatus>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -75,6 +85,7 @@ export function useDashboardSessionLoader() {
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const inFlightRefreshRef = useRef<Promise<void> | null>(null);
   const lastRefreshAttemptRef = useRef(0);
+  const hasSyncedInitialLanguageRef = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,7 +95,7 @@ export function useDashboardSessionLoader() {
         if (result) {
           setState({ status: 'ready', data: result });
         } else {
-          router.replace('/login');
+          router.replace(localizePath('/login', language));
         }
       })
       .catch((error: unknown) => {
@@ -93,19 +104,80 @@ export function useDashboardSessionLoader() {
         }
         setState({
           status: 'error',
-          message:
-            'Could not connect to the backend service to verify your session. Make sure the API server is running and try again.',
+          message: t('shell.backendUnreachable'),
         });
       });
 
     return () => {
       controller.abort();
     };
-  }, [reloadKey, router]);
+  }, [language, reloadKey, router, t]);
+
+  // Synchronize database preferredLanguage with browser preference on first load.
+  useEffect(() => {
+    if (state.status !== 'ready' || hasSyncedInitialLanguageRef.current) {
+      return;
+    }
+    hasSyncedInitialLanguageRef.current = true;
+
+    const dbLang = state.data.user.preferredLanguage;
+    const browserLang = getSavedBrowserLanguage();
+
+    if (dbLang && !browserLang && dbLang !== language) {
+      writeStoredLanguage(dbLang);
+      const search = window.location.search;
+      const hash = window.location.hash;
+      router.replace(localizePath(`${pathname || '/dashboard'}${search}${hash}`, dbLang));
+      return;
+    }
+
+    if (!dbLang && browserLang) {
+      void updateUserLanguagePreference(browserLang)
+        .then((updated) => {
+          if (!updated) {
+            return;
+          }
+          setState((current) =>
+            current.status === 'ready'
+              ? {
+                  status: 'ready',
+                  data: {
+                    ...current.data,
+                    user: {
+                      ...current.data.user,
+                      preferredLanguage: updated.preferredLanguage,
+                    },
+                  },
+                }
+              : current,
+          );
+        })
+        .catch(() => {
+          // Ignore background sync failures.
+        });
+    }
+  }, [language, pathname, router, state]);
 
   const retry = useCallback(() => {
     setState({ status: 'loading' });
     setReloadKey((current) => current + 1);
+  }, []);
+
+  const updatePreferredLanguageInState = useCallback((nextLanguage: AppLanguage) => {
+    setState((current) =>
+      current.status === 'ready'
+        ? {
+            status: 'ready',
+            data: {
+              ...current.data,
+              user: {
+                ...current.data.user,
+                preferredLanguage: nextLanguage,
+              },
+            },
+          }
+        : current,
+    );
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -122,7 +194,7 @@ export function useDashboardSessionLoader() {
     const request = fetchCurrentUser({ refresh: true })
       .then((result) => {
         if (!result) {
-          router.replace('/login');
+          router.replace(localizePath('/login', language));
           return;
         }
         setState({ status: 'ready', data: result });
@@ -136,7 +208,7 @@ export function useDashboardSessionLoader() {
 
     inFlightRefreshRef.current = request;
     return request;
-  }, [router]);
+  }, [language, router]);
 
   const logout = useCallback(async () => {
     setLogoutError(null);
@@ -146,12 +218,12 @@ export function useDashboardSessionLoader() {
       cancelAllActiveQuestCompletions();
       clearAllCachedLocalTokens();
       await logoutCurrentSession();
-      router.replace('/login');
+      router.replace(localizePath('/login', language));
     } catch {
       setIsLoggingOut(false);
-      setLogoutError('Could not complete sign out. Please try again.');
+      setLogoutError(t('shell.logoutFailed'));
     }
-  }, [router]);
+  }, [language, router, t]);
 
   const clearLogoutError = useCallback(() => {
     setLogoutError(null);
@@ -161,6 +233,7 @@ export function useDashboardSessionLoader() {
     state,
     retry,
     refreshProfile,
+    updatePreferredLanguageInState,
     logout,
     isLoggingOut,
     logoutError,
@@ -175,6 +248,7 @@ interface DashboardAuthProviderProps {
   logout: () => Promise<void>;
   clearLogoutError: () => void;
   refreshProfile: () => Promise<void>;
+  updatePreferredLanguageInState: (language: AppLanguage) => void;
   children: ReactNode;
 }
 
@@ -185,6 +259,7 @@ export function DashboardAuthProvider({
   logout,
   clearLogoutError,
   refreshProfile,
+  updatePreferredLanguageInState,
   children,
 }: DashboardAuthProviderProps) {
   const [connectedAccounts, setConnectedAccounts] = useState<ConnectedAccount[]>([]);
@@ -318,6 +393,7 @@ export function DashboardAuthProvider({
       logout,
       clearLogoutError,
       refreshProfile,
+      updatePreferredLanguageInState,
       connectedAccounts: syncedConnectedAccounts,
       activeConnectedAccount,
       isLoadingAccounts,
@@ -339,6 +415,7 @@ export function DashboardAuthProvider({
       logout,
       clearLogoutError,
       refreshProfile,
+      updatePreferredLanguageInState,
       syncedConnectedAccounts,
       activeConnectedAccount,
       isLoadingAccounts,

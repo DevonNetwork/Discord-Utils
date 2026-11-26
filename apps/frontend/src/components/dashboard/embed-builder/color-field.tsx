@@ -1,6 +1,7 @@
 'use client';
 
 import { CloseCircle } from 'iconsax-reactjs';
+import { useT } from 'next-i18next/client';
 
 interface ColorFieldProps {
   label: string;
@@ -9,6 +10,7 @@ interface ColorFieldProps {
 }
 
 export function ColorField({ label, value, onChange }: ColorFieldProps) {
+  const { t } = useT('builders');
   const swatch = value && /^#[0-9a-f]{6}$/i.test(value) ? value : '#5865f2';
 
   return (
@@ -38,7 +40,7 @@ export function ColorField({ label, value, onChange }: ColorFieldProps) {
       {value ? (
         <button
           type="button"
-          aria-label={`Remove ${label.toLowerCase()}`}
+          aria-label={t('fields.removeLabel', { label: label.toLowerCase() })}
           onClick={() => onChange(null)}
           className="flex size-7 items-center justify-center rounded-md text-white/45 transition-colors hover:bg-white/[0.06] hover:text-[#f27474]"
         >

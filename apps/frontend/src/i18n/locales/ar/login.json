@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "title": "تسجيل الدخول عبر Discord",
+    "description": "سجّل الدخول إلى Discord-Utils باستخدام حسابك في Discord."
+  },
+  "eyebrow": "DISCORD UTILS",
+  "heading": "سجّل الدخول عبر Discord.",
+  "subtitle": "اربط حسابك في Discord للوصول إلى أدواتك وتفضيلاتك المحفوظة في مكان واحد.",
+  "cta": {
+    "continue": "المتابعة باستخدام Discord",
+    "confirming": "بانتظار التأكيد...",
+    "redirecting": "جارٍ التحويل إلى Discord..."
+  },
+  "footnote": "تسجيل دخول سريع وآمن بدون كلمة مرور باستخدام حسابك في Discord.",
+  "stageAriaLabel": "منصة عرض شعار Discord",
+  "consent": {
+    "title": "الربط مع Discord",
+    "subtitle": "تسجيل دخول بخطوة واحدة",
+    "body": "سيتم تحويلك إلى Discord للموافقة على ربط Discord-Utils ثم العودة مباشرة إلى لوحة التحكم الخاصة بك.",
+    "approve": "متابعة",
+    "redirecting": "جارٍ التحويل إلى Discord...",
+    "cancel": "إلغاء"
+  },
+  "errors": {
+    "access_denied": "تم إلغاء تسجيل الدخول عبر Discord. اضغط على «المتابعة باستخدام Discord» للمحاولة مجددًا.",
+    "invalid_state": "انتهت صلاحية طلب تسجيل الدخول أو تعذّر التحقق منه. يرجى المحاولة مجددًا.",
+    "oauth_not_configured": "لم يتم إعداد Discord OAuth على الخادم بعد. أضف DISCORD_CLIENT_ID وDISCORD_CLIENT_SECRET في apps/backend/.env.",
+    "oauth_failed": "تعذّر إكمال تسجيل الدخول عبر Discord. يرجى المحاولة مرة أخرى بعد لحظات.",
+    "session_expired": "انتهت صلاحية جلستك. سجّل الدخول مجددًا عبر Discord للمتابعة."
+  }
+}

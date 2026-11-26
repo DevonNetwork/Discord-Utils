@@ -6,6 +6,7 @@ import {
   AddConnectedAccountRequestSchema,
   type AddConnectedAccountResponse,
 } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 import { DiscordQrPanel } from '@/components/auth/discord-qr-panel';
 import { CloseCrossGlyph } from '@/components/icons/nav-icons';
 import { ApiClientError } from '@/lib/api-client';
@@ -30,6 +31,7 @@ interface AddAccountModalDialogProps {
 }
 
 function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
+  const { t } = useT(['dashboard', 'common']);
   const { addAccountByToken, applyConnectedAccountResult } = useDashboardAuth();
   const executionMode = useExecutionMode();
   const [activeTab, setActiveTab] = useState<AddAccountTab>('token');
@@ -67,7 +69,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
 
     const parsed = AddConnectedAccountRequestSchema.safeParse({ token: tokenInput });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Enter a valid Discord account token.');
+      setError(parsed.error.issues[0]?.message ?? t('addAccountModal.invalidToken'));
       return;
     }
 
@@ -80,7 +82,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
       if (caught instanceof DiscordLocalError || caught instanceof ApiClientError) {
         setError(caught.message);
       } else {
-        setError('Could not verify your token directly from your browser. Try again.');
+        setError(t('addAccountModal.verifyBrowserError'));
       }
     } finally {
       setSubmitting(false);
@@ -109,7 +111,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
     >
       <button
         type="button"
-        aria-label="Close add account dialog"
+        aria-label={t('addAccountModal.closeDialog')}
         disabled={isLocked}
         onClick={onClose}
         className="du-backdrop-in fixed inset-0 bg-black/75 backdrop-blur-[2px]"
@@ -120,8 +122,8 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
           type="button"
           disabled={isLocked}
           onClick={onClose}
-          aria-label="Close modal"
-          className="absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#80848e] transition-colors hover:bg-white/[0.06] hover:text-[#dbdee1] active:scale-95 disabled:opacity-50"
+          aria-label={t('actions.closeModal', { ns: 'common' })}
+          className="absolute top-4 end-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#80848e] transition-colors hover:bg-white/[0.06] hover:text-[#dbdee1] active:scale-95 disabled:opacity-50"
         >
           <CloseCrossGlyph className="h-4 w-4" />
         </button>
@@ -131,23 +133,25 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
             id={titleId}
             className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-white"
           >
-            Add an Account
+            {t('addAccountModal.title')}
           </h2>
           <p id={descriptionId} className="mt-1.5 text-[13.5px] leading-snug text-[#b5bac1]">
-            Connect a Discord account to switch profiles and load live Quests.
+            {t('addAccountModal.description')}
           </p>
         </div>
 
         <div className="px-6 pb-5">
           <div
             role="tablist"
-            aria-label="Account connection method"
+            aria-label={t('addAccountModal.methodLabel')}
             className="relative grid grid-cols-2 gap-1 rounded-xl bg-[#111218] p-1"
           >
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-6px)] rounded-lg bg-white/[0.09] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                activeTab === 'qr' ? 'translate-x-[calc(100%+4px)]' : 'translate-x-0'
+              className={`pointer-events-none absolute top-1 bottom-1 start-1 w-[calc(50%-6px)] rounded-lg bg-white/[0.09] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                activeTab === 'qr'
+                  ? 'translate-x-[calc(100%+4px)] rtl:-translate-x-[calc(100%+4px)]'
+                  : 'translate-x-0'
               }`}
             />
             <button
@@ -165,7 +169,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               }`}
             >
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Paste Token</span>
+              <span>{t('addAccountModal.pasteTokenTab')}</span>
             </button>
 
             <button
@@ -184,7 +188,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               }`}
             >
               <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Scan QR Code</span>
+              <span>{t('addAccountModal.scanQrTab')}</span>
             </button>
           </div>
         </div>
@@ -203,19 +207,20 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
                     htmlFor={inputId}
                     className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#b5bac1]"
                   >
-                    Account Token <span className="text-[#f23f43]">*</span>
+                    {t('addAccountModal.tokenLabel')} <span className="text-[#f23f43]">*</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowToken((current) => !current)}
                     className="cursor-pointer text-[12px] font-medium text-[#949cf7] transition-colors hover:text-white hover:underline"
                   >
-                    {showToken ? 'Hide' : 'Show'}
+                    {showToken ? t('addAccountModal.hide') : t('addAccountModal.show')}
                   </button>
                 </div>
 
                 <input
                   id={inputId}
+                  dir="ltr"
                   type={showToken ? 'text' : 'password'}
                   value={tokenInput}
                   onChange={(event) => {
@@ -228,7 +233,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
                   autoComplete="off"
                   spellCheck={false}
                   disabled={submitting}
-                  placeholder="Paste your Discord token"
+                  placeholder={t('addAccountModal.tokenPlaceholder')}
                   className={`h-11 w-full rounded-lg px-3.5 text-[14px] text-[#f2f3f5] placeholder-[#6d717c] outline-none transition-colors focus-visible:outline-none disabled:opacity-60 ${
                     showToken ? 'font-mono text-[13px]' : ''
                   } ${
@@ -247,8 +252,8 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
 
               <p className="text-[12px] leading-relaxed text-[#80848e]">
                 {executionMode === 'local'
-                  ? 'Your token is verified directly from your browser using your own IP, encrypted at rest on the backend, and kept only in browser memory.'
-                  : 'Your token is verified directly from your browser using your own IP, encrypted at rest on the backend, and never stored in your browser.'}
+                  ? t('addAccountModal.localModeNote')
+                  : t('addAccountModal.serverModeNote')}
               </p>
             </div>
 
@@ -259,14 +264,14 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
                 onClick={onClose}
                 className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98] disabled:opacity-50"
               >
-                Cancel
+                {t('actions.cancel', { ns: 'common' })}
               </button>
               <button
                 type="submit"
                 disabled={submitting || tokenInput.trim().length === 0}
                 className="du-btn du-btn-primary px-4 text-[13.5px]"
               >
-                {submitting ? 'Verifying...' : 'Add Account'}
+                {submitting ? t('addAccountModal.verifying') : t('addAccountModal.submit')}
               </button>
             </div>
           </form>
@@ -284,7 +289,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
                 onClick={onClose}
                 className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98] disabled:opacity-50"
               >
-                Cancel
+                {t('actions.cancel', { ns: 'common' })}
               </button>
             </div>
           </div>

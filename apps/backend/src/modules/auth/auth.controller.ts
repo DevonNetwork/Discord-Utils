@@ -1,11 +1,13 @@
 import type {} from '@fastify/cookie';
 import {
+  Body,
   Controller,
   Get,
   Header,
   HttpCode,
   HttpStatus,
   Logger,
+  Patch,
   Post,
   Query,
   Req,
@@ -21,11 +23,18 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { AuthErrorCode, AuthMeResponse, LogoutResponse } from '@discord-utils/shared';
+import {
+  DEFAULT_LANGUAGE,
+  type AuthErrorCode,
+  type AuthMeResponse,
+  type LogoutResponse,
+  type UpdateLanguagePreferenceResponse,
+} from '@discord-utils/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { extractClientIp } from '../../common/http/client-ip';
 import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from './auth.service';
+import { UpdateLanguagePreferenceDto } from './dto/update-language-preference.dto';
 
 const OAUTH_STATE_COOKIE_NAME = 'du_oauth_state';
 const OAUTH_STATE_TTL_SECONDS = 600;
@@ -118,7 +127,10 @@ export class AuthController {
       });
 
       const frontendUrl = this.configService.get('FRONTEND_URL', { infer: true });
-      return reply.redirect(`${frontendUrl}/dashboard`, HttpStatus.FOUND);
+      const preferredLanguage = result.auth.user?.preferredLanguage ?? null;
+      const localePrefix =
+        preferredLanguage && preferredLanguage !== DEFAULT_LANGUAGE ? `/${preferredLanguage}` : '';
+      return reply.redirect(`${frontendUrl}${localePrefix}/dashboard`, HttpStatus.FOUND);
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : 'Unknown OAuth callback error';
       this.logger.warn(`Discord OAuth callback failed: ${reason}`);
@@ -149,6 +161,37 @@ export class AuthController {
       return await (forceRefresh
         ? this.authService.getAuthenticatedProfile(rawToken, clientIp, { forceRefresh: true })
         : this.authService.getAuthenticatedProfile(rawToken, clientIp));
+    } catch (error: unknown) {
+      if (error instanceof UnauthorizedException && rawToken) {
+        this.clearSessionCookie(reply);
+      }
+      throw error;
+    }
+  }
+
+  @Patch('language')
+  @Header('Cache-Control', 'no-store, private')
+  @ApiOperation({
+    summary: 'Save preferred website language for the signed-in user',
+    description:
+      'Persists the chosen UI language (en or ar) on the authenticated user record in MongoDB.',
+  })
+  @ApiOkResponse({ description: 'Preferred language updated' })
+  @ApiUnauthorizedResponse({ description: 'Missing, logged out, or expired session' })
+  async updateLanguagePreference(
+    @Body() body: UpdateLanguagePreferenceDto,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<UpdateLanguagePreferenceResponse> {
+    const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
+    const rawToken = request.cookies?.[sessionCookieName];
+
+    try {
+      return await this.authService.updatePreferredLanguage(
+        rawToken,
+        extractClientIp(request),
+        body.language,
+      );
     } catch (error: unknown) {
       if (error instanceof UnauthorizedException && rawToken) {
         this.clearSessionCookie(reply);

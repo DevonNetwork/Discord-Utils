@@ -12,6 +12,7 @@ import {
   WebhookGlyph,
   type NavIconProps,
 } from '@/components/icons/nav-icons';
+import { stripLocaleFromPath } from '@/i18n/paths';
 
 export type NavItemStatus = 'live' | 'planned';
 
@@ -169,7 +170,7 @@ export const PLANNED_TOOL_MAP: Readonly<Record<string, DashboardNavItem>> = Obje
 );
 
 export function isNavItemActive(itemHref: string, pathname: string): boolean {
-  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  const normalizedPath = stripLocaleFromPath(pathname).replace(/\/+$/, '') || '/';
   if (itemHref === '/dashboard') {
     return normalizedPath === '/dashboard';
   }

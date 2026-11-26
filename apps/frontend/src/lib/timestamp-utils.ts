@@ -16,10 +16,14 @@ const RELATIVE_UNITS: readonly { unit: Intl.RelativeTimeFormatUnit; seconds: num
   { unit: 'second', seconds: 1 },
 ];
 
-export function formatRelativeTimestamp(targetMs: number, referenceMs: number): string {
+export function formatRelativeTimestamp(
+  targetMs: number,
+  referenceMs: number,
+  locale: string = 'en-US',
+): string {
   const diffSeconds = Math.round((targetMs - referenceMs) / 1000);
   const absSeconds = Math.abs(diffSeconds);
-  const formatter = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
+  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
   for (const { unit, seconds } of RELATIVE_UNITS) {
     if (absSeconds >= seconds || unit === 'second') {
@@ -28,13 +32,14 @@ export function formatRelativeTimestamp(targetMs: number, referenceMs: number): 
     }
   }
 
-  return 'now';
+  return formatter.format(0, 'second');
 }
 
 export function buildDiscordTimestampFormats(
   date: Date,
   referenceDate: Date = new Date(),
   timeZone?: string,
+  locale: string = 'en-US',
 ): DiscordTimestampFormat[] {
   const unixSeconds = Math.floor(date.getTime() / 1000);
   const tzOption = timeZone ? { timeZone } : {};
@@ -44,7 +49,7 @@ export function buildDiscordTimestampFormats(
       style: 't',
       label: 'Short time',
       tag: `<t:${unixSeconds}:t>`,
-      preview: new Intl.DateTimeFormat('en-US', {
+      preview: new Intl.DateTimeFormat(locale, {
         timeStyle: 'short',
         ...tzOption,
       }).format(date),
@@ -53,7 +58,7 @@ export function buildDiscordTimestampFormats(
       style: 'T',
       label: 'Long time',
       tag: `<t:${unixSeconds}:T>`,
-      preview: new Intl.DateTimeFormat('en-US', {
+      preview: new Intl.DateTimeFormat(locale, {
         timeStyle: 'medium',
         ...tzOption,
       }).format(date),
@@ -62,7 +67,7 @@ export function buildDiscordTimestampFormats(
       style: 'd',
       label: 'Short date',
       tag: `<t:${unixSeconds}:d>`,
-      preview: new Intl.DateTimeFormat('en-US', {
+      preview: new Intl.DateTimeFormat(locale, {
         dateStyle: 'short',
         ...tzOption,
       }).format(date),
@@ -71,7 +76,7 @@ export function buildDiscordTimestampFormats(
       style: 'D',
       label: 'Long date',
       tag: `<t:${unixSeconds}:D>`,
-      preview: new Intl.DateTimeFormat('en-US', {
+      preview: new Intl.DateTimeFormat(locale, {
         dateStyle: 'long',
         ...tzOption,
       }).format(date),
@@ -80,7 +85,7 @@ export function buildDiscordTimestampFormats(
       style: 'f',
       label: 'Date & time',
       tag: `<t:${unixSeconds}:f>`,
-      preview: new Intl.DateTimeFormat('en-US', {
+      preview: new Intl.DateTimeFormat(locale, {
         dateStyle: 'long',
         timeStyle: 'short',
         ...tzOption,
@@ -90,7 +95,7 @@ export function buildDiscordTimestampFormats(
       style: 'F',
       label: 'Full date & time',
       tag: `<t:${unixSeconds}:F>`,
-      preview: new Intl.DateTimeFormat('en-US', {
+      preview: new Intl.DateTimeFormat(locale, {
         dateStyle: 'full',
         timeStyle: 'short',
         ...tzOption,
@@ -100,7 +105,7 @@ export function buildDiscordTimestampFormats(
       style: 'R',
       label: 'Relative',
       tag: `<t:${unixSeconds}:R>`,
-      preview: formatRelativeTimestamp(date.getTime(), referenceDate.getTime()),
+      preview: formatRelativeTimestamp(date.getTime(), referenceDate.getTime(), locale),
     },
   ];
 }
@@ -120,12 +125,12 @@ export function toLocalDateTimeInputValue(date: Date): string {
   ].join('');
 }
 
-export function formatUtcTimestamp(isoString: string): string {
+export function formatUtcTimestamp(isoString: string, locale: string = 'en-US'): string {
   const parsed = new Date(isoString);
   if (Number.isNaN(parsed.getTime())) {
     return isoString;
   }
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'UTC',

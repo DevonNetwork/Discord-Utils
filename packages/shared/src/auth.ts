@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AppLanguageSchema } from './i18n';
 import { SnowflakeIdSchema } from './snowflake';
 
 export const SessionStatusSchema = z.enum(['active', 'logged_out', 'expired', 'revoked']);
@@ -23,6 +24,7 @@ export const AuthUserSchema = z.object({
   avatarUrl: z.string().url(),
   banner: z.string().nullable().default(null),
   accentColor: z.number().int().nullable().default(null),
+  preferredLanguage: AppLanguageSchema.nullable().default(null),
   firstLoginAt: z.string(),
   lastLoginAt: z.string(),
 });

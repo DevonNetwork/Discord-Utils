@@ -1,0 +1,64 @@
+{
+  "brand": {
+    "name": "Discord Utils",
+    "slug": "discord.utils",
+    "personalWorkspace": "Personal workspace"
+  },
+  "meta": {
+    "defaultTitle": "Discord-Utils | Educational Discord Tools",
+    "titleTemplate": "%s | Discord-Utils",
+    "defaultDescription": "Educational tools for inspecting Discord Snowflakes and working with Discord data."
+  },
+  "nav": {
+    "primary": "Primary",
+    "footer": "Footer",
+    "quests": "Quests",
+    "security": "Security",
+    "tools": "Tools",
+    "builders": "Builders",
+    "signIn": "Sign in",
+    "dashboard": "Dashboard"
+  },
+  "language": {
+    "label": "Language",
+    "choose": "Choose language",
+    "english": "English",
+    "arabic": "Arabic",
+    "englishSub": "English · Left to right",
+    "arabicSub": "Arabic · Right to left",
+    "ltr": "LTR",
+    "rtl": "RTL"
+  },
+  "footer": {
+    "tagline": "Quests, fixes and builder tools for Discord, in one place.",
+    "product": "Product",
+    "support": "Support",
+    "copyright": "© {{year}} Discord Utils. For personal and educational use.",
+    "disclaimer": "Not affiliated with or endorsed by Discord Inc."
+  },
+  "actions": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "cancel": "Cancel",
+    "save": "Save",
+    "remove": "Remove",
+    "back": "Back",
+    "close": "Close",
+    "closeModal": "Close modal",
+    "tryAgain": "Try again",
+    "returnHome": "Return home",
+    "undo": "Undo",
+    "reset": "Reset",
+    "refresh": "Refresh",
+    "new": "New",
+    "soon": "Soon"
+  },
+  "states": {
+    "loadingApp": "Loading Discord-Utils...",
+    "runtimeError": "Runtime Error",
+    "somethingWentWrong": "Something went wrong",
+    "unexpectedError": "An unexpected error occurred while rendering this view.",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "The utility or route you requested does not exist in this workspace."
+  }
+}

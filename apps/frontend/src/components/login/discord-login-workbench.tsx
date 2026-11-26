@@ -3,9 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { AuthErrorCode } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import { DiscordMark } from '@/components/icons/ui-icons';
+import { localizePath } from '@/i18n/paths';
 import { fetchCurrentUser, getDiscordLoginUrl } from '@/lib/api-client';
-import { AUTH_ERROR_MESSAGES, type LoginFlowState } from './login-config';
+import type { LoginFlowState } from './login-config';
 import { ConsentCard, OAuthStagePreview } from './oauth-stage-preview';
 
 interface DiscordLoginWorkbenchProps {
@@ -13,6 +16,8 @@ interface DiscordLoginWorkbenchProps {
 }
 
 export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkbenchProps) {
+  const { t } = useT('login');
+  const language = useAppLanguage();
   const router = useRouter();
   const [flowState, setFlowState] = useState<LoginFlowState>('idle');
   const [errorCode, setErrorCode] = useState<AuthErrorCode | null>(initialError);
@@ -23,7 +28,8 @@ export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkb
     void fetchCurrentUser(controller.signal)
       .then((session) => {
         if (session) {
-          router.replace('/dashboard');
+          const targetLanguage = session.user.preferredLanguage ?? language;
+          router.replace(localizePath('/dashboard', targetLanguage));
         }
       })
       .catch(() => {
@@ -33,7 +39,7 @@ export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkb
     return () => {
       controller.abort();
     };
-  }, [router]);
+  }, [language, router]);
 
   const handleOpenConsent = () => {
     setErrorCode(null);
@@ -54,24 +60,21 @@ export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkb
     <div className="du-frame-ticks mx-auto flex w-full max-w-[90rem] flex-1 flex-col border-x border-[#3b3440] lg:grid lg:grid-cols-2">
       <section
         aria-labelledby="login-heading"
-        className="du-fade-in flex flex-1 flex-col justify-center px-6 py-12 sm:px-12 lg:border-r lg:border-[#3b3440] lg:px-16 lg:py-20"
+        className="du-fade-in flex flex-1 flex-col justify-center px-6 py-12 sm:px-12 lg:border-e lg:border-[#3b3440] lg:px-16 lg:py-20"
       >
         <div className="mx-auto w-full max-w-md space-y-8 lg:mx-0">
           <div className="space-y-4">
             <p className="font-mono text-xs uppercase tracking-[0.08em] text-[#867e8e]">
-              DISCORD UTILS
+              {t('eyebrow')}
             </p>
             <h1
               id="login-heading"
-              className="text-4xl font-medium leading-[1.06] tracking-[-0.045em] text-white sm:text-5xl lg:text-[3.5rem]"
+              className="text-4xl font-medium leading-[1.08] tracking-[-0.045em] text-white sm:text-5xl lg:text-[3.5rem]"
               style={{ textWrap: 'balance' }}
             >
-              Sign in with Discord.
+              {t('heading')}
             </h1>
-            <p className="text-base leading-relaxed text-[#867e8e] sm:text-lg">
-              Connect your Discord account to access your utilities and saved preferences in one
-              place.
-            </p>
+            <p className="text-base leading-relaxed text-[#867e8e] sm:text-lg">{t('subtitle')}</p>
           </div>
 
           {errorCode ? (
@@ -79,7 +82,7 @@ export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkb
               role="alert"
               className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm leading-relaxed text-red-200"
             >
-              {AUTH_ERROR_MESSAGES[errorCode]}
+              {t(`errors.${errorCode}`)}
             </div>
           ) : null}
 
@@ -93,15 +96,13 @@ export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkb
               <DiscordMark className="h-4 w-5 text-[#7d88ff]" />
               <span>
                 {flowState === 'redirecting'
-                  ? 'Redirecting to Discord...'
+                  ? t('cta.redirecting')
                   : flowState === 'confirming'
-                    ? 'Waiting for confirmation...'
-                    : 'Continue with Discord'}
+                    ? t('cta.confirming')
+                    : t('cta.continue')}
               </span>
             </button>
-            <p className="text-xs text-[#867e8e]">
-              Fast, password-free sign-in using your Discord account.
-            </p>
+            <p className="text-xs text-[#867e8e]">{t('footnote')}</p>
           </div>
 
           {flowState !== 'idle' ? (
@@ -116,7 +117,7 @@ export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkb
         </div>
       </section>
 
-      <section aria-label="Discord brand stage" className="hidden lg:flex lg:flex-col">
+      <section aria-label={t('stageAriaLabel')} className="hidden lg:flex lg:flex-col">
         <OAuthStagePreview
           flowState={flowState}
           onApprove={handleApprove}

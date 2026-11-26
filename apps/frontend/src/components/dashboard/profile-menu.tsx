@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { buildDiscordBannerUrl, formatDiscordAccentColor } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 import {
   AddAccountGlyph,
   CheckGlyph,
@@ -23,6 +24,7 @@ interface ProfileMenuProps {
 }
 
 export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
+  const { t } = useT('dashboard');
   const {
     user,
     logout,
@@ -152,7 +154,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
         setCopiedUserId(false);
       }, 1800);
     } catch {
-      setAccountActionError('Could not copy user ID to clipboard.');
+      setAccountActionError(t('profileMenu.errors.copyUserId'));
     }
   };
 
@@ -169,7 +171,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
       setIsOpen(false);
       setMenuView('profile');
     } catch {
-      setAccountActionError('Could not switch back to your main account right now. Try again.');
+      setAccountActionError(t('profileMenu.errors.switchMain'));
     }
   };
 
@@ -180,7 +182,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
       setIsOpen(false);
       setMenuView('profile');
     } catch {
-      setAccountActionError('Could not switch account right now. Try again.');
+      setAccountActionError(t('profileMenu.errors.switchAccount'));
     }
   };
 
@@ -189,17 +191,17 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
     try {
       await disconnectAccount(accountId);
     } catch {
-      setAccountActionError('Could not remove that account. Try again.');
+      setAccountActionError(t('profileMenu.errors.removeAccount'));
     }
   };
 
   const summaryTitle = switcher.isUsingDifferentTokenAccount
-    ? `${displayedAccount.displayName} (@${displayedAccount.username}) · Signed in as @${user.username}`
+    ? `${displayedAccount.displayName} (@${displayedAccount.username}) · ${t('profileMenu.signedInAs', { username: user.username })}`
     : `${displayedAccount.displayName} (@${displayedAccount.username})`;
 
   const popoverPositionClass = collapsed
-    ? 'bottom-0 left-full ml-3 w-[300px] origin-bottom-left'
-    : 'bottom-full left-0 right-0 mb-2 min-w-[292px] origin-bottom';
+    ? 'bottom-0 start-full ms-3 w-[300px] origin-bottom-left rtl:origin-bottom-right'
+    : 'bottom-full inset-x-0 mb-2 min-w-[292px] origin-bottom';
 
   return (
     <div ref={containerRef} className="relative">
@@ -207,12 +209,11 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
         <div
           id={menuId}
           role="menu"
-          aria-label="Account menu"
+          aria-label={t('profileMenu.accountMenu')}
           className={`du-popover-in absolute z-50 overflow-hidden rounded-2xl bg-[#181920] shadow-[0_20px_56px_rgba(0,0,0,0.72)] ${popoverPositionClass}`}
         >
           {menuView === 'profile' ? (
             <div>
-              {/* Discord-style profile banner */}
               <div
                 className="relative h-[68px] w-full overflow-hidden"
                 style={{
@@ -242,15 +243,18 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                 />
               </div>
 
-              {/* Overlapping avatar + identity */}
               <div className="px-4 pb-3.5">
                 <div className="-mt-8 flex items-end justify-between">
                   <span className="relative inline-flex rounded-full bg-[#181920] ring-[4px] ring-[#181920]">
                     <UserAvatar user={displayedAccount} size={60} />
                     <span
                       aria-hidden="true"
-                      title={hasLiveToken ? 'Token active' : 'Website session'}
-                      className={`absolute right-0 bottom-0 h-4 w-4 rounded-full ring-[3px] ring-[#181920] ${
+                      title={
+                        hasLiveToken
+                          ? t('profileMenu.tokenActive')
+                          : t('profileMenu.websiteSession')
+                      }
+                      className={`absolute end-0 bottom-0 h-4 w-4 rounded-full ring-[3px] ring-[#181920] ${
                         hasLiveToken ? 'bg-[#23a55a]' : 'bg-[#80848e]'
                       }`}
                     />
@@ -261,18 +265,20 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                   <p className="truncate text-[17px] font-semibold leading-snug tracking-[-0.015em] text-white">
                     {displayedAccount.displayName}
                   </p>
-                  <p className="truncate text-[13px] leading-snug text-[#b5bac1]">
+                  <p
+                    dir="ltr"
+                    className="truncate text-start text-[13px] leading-snug text-[#b5bac1]"
+                  >
                     @{displayedAccount.username}
                   </p>
                   {switcher.isUsingDifferentTokenAccount ? (
                     <p className="mt-1 truncate text-[11.5px] leading-snug text-[#80848e]">
-                      Signed in on web as @{user.username}
+                      {t('profileMenu.signedInOnWebAs', { username: user.username })}
                     </p>
                   ) : null}
                 </div>
               </div>
 
-              {/* Discord-style grouped action cards */}
               <div className="space-y-2 px-3 pb-3">
                 <div className="space-y-0.5">
                   <button
@@ -282,11 +288,11 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                       setAccountActionError(null);
                       setMenuView('accounts');
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-start text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <SwitchAccountGlyph className="h-[18px] w-[18px] shrink-0 text-[#b5bac1]" />
-                      <span className="truncate">Switch Accounts</span>
+                      <span className="truncate">{t('profileMenu.switchAccounts')}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5 text-[#80848e]">
                       {switcher.totalSwitchableCount > 1 ? (
@@ -294,7 +300,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                           {switcher.totalSwitchableCount}
                         </span>
                       ) : null}
-                      <ChevronRightGlyph className="h-4 w-4" />
+                      <ChevronRightGlyph className="h-4 w-4 rtl:rotate-180" />
                     </span>
                   </button>
 
@@ -302,7 +308,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     type="button"
                     role="menuitem"
                     onClick={() => void handleCopyUserId()}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-start text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       {copiedUserId ? (
@@ -311,7 +317,7 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                         <CopyGlyph className="h-[18px] w-[18px] shrink-0 text-[#b5bac1]" />
                       )}
                       <span className="truncate">
-                        {copiedUserId ? 'Copied User ID' : 'Copy User ID'}
+                        {copiedUserId ? t('profileMenu.copiedUserId') : t('profileMenu.copyUserId')}
                       </span>
                     </span>
                   </button>
@@ -322,10 +328,10 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     type="button"
                     role="menuitem"
                     onClick={handleOpenAddAccount}
-                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-start text-[13.5px] font-medium text-[#dbdee1] transition-colors duration-150 hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
                   >
                     <AddAccountGlyph className="h-[18px] w-[18px] shrink-0 text-[#b5bac1]" />
-                    <span className="truncate">Add Account</span>
+                    <span className="truncate">{t('profileMenu.addAccount')}</span>
                   </button>
 
                   <button
@@ -334,10 +340,12 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     role="menuitem"
                     disabled={isLoggingOut}
                     onClick={() => void logout()}
-                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium text-[#f23f43] transition-colors duration-150 hover:bg-[#f23f43]/10 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-start text-[13.5px] font-medium text-[#f23f43] transition-colors duration-150 hover:bg-[#f23f43]/10 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
                   >
-                    <LogOutGlyph className="h-[18px] w-[18px] shrink-0" />
-                    <span className="truncate">{isLoggingOut ? 'Logging out...' : 'Log Out'}</span>
+                    <LogOutGlyph className="h-[18px] w-[18px] shrink-0 rtl:scale-x-[-1]" />
+                    <span className="truncate">
+                      {isLoggingOut ? t('profileMenu.loggingOut') : t('profileMenu.logOut')}
+                    </span>
                   </button>
                 </div>
 
@@ -353,7 +361,6 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
             </div>
           ) : (
             <div>
-              {/* Switch Accounts sub-view */}
               <div className="flex items-center gap-1.5 px-2.5 py-2.5">
                 <button
                   type="button"
@@ -361,18 +368,19 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     setAccountActionError(null);
                     setMenuView('profile');
                   }}
-                  aria-label="Back to profile menu"
+                  aria-label={t('profileMenu.backToProfile')}
                   className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#b5bac1] transition-colors hover:bg-white/[0.06] hover:text-white"
                 >
-                  <ChevronLeftGlyph className="h-4 w-4" />
+                  <ChevronLeftGlyph className="h-4 w-4 rtl:rotate-180" />
                 </button>
-                <p className="text-[14px] font-semibold text-white">Switch Accounts</p>
+                <p className="text-[14px] font-semibold text-white">
+                  {t('profileMenu.switchAccounts')}
+                </p>
               </div>
 
               <div className="max-h-[260px] space-y-1 overflow-y-auto p-2">
-                {/* Main signed-in website account */}
                 <div
-                  className={`group/row flex items-center gap-1.5 rounded-lg pr-1.5 transition-colors ${
+                  className={`group/row flex items-center gap-1.5 rounded-lg pe-1.5 transition-colors ${
                     switcher.isMainSelected ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'
                   }`}
                 >
@@ -380,13 +388,13 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                     type="button"
                     disabled={isMutatingAccount}
                     onClick={() => void handleSelectMainAccount()}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-2 text-left disabled:opacity-60"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-2 text-start disabled:opacity-60"
                   >
                     <span className="relative inline-flex shrink-0">
                       <UserAvatar user={user} size={32} />
                       <span
                         aria-hidden="true"
-                        className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-[#181920] ${
+                        className={`absolute end-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-[#181920] ${
                           switcher.mainConnectedAccount ? 'bg-[#23a55a]' : 'bg-[#80848e]'
                         }`}
                       />
@@ -397,8 +405,8 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                         {user.displayName}
                       </span>
                       <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[#949ba4]">
-                        @{user.username}
-                        {switcher.mainConnectedAccount ? '' : ' · Web session'}
+                        <span dir="ltr">@{user.username}</span>
+                        {switcher.mainConnectedAccount ? '' : t('profileMenu.webSessionSuffix')}
                       </span>
                     </span>
 
@@ -418,8 +426,8 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                           void handleRemoveConnectedAccount(switcher.mainConnectedAccount.id);
                         }
                       }}
-                      aria-label={`Remove saved token for ${user.displayName}`}
-                      title="Remove saved token"
+                      aria-label={t('profileMenu.removeSavedTokenAria', { name: user.displayName })}
+                      title={t('profileMenu.removeSavedToken')}
                       className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#80848e] opacity-70 transition-colors hover:bg-rose-500/15 hover:text-rose-300 hover:opacity-100 group-hover/row:opacity-100 disabled:opacity-50"
                     >
                       <CloseCrossGlyph className="h-3 w-3" />
@@ -427,13 +435,12 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                   ) : null}
                 </div>
 
-                {/* Additional connected token accounts */}
                 {switcher.otherConnectedAccounts.map((account) => {
                   const isActive = activeConnectedAccount?.id === account.id;
                   return (
                     <div
                       key={account.id}
-                      className={`group/row flex items-center gap-1.5 rounded-lg pr-1.5 transition-colors ${
+                      className={`group/row flex items-center gap-1.5 rounded-lg pe-1.5 transition-colors ${
                         isActive ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'
                       }`}
                     >
@@ -441,13 +448,13 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                         type="button"
                         disabled={isMutatingAccount}
                         onClick={() => void handleSelectConnectedAccount(account.id)}
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-2 text-left disabled:opacity-60"
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-2 text-start disabled:opacity-60"
                       >
                         <span className="relative inline-flex shrink-0">
                           <UserAvatar user={account} size={32} />
                           <span
                             aria-hidden="true"
-                            className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-[#23a55a] ring-2 ring-[#181920]"
+                            className="absolute end-0 bottom-0 h-2.5 w-2.5 rounded-full bg-[#23a55a] ring-2 ring-[#181920]"
                           />
                         </span>
 
@@ -455,7 +462,10 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                           <span className="block truncate text-[13.5px] font-medium leading-tight text-white">
                             {account.displayName}
                           </span>
-                          <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[#949ba4]">
+                          <span
+                            dir="ltr"
+                            className="mt-0.5 block truncate text-start text-[11.5px] leading-tight text-[#949ba4]"
+                          >
                             @{account.username}
                           </span>
                         </span>
@@ -471,8 +481,10 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                         type="button"
                         disabled={isMutatingAccount}
                         onClick={() => void handleRemoveConnectedAccount(account.id)}
-                        aria-label={`Remove ${account.displayName}`}
-                        title="Remove account"
+                        aria-label={t('profileMenu.removeAccountAria', {
+                          name: account.displayName,
+                        })}
+                        title={t('profileMenu.removeAccount')}
                         className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#80848e] opacity-70 transition-colors hover:bg-rose-500/15 hover:text-rose-300 hover:opacity-100 group-hover/row:opacity-100 disabled:opacity-50"
                       >
                         <CloseCrossGlyph className="h-3 w-3" />
@@ -495,10 +507,10 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
                 <button
                   type="button"
                   onClick={handleOpenAddAccount}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
                 >
                   <AddAccountGlyph className="h-[17px] w-[17px] shrink-0 text-[#b5bac1]" />
-                  <span>Add Account</span>
+                  <span>{t('profileMenu.addAccount')}</span>
                 </button>
               </div>
             </div>
@@ -506,26 +518,29 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
         </div>
       ) : null}
 
-      {/* Discord-style bottom-left user dock */}
       <button
         ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
-        aria-label={collapsed ? `${summaryTitle} account menu` : 'Open account menu'}
+        aria-label={
+          collapsed
+            ? t('profileMenu.collapsedAccountMenu', { summary: summaryTitle })
+            : t('profileMenu.openAccountMenu')
+        }
         title={summaryTitle}
         onClick={handleToggle}
         onKeyDown={handleTriggerKeyDown}
-        className={`group flex w-full cursor-pointer items-center overflow-hidden rounded-xl text-left transition-colors duration-150 active:scale-[0.985] ${
+        className={`group flex w-full cursor-pointer items-center overflow-hidden rounded-xl text-start transition-colors duration-150 active:scale-[0.985] ${
           isOpen ? 'bg-[#22232c]' : 'bg-[#1a1b22] hover:bg-[#20212a]'
-        } py-1.5 pl-1.5 pr-2`}
+        } py-1.5 ps-1.5 pe-2`}
       >
         <span className="relative inline-flex shrink-0">
           <UserAvatar user={displayedAccount} size={34} />
           <span
             aria-hidden="true"
-            className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 transition-colors duration-150 ${
+            className={`absolute end-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 transition-colors duration-150 ${
               isOpen ? 'ring-[#22232c]' : 'ring-[#1a1b22] group-hover:ring-[#20212a]'
             } ${hasLiveToken ? 'bg-[#23a55a]' : 'bg-[#80848e]'}`}
           />
@@ -534,16 +549,19 @@ export function ProfileMenu({ collapsed = false }: ProfileMenuProps) {
         <span
           className={`grid min-w-0 flex-1 items-center transition-[grid-template-columns,opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
             collapsed
-              ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0'
+              ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0 rtl:translate-x-1.5'
               : 'translate-x-0 grid-cols-[1fr] opacity-100 delay-[35ms]'
           }`}
         >
-          <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden pl-2.5">
-            <span className="min-w-0 flex-1 text-left">
+          <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden ps-2.5">
+            <span className="min-w-0 flex-1 text-start">
               <span className="block truncate text-[13.5px] font-semibold leading-tight text-white">
                 {displayedAccount.displayName}
               </span>
-              <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[#949ba4]">
+              <span
+                dir="ltr"
+                className="mt-0.5 block truncate text-start text-[11.5px] leading-tight text-[#949ba4]"
+              >
                 @{displayedAccount.username}
               </span>
             </span>

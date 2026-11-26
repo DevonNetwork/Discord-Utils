@@ -1,0 +1,267 @@
+{
+  "chat": {
+    "todayAt": "Today at {{time}}",
+    "messageChannel": "Message #{{channel}}",
+    "appBadge": "APP",
+    "copyLabel": "Copy {{label}}"
+  },
+  "validation": {
+    "validReady": "Valid payload. Ready to send."
+  },
+  "textEditor": {
+    "formattingAria": "{{label}} formatting",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strikethrough": "Strikethrough",
+    "editText": "Edit text",
+    "previewFormatting": "Preview formatting",
+    "insertEmoji": "Insert emoji",
+    "emojiPickerAria": "Emoji picker",
+    "insertEmojiItem": "Insert {{emoji}}",
+    "nothingToPreview": "Nothing to preview yet."
+  },
+  "fields": {
+    "removeLabel": "Remove {{label}}",
+    "emoji": "Emoji",
+    "none": "None",
+    "loadingEmojiPicker": "Loading emoji picker…",
+    "customEmoji": "Discord custom emoji",
+    "use": "Use",
+    "url": "URL",
+    "upload": "Upload",
+    "pasteOrUpload": "Paste a URL or upload a local image"
+  },
+  "embed": {
+    "messageFormatAria": "Message format",
+    "classicEmbed": "Classic embed",
+    "componentsV2": "Components V2",
+    "messageContent": "Message content",
+    "embedColor": "Embed color",
+    "titleUrl": "Title URL",
+    "authorIcon": "Author icon",
+    "author": "Author",
+    "title": "Title",
+    "description": "Description",
+    "thumbnail": "Thumbnail",
+    "addField": "Add field",
+    "fieldNumber": "Field {{number}}",
+    "inline": "Inline",
+    "deleteFieldAria": "Delete field {{number}}",
+    "fieldNameAria": "Field {{number}} name",
+    "fieldNamePlaceholder": "Field name",
+    "fieldValueAria": "Field {{number}} value",
+    "fieldValuePlaceholder": "Field value",
+    "image": "Image",
+    "addImageHint": "Add image URL or upload",
+    "showTimestamp": "Show timestamp",
+    "footerIcon": "Footer icon",
+    "footer": "Footer",
+    "footerPlaceholder": "Footer text",
+    "nestedHeading": "Nested response embed",
+    "nestedColor": "Nested embed color",
+    "nestedAuthor": "Nested author",
+    "nestedTitle": "Nested title",
+    "nestedDescription": "Nested description",
+    "nestedThumbnail": "Nested thumbnail",
+    "nestedImage": "Nested image",
+    "nestedFooter": "Nested footer",
+    "container": "Container",
+    "noAccentSuffix": " · no accent",
+    "componentsCount": "{{count}}/{{max}} components",
+    "containerAccentColor": "Container accent color",
+    "emptyContainer": "Empty container. Add a component below.",
+    "emptyContainerPreview": "This container is empty.",
+    "addComponent": "Add Component",
+    "moveUpAria": "Move {{label}} up",
+    "moveDownAria": "Move {{label}} down",
+    "deleteBlockAria": "Delete {{label}}",
+    "textContent": "Text content",
+    "sectionText": "Section text",
+    "buttonAccessory": "Button accessory",
+    "thumbnailAccessory": "Thumbnail accessory",
+    "accessoryButton": "Accessory button",
+    "sectionThumbnail": "Section thumbnail",
+    "thumbnailUploadHint": "Thumbnail URL or upload",
+    "buttonLabel": "Label",
+    "buttonPrefix": "Button {{number}}",
+    "emojiSuffix": "{{prefix}} emoji",
+    "labelSuffix": "{{prefix}} label",
+    "urlSuffix": "{{prefix}} URL",
+    "removeButtonAria": "Remove button {{number}}",
+    "addButton": "Add button {{count}}/{{max}}",
+    "showDivider": "Show divider",
+    "largeSpacing": "Large spacing",
+    "mediaPrefix": "Media {{number}}",
+    "mediaDescAria": "Media {{number}} description",
+    "optionalDescription": "Optional description",
+    "removeMediaAria": "Remove media {{number}}",
+    "removeItem": "Remove item",
+    "addMedia": "Add media {{count}}/{{max}}",
+    "actionEmoji": "Action emoji",
+    "actionLabel": "Action label",
+    "actionLabelPlaceholder": "Button label",
+    "style": "Style",
+    "styles": {
+      "Primary": "Primary",
+      "Secondary": "Secondary",
+      "Success": "Success",
+      "Danger": "Danger"
+    },
+    "buttonFallback": "Button",
+    "actionFallback": "Action",
+    "nestedResponse": "Nested response",
+    "blocks": {
+      "text": "Text",
+      "section": "Section + accessory",
+      "buttons": "Link buttons",
+      "separator": "Separator",
+      "media": "Media gallery",
+      "action": "Action + nested embed"
+    }
+  },
+  "markdown": {
+    "message": "Message",
+    "insertFormattingAria": "Insert formatting",
+    "emptyPreview": "Start typing to see it here.",
+    "snippets": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strike": "Strike",
+      "spoiler": "Spoiler",
+      "heading": "Heading",
+      "subtext": "Subtext",
+      "quote": "Quote",
+      "codeBlock": "Code block",
+      "timestamp": "Timestamp"
+    },
+    "cheatSheet": {
+      "bold": "Bold",
+      "spoiler": "Spoiler, click to reveal",
+      "headings": "Headings at the start of a line",
+      "subtext": "Small grey subtext",
+      "codeBlock": "Code block with syntax label",
+      "maskedLink": "Masked link"
+    }
+  },
+  "permissions": {
+    "bitfield": "Bitfield",
+    "bitfieldError": "Use a whole number that fits in 64 bits.",
+    "sensitiveHint": "Sensitive permission. Give it only to bots and roles you trust.",
+    "clientIdLabel": "Bot client ID (optional, for an invite link)",
+    "copyInviteLink": "Copy invite link",
+    "zeroSummary": "Bitfield `0` grants **no permissions**. The bot can only see what @everyone can.",
+    "summaryHeader_one": "**Bitfield** `{{value}}` grants {{count}} permission:",
+    "summaryHeader_other": "**Bitfield** `{{value}}` grants {{count}} permissions:",
+    "unknownBitsNote": "-# Also sets bits outside this list: `{{bits}}`",
+    "adminWarning": "> ⚠️ **Administrator** overrides everything above. Only give it to bots you fully trust.",
+    "groups": {
+      "General": "General",
+      "Text": "Text",
+      "Voice": "Voice",
+      "Moderation": "Moderation"
+    },
+    "flags": {
+      "VIEW_CHANNEL": {
+        "label": "View Channels",
+        "description": "See text channels and join voice channels"
+      },
+      "MANAGE_CHANNELS": {
+        "label": "Manage Channels",
+        "description": "Create, edit or delete channels"
+      },
+      "MANAGE_ROLES": {
+        "label": "Manage Roles",
+        "description": "Create and assign roles below this one"
+      },
+      "MANAGE_GUILD": {
+        "label": "Manage Server",
+        "description": "Change server name, icon and settings"
+      },
+      "MANAGE_WEBHOOKS": {
+        "label": "Manage Webhooks",
+        "description": "Create, edit and delete channel webhooks"
+      },
+      "ADMINISTRATOR": {
+        "label": "Administrator",
+        "description": "Grants every permission and bypasses channel overrides"
+      },
+      "SEND_MESSAGES": {
+        "label": "Send Messages",
+        "description": "Post messages in text channels"
+      },
+      "EMBED_LINKS": {
+        "label": "Embed Links",
+        "description": "Show rich embeds and link previews"
+      },
+      "ATTACH_FILES": {
+        "label": "Attach Files",
+        "description": "Upload images and files in chat"
+      },
+      "READ_MESSAGE_HISTORY": {
+        "label": "Read Message History",
+        "description": "Read messages sent before joining"
+      },
+      "MENTION_EVERYONE": {
+        "label": "Mention @everyone",
+        "description": "Notify everyone in the channel"
+      },
+      "ADD_REACTIONS": {
+        "label": "Add Reactions",
+        "description": "Add new emoji reactions to messages"
+      },
+      "USE_EXTERNAL_EMOJIS": {
+        "label": "External Emojis",
+        "description": "Use emojis from other servers"
+      },
+      "MANAGE_MESSAGES": {
+        "label": "Manage Messages",
+        "description": "Delete or pin messages from other members"
+      },
+      "CONNECT": {
+        "label": "Connect",
+        "description": "Join voice channels"
+      },
+      "SPEAK": {
+        "label": "Speak",
+        "description": "Talk in voice channels"
+      },
+      "MUTE_MEMBERS": {
+        "label": "Mute Members",
+        "description": "Server-mute members in voice"
+      },
+      "MOVE_MEMBERS": {
+        "label": "Move Members",
+        "description": "Move members between voice channels"
+      },
+      "KICK_MEMBERS": {
+        "label": "Kick Members",
+        "description": "Remove members from the server"
+      },
+      "BAN_MEMBERS": {
+        "label": "Ban Members",
+        "description": "Permanently ban members from the server"
+      },
+      "MODERATE_MEMBERS": {
+        "label": "Timeout Members",
+        "description": "Temporarily mute members across the server"
+      }
+    }
+  },
+  "webhook": {
+    "username": "Username",
+    "avatarUrl": "Avatar URL",
+    "content": "Content",
+    "webhookUrlLabel": "Test with your own webhook (optional)",
+    "webhookPrivacyNote": "Sent straight from your browser to Discord. The URL is never saved or sent to Discord Utils, and mentions are disabled so nobody gets pinged.",
+    "sendTest": "Send test",
+    "sending": "Sending…",
+    "invalidUrl": "That is not a Discord webhook URL.",
+    "delivered": "Delivered. Check your channel.",
+    "statusError": "Discord answered with status {{status}}.",
+    "networkError": "Could not reach Discord. Check the URL and try again.",
+    "fallbackAuthor": "Webhook",
+    "nothingToSend": "Nothing to send yet."
+  }
+}

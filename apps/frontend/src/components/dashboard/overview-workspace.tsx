@@ -6,19 +6,22 @@ import {
   buildDiscordBannerUrl,
   decodeSnowflake,
   formatDiscordAccentColor,
+  LANGUAGE_METADATA,
 } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import { CheckGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import { useDashboardAuth } from './dashboard-auth-context';
 import { AccountLevelCard } from './account-level-card';
 import { OverviewLatestQuests } from './overview-latest-quests';
 import { UserAvatar } from './user-avatar';
 
-function formatMemberSince(isoTimestamp: string): string {
+function formatMemberSince(isoTimestamp: string, locale: string): string {
   const parsed = new Date(isoTimestamp);
   if (Number.isNaN(parsed.getTime())) {
     return isoTimestamp;
   }
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -27,6 +30,9 @@ function formatMemberSince(isoTimestamp: string): string {
 }
 
 export function OverviewWorkspace() {
+  const { t } = useT(['dashboard', 'common']);
+  const language = useAppLanguage();
+  const intlLocale = LANGUAGE_METADATA[language].intlLocale;
   const { user, refreshProfile } = useDashboardAuth();
   const [bannerFailedUrl, setBannerFailedUrl] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
@@ -36,7 +42,7 @@ export function OverviewWorkspace() {
   const accentHex = formatDiscordAccentColor(user.accentColor);
 
   const decodedAccount = decodeSnowflake(user.discordId);
-  const memberSince = formatMemberSince(decodedAccount.isoTimestamp);
+  const memberSince = formatMemberSince(decodedAccount.isoTimestamp, intlLocale);
 
   async function handleCopyDiscordId(): Promise<void> {
     try {
@@ -51,11 +57,13 @@ export function OverviewWorkspace() {
   return (
     <div className="w-full space-y-6">
       <header>
-        <h1 className="text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">Overview</h1>
+        <h1 className="text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">
+          {t('overview.heading')}
+        </h1>
       </header>
 
       <section
-        aria-label="Discord profile"
+        aria-label={t('overview.discordProfileAria')}
         className="w-full overflow-hidden rounded-2xl bg-[#121318]"
       >
         <div
@@ -67,7 +75,7 @@ export function OverviewWorkspace() {
           {showBannerImage && bannerUrl ? (
             <Image
               src={bannerUrl}
-              alt={`${user.displayName} Discord profile banner`}
+              alt={t('overview.bannerAlt', { name: user.displayName })}
               fill
               unoptimized
               priority
@@ -101,14 +109,16 @@ export function OverviewWorkspace() {
                 <h2 className="truncate text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
                   {user.displayName}
                 </h2>
-                <p className="truncate font-mono text-sm text-[#867e8e]">@{user.username}</p>
+                <p dir="ltr" className="truncate text-start font-mono text-sm text-[#867e8e]">
+                  @{user.username}
+                </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-6 pt-5 lg:gap-8 lg:pt-0 lg:pb-2">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#757082]">
-                  Member Since
+                  {t('overview.memberSince')}
                 </p>
                 <p className="mt-1 text-sm font-medium text-[#e4e0ed]">{memberSince}</p>
               </div>
@@ -117,25 +127,27 @@ export function OverviewWorkspace() {
 
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#757082]">
-                  Discord ID
+                  {t('overview.discordId')}
                 </p>
                 <div className="mt-1 flex items-center gap-2">
-                  <span className="font-mono text-sm text-[#e4e0ed]">{user.discordId}</span>
+                  <span dir="ltr" className="font-mono text-sm text-[#e4e0ed]">
+                    {user.discordId}
+                  </span>
                   <button
                     type="button"
                     onClick={() => void handleCopyDiscordId()}
-                    aria-label="Copy Discord ID"
+                    aria-label={t('overview.copyDiscordId')}
                     className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 font-mono text-[11px] text-[#c5c0d2] transition-colors hover:bg-white/[0.11] hover:text-white active:scale-[0.97]"
                   >
                     {copiedId ? (
                       <>
                         <CheckGlyph className="h-3 w-3 text-[#22ff73]" />
-                        <span>Copied</span>
+                        <span>{t('actions.copied', { ns: 'common' })}</span>
                       </>
                     ) : (
                       <>
                         <CopyGlyph className="h-3 w-3" />
-                        <span>Copy</span>
+                        <span>{t('actions.copy', { ns: 'common' })}</span>
                       </>
                     )}
                   </button>

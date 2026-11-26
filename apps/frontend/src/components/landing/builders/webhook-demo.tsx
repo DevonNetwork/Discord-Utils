@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Send2 } from 'iconsax-reactjs';
+import { useT } from 'next-i18next/client';
 import {
   buildWebhookPayload,
   isDiscordWebhookUrl,
@@ -35,6 +36,7 @@ const INITIAL_DRAFT: WebhookDraft = {
 };
 
 export function WebhookDemo() {
+  const { t } = useT('builders');
   const now = useNow();
   const [draft, setDraft] = useState<WebhookDraft>(INITIAL_DRAFT);
   const [webhookUrl, setWebhookUrl] = useState('');
@@ -62,12 +64,12 @@ export function WebhookDemo() {
       setSend(
         response.ok
           ? { status: 'sent' }
-          : { status: 'error', message: `Discord answered with status ${response.status}.` },
+          : { status: 'error', message: t('webhook.statusError', { status: response.status }) },
       );
     } catch {
       setSend({
         status: 'error',
-        message: 'Could not reach Discord. Check the URL and try again.',
+        message: t('webhook.networkError'),
       });
     }
   }
@@ -81,7 +83,7 @@ export function WebhookDemo() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             id="webhook-username"
-            label="Username"
+            label={t('webhook.username')}
             hint={`${draft.username.trim().length}/${WEBHOOK_USERNAME_LIMIT}`}
           >
             <input
@@ -91,9 +93,10 @@ export function WebhookDemo() {
               className={CONTROL_CLASS}
             />
           </Field>
-          <Field id="webhook-avatar" label="Avatar URL">
+          <Field id="webhook-avatar" label={t('webhook.avatarUrl')}>
             <input
               id="webhook-avatar"
+              dir="ltr"
               type="url"
               placeholder="https://…"
               value={draft.avatarUrl}
@@ -105,12 +108,12 @@ export function WebhookDemo() {
 
         <Field
           id="webhook-content"
-          label="Content"
+          label={t('webhook.content')}
           hint={`${draft.content.length}/${MESSAGE_CONTENT_LIMIT}`}
         >
           <DiscordTextEditor
             id="webhook-content"
-            label="Content"
+            label={t('webhook.content')}
             rows={5}
             value={draft.content}
             onChange={(content) => update({ content })}
@@ -120,9 +123,10 @@ export function WebhookDemo() {
         <ValidationStatus issues={issues} />
 
         <div className="space-y-2 pt-2">
-          <Field id="webhook-url" label="Test with your own webhook (optional)">
+          <Field id="webhook-url" label={t('webhook.webhookUrlLabel')}>
             <input
               id="webhook-url"
+              dir="ltr"
               type="password"
               autoComplete="off"
               spellCheck={false}
@@ -137,8 +141,7 @@ export function WebhookDemo() {
             />
           </Field>
           <p className="text-[11px] leading-relaxed text-white/40">
-            Sent straight from your browser to Discord. The URL is never saved or sent to Discord
-            Utils, and mentions are disabled so nobody gets pinged.
+            {t('webhook.webhookPrivacyNote')}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -147,14 +150,14 @@ export function WebhookDemo() {
               disabled={!urlValid || issues.length > 0 || send.status === 'sending'}
               className="du-btn du-btn-primary disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Send2 size={16} variant="Bold" aria-hidden="true" />
-              {send.status === 'sending' ? 'Sending…' : 'Send test'}
+              <Send2 size={16} variant="Bold" aria-hidden="true" className="rtl:scale-x-[-1]" />
+              {send.status === 'sending' ? t('webhook.sending') : t('webhook.sendTest')}
             </button>
             <p role="status" className="text-xs">
               {urlError ? (
-                <span className="text-[#f27474]">That is not a Discord webhook URL.</span>
+                <span className="text-[#f27474]">{t('webhook.invalidUrl')}</span>
               ) : send.status === 'sent' ? (
-                <span className="text-[#46d984]">Delivered. Check your channel.</span>
+                <span className="text-[#46d984]">{t('webhook.delivered')}</span>
               ) : send.status === 'error' ? (
                 <span className="text-[#f27474]">{send.message}</span>
               ) : null}
@@ -167,7 +170,7 @@ export function WebhookDemo() {
         <ChatFrame channel="events">
           <ChatMessage
             now={now}
-            name={draft.username.trim() || 'Webhook'}
+            name={draft.username.trim() || t('webhook.fallbackAuthor')}
             avatar={avatar}
             nameColor="#ffffff"
             badge="APP"
@@ -175,7 +178,7 @@ export function WebhookDemo() {
             {draft.content.trim() ? (
               <DiscordMarkdown source={draft.content} now={now} />
             ) : (
-              <p className="text-sm text-white/35">Nothing to send yet.</p>
+              <p className="text-sm text-white/35">{t('webhook.nothingToSend')}</p>
             )}
           </ChatMessage>
         </ChatFrame>

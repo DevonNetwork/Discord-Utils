@@ -1,4 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { AppLanguage } from '@discord-utils/shared';
 import type { HydratedDocument } from 'mongoose';
 
 @Schema({
@@ -41,6 +42,9 @@ export class User {
 
   @Prop({ type: String, default: null })
   locale: string | null;
+
+  @Prop({ type: String, default: null })
+  preferredLanguage: AppLanguage | null;
 
   @Prop({ type: Number, default: null })
   flags: number | null;

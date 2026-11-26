@@ -18,6 +18,9 @@ import {
   Trash,
   type IconProps,
 } from 'iconsax-reactjs';
+import { LANGUAGE_METADATA } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import {
   ACTION_ROW_BUTTON_LIMIT,
   buildClassicEmbedPayload,
@@ -39,7 +42,7 @@ import {
   type LinkButtonDraft,
   type V2Block,
 } from '@/lib/discord-payloads';
-import { ChatFrame, ChatMessage, CLOCK_FORMAT, useNow } from '@/components/landing/discord-chat';
+import { ChatFrame, ChatMessage, useNow } from '@/components/landing/discord-chat';
 import { DiscordMarkdown } from '@/components/landing/discord-markdown-view';
 import { DiscordTextEditor } from '@/components/ui/discord-text-editor';
 import {
@@ -182,6 +185,7 @@ function UrlPopover({
   trigger: (props: { open: boolean; toggle: () => void }) => ReactNode;
   align?: 'start' | 'end';
 }) {
+  const { t } = useT('common');
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const ref = useDismiss(open, () => setOpen(false));
@@ -203,11 +207,12 @@ function UrlPopover({
       {open ? (
         <div
           className={`absolute top-full z-40 mt-2 w-64 rounded-[10px] bg-[#18181b] p-3 shadow-2xl ${
-            align === 'end' ? 'right-0' : 'left-0'
+            align === 'end' ? 'end-0' : 'start-0'
           }`}
         >
           <input
             autoFocus
+            dir="ltr"
             aria-label={label}
             value={draft}
             placeholder="https://…"
@@ -224,7 +229,7 @@ function UrlPopover({
                 onClick={() => save('')}
                 className="rounded-md bg-[#f23f43]/10 px-3 py-2 text-xs text-[#f27474]"
               >
-                Remove
+                {t('actions.remove')}
               </button>
             ) : null}
             <button
@@ -232,7 +237,7 @@ function UrlPopover({
               onClick={() => save(draft)}
               className="rounded-md bg-[#5865f2] px-3 py-2 text-xs font-medium text-white"
             >
-              Save
+              {t('actions.save')}
             </button>
           </div>
         </div>
@@ -277,46 +282,47 @@ function NestedEmbedEditor({
   draft: EmbedDraft;
   onChange: (next: EmbedDraft) => void;
 }) {
+  const { t } = useT('builders');
   const update = <K extends keyof EmbedDraft>(key: K, value: EmbedDraft[K]) =>
     onChange({ ...draft, [key]: value });
 
   return (
     <div className="space-y-2 rounded-lg border border-white/[0.06] bg-[#0f0f12] p-3">
       <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/40">
-        Nested response embed
+        {t('embed.nestedHeading')}
       </p>
       <div className="flex items-center gap-2">
         <ColorField
-          label="Nested embed color"
+          label={t('embed.nestedColor')}
           value={draft.color}
           onChange={(color) => update('color', color)}
         />
         <input
-          aria-label="Nested author"
+          aria-label={t('embed.nestedAuthor')}
           value={draft.author}
-          placeholder="Author"
+          placeholder={t('embed.author')}
           onChange={(event) => update('author', event.target.value)}
           className={`${BARE_INPUT} rounded-md bg-[#19191d] px-3 py-2`}
         />
       </div>
       <input
-        aria-label="Nested title"
+        aria-label={t('embed.nestedTitle')}
         value={draft.title}
-        placeholder="Title"
+        placeholder={t('embed.title')}
         onChange={(event) => update('title', event.target.value)}
         className={`${BARE_INPUT} rounded-md bg-[#19191d] px-3 py-2 font-semibold`}
       />
       <textarea
-        aria-label="Nested description"
+        aria-label={t('embed.nestedDescription')}
         rows={3}
         value={draft.description}
-        placeholder="Description"
+        placeholder={t('embed.description')}
         onChange={(event) => update('description', event.target.value)}
         className={`${BARE_INPUT} resize-y rounded-md bg-[#19191d] px-3 py-2 text-white/80`}
       />
       <div className="grid grid-cols-2 gap-2">
         <ImageField
-          label="Nested thumbnail"
+          label={t('embed.nestedThumbnail')}
           value={draft.thumbnailUrl}
           onChange={(thumbnailUrl) => update('thumbnailUrl', thumbnailUrl)}
           trigger={({ toggle, hasImage }) => (
@@ -334,7 +340,7 @@ function NestedEmbedEditor({
           )}
         />
         <ImageField
-          label="Nested image"
+          label={t('embed.nestedImage')}
           value={draft.imageUrl}
           onChange={(imageUrl) => update('imageUrl', imageUrl)}
           trigger={({ toggle, hasImage }) => (
@@ -353,9 +359,9 @@ function NestedEmbedEditor({
         />
       </div>
       <input
-        aria-label="Nested footer"
+        aria-label={t('embed.nestedFooter')}
         value={draft.footer}
-        placeholder="Footer"
+        placeholder={t('embed.footer')}
         onChange={(event) => update('footer', event.target.value)}
         className={`${BARE_INPUT} rounded-md bg-[#19191d] px-3 py-2 text-white/60`}
       />
@@ -370,6 +376,7 @@ function ClassicEditor({
   draft: EmbedDraft;
   onChange: (next: EmbedDraft) => void;
 }) {
+  const { t } = useT('builders');
   const [openField, setOpenField] = useState<number | null>(null);
   const update = <K extends keyof EmbedDraft>(key: K, value: EmbedDraft[K]) =>
     onChange({ ...draft, [key]: value });
@@ -386,11 +393,11 @@ function ClassicEditor({
       <div>
         <DiscordTextEditor
           id="embed-message-content"
-          label="Message content"
+          label={t('embed.messageContent')}
           rows={2}
           value={draft.content}
           maxLength={MESSAGE_CONTENT_LIMIT}
-          placeholder="Message content"
+          placeholder={t('embed.messageContent')}
           onChange={(content) => update('content', content)}
         />
       </div>
@@ -398,7 +405,7 @@ function ClassicEditor({
       <div className="flex rounded-[10px] bg-[#111116]">
         <div
           aria-hidden="true"
-          className="w-[3px] shrink-0 rounded-l-[10px]"
+          className="w-[3px] shrink-0 rounded-s-[10px]"
           style={{ backgroundColor: draft.color ?? 'transparent' }}
         />
         <div className="min-w-0 flex-1 space-y-3 p-4">
@@ -406,18 +413,18 @@ function ClassicEditor({
             <div className="min-w-0 space-y-2.5">
               <div className={`${ROW} flex items-center gap-2 px-3 py-2`}>
                 <ColorField
-                  label="Embed color"
+                  label={t('embed.embedColor')}
                   value={draft.color}
                   onChange={(color) => update('color', color)}
                 />
                 <UrlPopover
-                  label="Title URL"
+                  label={t('embed.titleUrl')}
                   value={draft.url}
                   onSave={(value) => update('url', value)}
                   trigger={({ toggle }) => (
                     <button
                       type="button"
-                      aria-label="Title URL"
+                      aria-label={t('embed.titleUrl')}
                       onClick={toggle}
                       className={`${ICON_BUTTON} ${draft.url ? 'text-[#8790f8]' : ''}`}
                     >
@@ -430,13 +437,13 @@ function ClassicEditor({
                   )}
                 />
                 <ImageField
-                  label="Author icon"
+                  label={t('embed.authorIcon')}
                   value={draft.authorIconUrl}
                   onChange={(authorIconUrl) => update('authorIconUrl', authorIconUrl)}
                   trigger={({ toggle, hasImage }) => (
                     <button
                       type="button"
-                      aria-label="Author icon"
+                      aria-label={t('embed.authorIcon')}
                       onClick={toggle}
                       className={`${ICON_BUTTON} overflow-hidden ${hasImage ? 'p-0' : ''}`}
                     >
@@ -449,10 +456,10 @@ function ClassicEditor({
                   )}
                 />
                 <input
-                  aria-label="Author"
+                  aria-label={t('embed.author')}
                   value={draft.author}
                   maxLength={EMBED_LIMITS.author}
-                  placeholder="Author"
+                  placeholder={t('embed.author')}
                   onChange={(event) => update('author', event.target.value)}
                   className={`${BARE_INPUT} font-medium text-white/80`}
                 />
@@ -462,10 +469,10 @@ function ClassicEditor({
               </div>
               <div className={`${ROW} flex items-center px-3 py-2.5`}>
                 <input
-                  aria-label="Title"
+                  aria-label={t('embed.title')}
                   value={draft.title}
                   maxLength={EMBED_LIMITS.title}
-                  placeholder="Title"
+                  placeholder={t('embed.title')}
                   onChange={(event) => update('title', event.target.value)}
                   className={`${BARE_INPUT} font-semibold`}
                 />
@@ -475,23 +482,23 @@ function ClassicEditor({
               </div>
               <DiscordTextEditor
                 id="embed-description"
-                label="Description"
+                label={t('embed.description')}
                 rows={3}
                 value={draft.description}
                 maxLength={EMBED_LIMITS.description}
-                placeholder="Description"
+                placeholder={t('embed.description')}
                 onChange={(description) => update('description', description)}
               />
             </div>
             <ImageField
-              label="Thumbnail"
+              label={t('embed.thumbnail')}
               value={draft.thumbnailUrl}
               align="end"
               onChange={(thumbnailUrl) => update('thumbnailUrl', thumbnailUrl)}
               trigger={({ toggle, hasImage }) => (
                 <button
                   type="button"
-                  aria-label="Thumbnail"
+                  aria-label={t('embed.thumbnail')}
                   onClick={toggle}
                   className={`${ROW} relative flex h-16 w-16 items-center justify-center overflow-hidden text-white/45 transition-colors hover:bg-[#202025] hover:text-white`}
                 >
@@ -517,7 +524,7 @@ function ClassicEditor({
                 className="flex items-center gap-1 text-xs text-[#a78bfa] disabled:opacity-40"
               >
                 <Add size={14} aria-hidden="true" />
-                Add field
+                {t('embed.addField')}
               </button>
               <span className={COUNTER}>
                 {draft.fields.length}/{EMBED_LIMITS.fields}
@@ -532,7 +539,7 @@ function ClassicEditor({
                       type="button"
                       aria-expanded={open}
                       onClick={() => setOpenField(open ? null : index)}
-                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-2 text-start"
                     >
                       <ArrowDown2
                         size={14}
@@ -540,18 +547,18 @@ function ClassicEditor({
                         className={`shrink-0 text-white/40 transition-transform ${open ? 'rotate-180' : ''}`}
                       />
                       <span className="truncate text-xs font-medium text-white/85">
-                        {field.name || `Field ${index + 1}`}
+                        {field.name || t('embed.fieldNumber', { number: index + 1 })}
                       </span>
                     </button>
                     <ToggleChip
                       pressed={field.inline}
                       onClick={() => updateField(index, { inline: !field.inline })}
                     >
-                      Inline
+                      {t('embed.inline')}
                     </ToggleChip>
                     <button
                       type="button"
-                      aria-label={`Delete field ${index + 1}`}
+                      aria-label={t('embed.deleteFieldAria', { number: index + 1 })}
                       onClick={() => {
                         update(
                           'fields',
@@ -568,10 +575,10 @@ function ClassicEditor({
                     <div className="space-y-2 px-3 pb-3">
                       <div className="flex items-center rounded-md bg-[#111116] px-3 py-2">
                         <input
-                          aria-label={`Field ${index + 1} name`}
+                          aria-label={t('embed.fieldNameAria', { number: index + 1 })}
                           value={field.name}
                           maxLength={EMBED_LIMITS.fieldName}
-                          placeholder="Field name"
+                          placeholder={t('embed.fieldNamePlaceholder')}
                           onChange={(event) => updateField(index, { name: event.target.value })}
                           className={`${BARE_INPUT} font-semibold`}
                         />
@@ -581,15 +588,15 @@ function ClassicEditor({
                       </div>
                       <div className="relative rounded-md bg-[#111116] px-3 py-2">
                         <textarea
-                          aria-label={`Field ${index + 1} value`}
+                          aria-label={t('embed.fieldValueAria', { number: index + 1 })}
                           rows={2}
                           value={field.value}
                           maxLength={EMBED_LIMITS.fieldValue}
-                          placeholder="Field value"
+                          placeholder={t('embed.fieldValuePlaceholder')}
                           onChange={(event) => updateField(index, { value: event.target.value })}
-                          className={`${BARE_INPUT} resize-none pr-12 text-white/80`}
+                          className={`${BARE_INPUT} resize-none pe-12 text-white/80`}
                         />
-                        <span className={`${COUNTER} absolute right-3 bottom-2`}>
+                        <span className={`${COUNTER} absolute end-3 bottom-2`}>
                           {field.value.length}/{EMBED_LIMITS.fieldValue}
                         </span>
                       </div>
@@ -601,14 +608,14 @@ function ClassicEditor({
           </div>
 
           <ImageField
-            label="Image"
+            label={t('embed.image')}
             value={draft.imageUrl}
             onChange={(imageUrl) => update('imageUrl', imageUrl)}
             trigger={({ toggle, hasImage }) => (
               <button
                 type="button"
                 onClick={toggle}
-                aria-label="Image"
+                aria-label={t('embed.image')}
                 className="flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-[#19191f] text-white/45 transition-colors hover:bg-[#1e1e25] hover:text-white"
               >
                 {hasImage ? (
@@ -616,7 +623,7 @@ function ClassicEditor({
                 ) : (
                   <span className="flex items-center gap-2 text-[11px]">
                     <Gallery size={18} variant="Bulk" aria-hidden="true" />
-                    Add image URL or upload
+                    {t('embed.addImageHint')}
                   </span>
                 )}
               </button>
@@ -626,7 +633,7 @@ function ClassicEditor({
           <div className="flex items-center gap-2 rounded-md bg-[#19191f] px-3 py-2">
             <button
               type="button"
-              aria-label="Show timestamp"
+              aria-label={t('embed.showTimestamp')}
               aria-pressed={draft.timestamp}
               onClick={() => update('timestamp', !draft.timestamp)}
               className={`${ICON_BUTTON} size-6 ${draft.timestamp ? 'text-[#8790f8]' : ''}`}
@@ -634,13 +641,13 @@ function ClassicEditor({
               <Clock size={14} variant={draft.timestamp ? 'Bold' : 'Linear'} aria-hidden="true" />
             </button>
             <ImageField
-              label="Footer icon"
+              label={t('embed.footerIcon')}
               value={draft.footerIconUrl}
               onChange={(footerIconUrl) => update('footerIconUrl', footerIconUrl)}
               trigger={({ toggle, hasImage }) => (
                 <button
                   type="button"
-                  aria-label="Footer icon"
+                  aria-label={t('embed.footerIcon')}
                   onClick={toggle}
                   className={`${ICON_BUTTON} overflow-hidden ${hasImage ? 'p-0' : ''}`}
                 >
@@ -653,10 +660,10 @@ function ClassicEditor({
               )}
             />
             <input
-              aria-label="Footer"
+              aria-label={t('embed.footer')}
               value={draft.footer}
               maxLength={EMBED_LIMITS.footer}
-              placeholder="Footer text"
+              placeholder={t('embed.footerPlaceholder')}
               onChange={(event) => update('footer', event.target.value)}
               className={`${BARE_INPUT} text-white/60`}
             />
@@ -672,15 +679,13 @@ function ClassicEditor({
 
 const BLOCK_META: Record<
   V2Block['type'],
-  { label: string; Icon: ComponentType<IconProps>; create: () => V2Block }
+  { Icon: ComponentType<IconProps>; create: () => V2Block }
 > = {
   text: {
-    label: 'Text',
     Icon: Text,
     create: () => ({ id: newId(), type: 'text', content: 'New text' }),
   },
   section: {
-    label: 'Section + accessory',
     Icon: SidebarRight,
     create: () => ({
       id: newId(),
@@ -692,7 +697,6 @@ const BLOCK_META: Record<
     }),
   },
   buttons: {
-    label: 'Link buttons',
     Icon: MouseSquare,
     create: () => ({
       id: newId(),
@@ -701,12 +705,10 @@ const BLOCK_META: Record<
     }),
   },
   separator: {
-    label: 'Separator',
     Icon: Minus,
     create: () => ({ id: newId(), type: 'separator', divider: true, large: false }),
   },
   media: {
-    label: 'Media gallery',
     Icon: Gallery,
     create: () => ({
       id: newId(),
@@ -715,7 +717,6 @@ const BLOCK_META: Record<
     }),
   },
   action: {
-    label: 'Action + nested embed',
     Icon: ExportSquare,
     create: () => ({
       id: newId(),
@@ -735,6 +736,7 @@ const BLOCK_META: Record<
 };
 
 function AddComponentMenu({ onAdd }: { onAdd: (block: V2Block) => void }) {
+  const { t } = useT('builders');
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
 
@@ -747,12 +749,12 @@ function AddComponentMenu({ onAdd }: { onAdd: (block: V2Block) => void }) {
         className="flex h-9 items-center gap-1.5 rounded-lg bg-[#1c1c20] px-3 text-xs font-semibold text-white/75 transition-colors hover:bg-[#27272a] hover:text-white"
       >
         <Add size={15} aria-hidden="true" />
-        Add Component
+        {t('embed.addComponent')}
       </button>
       {open ? (
-        <div className="absolute bottom-full left-0 z-40 mb-2 w-60 rounded-xl bg-[#18181b] p-1.5 shadow-2xl">
+        <div className="absolute bottom-full start-0 z-40 mb-2 w-60 rounded-xl bg-[#18181b] p-1.5 shadow-2xl">
           {(Object.keys(BLOCK_META) as V2Block['type'][]).map((type) => {
-            const { label, Icon, create } = BLOCK_META[type];
+            const { Icon, create } = BLOCK_META[type];
             return (
               <button
                 key={type}
@@ -763,7 +765,7 @@ function AddComponentMenu({ onAdd }: { onAdd: (block: V2Block) => void }) {
                 }}
                 className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#5865f2]/10 hover:text-[#aab1ff]"
               >
-                <span>{label}</span>
+                <span>{t(`embed.blocks.${type}`)}</span>
                 <span className="flex size-6 items-center justify-center rounded-md bg-white/10">
                   <Icon size={14} variant="Bulk" aria-hidden="true" />
                 </span>
@@ -785,23 +787,26 @@ function ButtonInputs({
   onChange: (button: LinkButtonDraft) => void;
   prefix: string;
 }) {
+  const { t } = useT('builders');
+
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <EmojiField
-        label={`${prefix} emoji`}
+        label={t('embed.emojiSuffix', { prefix })}
         value={button.emoji}
         onChange={(emoji) => onChange({ ...button, emoji })}
       />
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2">
         <input
-          aria-label={`${prefix} label`}
+          aria-label={t('embed.labelSuffix', { prefix })}
           value={button.label}
-          placeholder="Label"
+          placeholder={t('embed.buttonLabel')}
           onChange={(event) => onChange({ ...button, label: event.target.value })}
           className={`${BARE_INPUT} rounded-md bg-[#111116] px-3 py-2`}
         />
         <input
-          aria-label={`${prefix} URL`}
+          dir="ltr"
+          aria-label={t('embed.urlSuffix', { prefix })}
           value={button.url}
           placeholder="https://…"
           onChange={(event) => onChange({ ...button, url: event.target.value })}
@@ -813,12 +818,14 @@ function ButtonInputs({
 }
 
 function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Block) => void }) {
+  const { t } = useT('builders');
+
   switch (block.type) {
     case 'text':
       return (
         <DiscordTextEditor
           id={`v2-text-${block.id}`}
-          label="Text content"
+          label={t('embed.textContent')}
           rows={3}
           value={block.content}
           onChange={(content) => onChange({ ...block, content })}
@@ -828,7 +835,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
       return (
         <div className="space-y-2">
           <textarea
-            aria-label="Section text"
+            aria-label={t('embed.sectionText')}
             rows={2}
             value={block.content}
             onChange={(event) => onChange({ ...block, content: event.target.value })}
@@ -839,24 +846,24 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
               pressed={block.accessoryType === 'button'}
               onClick={() => onChange({ ...block, accessoryType: 'button' })}
             >
-              Button accessory
+              {t('embed.buttonAccessory')}
             </ToggleChip>
             <ToggleChip
               pressed={block.accessoryType === 'thumbnail'}
               onClick={() => onChange({ ...block, accessoryType: 'thumbnail' })}
             >
-              Thumbnail accessory
+              {t('embed.thumbnailAccessory')}
             </ToggleChip>
           </div>
           {block.accessoryType === 'button' ? (
             <ButtonInputs
-              prefix="Accessory button"
+              prefix={t('embed.accessoryButton')}
               button={block.button}
               onChange={(button) => onChange({ ...block, button })}
             />
           ) : (
             <ImageField
-              label="Section thumbnail"
+              label={t('embed.sectionThumbnail')}
               value={block.thumbnailUrl}
               onChange={(thumbnailUrl) => onChange({ ...block, thumbnailUrl })}
               trigger={({ toggle, hasImage }) => (
@@ -870,7 +877,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                   ) : (
                     <span className="flex items-center gap-2 text-[11px]">
                       <Gallery size={16} variant="Bulk" aria-hidden="true" />
-                      Thumbnail URL or upload
+                      {t('embed.thumbnailUploadHint')}
                     </span>
                   )}
                 </button>
@@ -885,7 +892,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
           {block.buttons.map((button, index) => (
             <div key={index} className="flex items-center gap-2">
               <ButtonInputs
-                prefix={`Button ${index + 1}`}
+                prefix={t('embed.buttonPrefix', { number: index + 1 })}
                 button={button}
                 onChange={(next) =>
                   onChange({
@@ -898,7 +905,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
               />
               <button
                 type="button"
-                aria-label={`Remove button ${index + 1}`}
+                aria-label={t('embed.removeButtonAria', { number: index + 1 })}
                 onClick={() =>
                   onChange({
                     ...block,
@@ -923,7 +930,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
             className="flex items-center gap-1 text-xs text-[#a78bfa] disabled:opacity-40"
           >
             <Add size={14} aria-hidden="true" />
-            Add button {block.buttons.length}/{ACTION_ROW_BUTTON_LIMIT}
+            {t('embed.addButton', { count: block.buttons.length, max: ACTION_ROW_BUTTON_LIMIT })}
           </button>
         </div>
       );
@@ -934,13 +941,13 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
             pressed={block.divider}
             onClick={() => onChange({ ...block, divider: !block.divider })}
           >
-            Show divider
+            {t('embed.showDivider')}
           </ToggleChip>
           <ToggleChip
             pressed={block.large}
             onClick={() => onChange({ ...block, large: !block.large })}
           >
-            Large spacing
+            {t('embed.largeSpacing')}
           </ToggleChip>
         </div>
       );
@@ -951,7 +958,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
             <div key={index} className="space-y-2 rounded-md bg-[#111116] p-2">
               <div className="flex items-start gap-2">
                 <ImageField
-                  label={`Media ${index + 1}`}
+                  label={t('embed.mediaPrefix', { number: index + 1 })}
                   value={item.url}
                   onChange={(url) =>
                     onChange({
@@ -977,9 +984,9 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                 />
                 <div className="min-w-0 flex-1 space-y-2">
                   <input
-                    aria-label={`Media ${index + 1} description`}
+                    aria-label={t('embed.mediaDescAria', { number: index + 1 })}
                     value={item.description}
-                    placeholder="Optional description"
+                    placeholder={t('embed.optionalDescription')}
                     onChange={(event) =>
                       onChange({
                         ...block,
@@ -994,7 +1001,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                   />
                   <button
                     type="button"
-                    aria-label={`Remove media ${index + 1}`}
+                    aria-label={t('embed.removeMediaAria', { number: index + 1 })}
                     onClick={() => {
                       revokeBlobUrl(item.url);
                       onChange({
@@ -1004,7 +1011,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                     }}
                     className="text-[11px] text-[#f27474]"
                   >
-                    Remove item
+                    {t('embed.removeItem')}
                   </button>
                 </div>
               </div>
@@ -1022,7 +1029,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
             className="flex items-center gap-1 text-xs text-[#a78bfa] disabled:opacity-40"
           >
             <Add size={14} aria-hidden="true" />
-            Add media {block.items.length}/{MEDIA_GALLERY_ITEM_LIMIT}
+            {t('embed.addMedia', { count: block.items.length, max: MEDIA_GALLERY_ITEM_LIMIT })}
           </button>
         </div>
       );
@@ -1031,21 +1038,23 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <EmojiField
-              label="Action emoji"
+              label={t('embed.actionEmoji')}
               value={block.emoji}
               onChange={(emoji) => onChange({ ...block, emoji })}
             />
             <input
-              aria-label="Action label"
+              aria-label={t('embed.actionLabel')}
               value={block.label}
-              placeholder="Button label"
+              placeholder={t('embed.actionLabelPlaceholder')}
               onChange={(event) => onChange({ ...block, label: event.target.value })}
               className={`${BARE_INPUT} rounded-md bg-[#111116] px-3 py-2`}
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
-              <span className="text-[10px] uppercase tracking-[0.06em] text-white/35">Style</span>
+              <span className="text-[10px] uppercase tracking-[0.06em] text-white/35">
+                {t('embed.style')}
+              </span>
               <select
                 value={block.style}
                 onChange={(event) =>
@@ -1056,10 +1065,10 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                 }
                 className="h-9 w-full rounded-md bg-[#111116] px-2 text-xs text-white"
               >
-                <option value="Primary">Primary</option>
-                <option value="Secondary">Secondary</option>
-                <option value="Success">Success</option>
-                <option value="Danger">Danger</option>
+                <option value="Primary">{t('embed.styles.Primary')}</option>
+                <option value="Secondary">{t('embed.styles.Secondary')}</option>
+                <option value="Success">{t('embed.styles.Success')}</option>
+                <option value="Danger">{t('embed.styles.Danger')}</option>
               </select>
             </label>
             <label className="space-y-1">
@@ -1067,6 +1076,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
                 custom_id
               </span>
               <input
+                dir="ltr"
                 value={block.customId}
                 onChange={(event) => onChange({ ...block, customId: event.target.value })}
                 className={`${BARE_INPUT} h-9 rounded-md bg-[#111116] px-3 font-mono text-[11px]`}
@@ -1089,6 +1099,7 @@ function ComponentsV2Editor({
   draft: ComponentsV2Draft;
   onChange: (next: ComponentsV2Draft) => void;
 }) {
+  const { t } = useT('builders');
   const setBlocks = (blocks: V2Block[]) => onChange({ ...draft, blocks });
   const move = (index: number, step: number) => {
     const target = index + step;
@@ -1105,26 +1116,31 @@ function ComponentsV2Editor({
       <div className="flex rounded-[10px] bg-[#111116]">
         <div
           aria-hidden="true"
-          className="w-[3px] shrink-0 rounded-l-[10px]"
+          className="w-[3px] shrink-0 rounded-s-[10px]"
           style={{ backgroundColor: draft.accentColor ?? 'transparent' }}
         />
         <div className="min-w-0 flex-1 space-y-2.5 p-4">
           <div className={`${ROW} flex items-center gap-2 px-3 py-2`}>
             <ColorField
-              label="Container accent color"
+              label={t('embed.containerAccentColor')}
               value={draft.accentColor}
               onChange={(accentColor) => onChange({ ...draft, accentColor })}
             />
             <span className="flex-1 text-xs font-semibold text-white">
-              Container{draft.accentColor ? '' : ' · no accent'}
+              {t('embed.container')}
+              {draft.accentColor ? '' : t('embed.noAccentSuffix')}
             </span>
             <span className={COUNTER}>
-              {countV2Components(draft)}/{COMPONENTS_V2_MAX_COMPONENTS} components
+              {t('embed.componentsCount', {
+                count: countV2Components(draft),
+                max: COMPONENTS_V2_MAX_COMPONENTS,
+              })}
             </span>
           </div>
 
           {draft.blocks.map((block, index) => {
-            const { label, Icon } = BLOCK_META[block.type];
+            const { Icon } = BLOCK_META[block.type];
+            const label = t(`embed.blocks.${block.type}`);
             return (
               <div key={block.id} className={`${ROW} space-y-2.5 p-3`}>
                 <div className="flex items-center gap-2">
@@ -1134,7 +1150,7 @@ function ComponentsV2Editor({
                   <span className="flex-1 text-xs font-semibold text-white/85">{label}</span>
                   <button
                     type="button"
-                    aria-label={`Move ${label} up`}
+                    aria-label={t('embed.moveUpAria', { label })}
                     disabled={index === 0}
                     onClick={() => move(index, -1)}
                     className={`${ICON_BUTTON} disabled:opacity-30`}
@@ -1143,7 +1159,7 @@ function ComponentsV2Editor({
                   </button>
                   <button
                     type="button"
-                    aria-label={`Move ${label} down`}
+                    aria-label={t('embed.moveDownAria', { label })}
                     disabled={index === draft.blocks.length - 1}
                     onClick={() => move(index, 1)}
                     className={`${ICON_BUTTON} disabled:opacity-30`}
@@ -1152,7 +1168,7 @@ function ComponentsV2Editor({
                   </button>
                   <button
                     type="button"
-                    aria-label={`Delete ${label}`}
+                    aria-label={t('embed.deleteBlockAria', { label })}
                     onClick={() => {
                       collectV2BlockBlobUrls(block).forEach(revokeBlobUrl);
                       setBlocks(draft.blocks.filter((item) => item.id !== block.id));
@@ -1173,9 +1189,7 @@ function ComponentsV2Editor({
           })}
 
           {draft.blocks.length === 0 ? (
-            <p className="py-4 text-center text-xs text-white/35">
-              Empty container. Add a component below.
-            </p>
+            <p className="py-4 text-center text-xs text-white/35">{t('embed.emptyContainer')}</p>
           ) : null}
         </div>
       </div>
@@ -1185,27 +1199,34 @@ function ComponentsV2Editor({
 }
 
 function LinkButtonPreview({ label, emoji }: { label: string; emoji?: string | null }) {
+  const { t } = useT('builders');
+
   return (
     <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#4e5058] px-3 text-sm font-medium text-white">
       {emoji ? <DiscordEmojiPreview value={emoji} /> : null}
-      {label || 'Button'}
-      <ExportSquare size={14} aria-hidden="true" />
+      {label || t('embed.buttonFallback')}
+      <ExportSquare size={14} aria-hidden="true" className="rtl:-scale-x-100" />
     </span>
   );
 }
 
 function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | null }) {
+  const { t } = useT('builders');
+  const language = useAppLanguage();
+  const intlLocale = LANGUAGE_METADATA[language].intlLocale;
+  const clockFormat = useMemo(
+    () => new Intl.DateTimeFormat(intlLocale, { timeStyle: 'short' }),
+    [intlLocale],
+  );
   const fields = draft.fields.filter((field) => field.name.trim() || field.value.trim());
 
   return (
     <div className="space-y-1.5">
       {draft.content.trim() ? <DiscordMarkdown source={draft.content} now={now} /> : null}
       <div
-        className="max-w-[520px] rounded-[4px] bg-[#232428] p-4 pr-4"
+        className="max-w-[520px] rounded-[4px] border-s-4 bg-[#232428] p-4"
         style={{
-          borderLeftWidth: 4,
-          borderLeftStyle: 'solid',
-          borderLeftColor: draft.color ?? 'transparent',
+          borderInlineStartColor: draft.color ?? 'transparent',
         }}
       >
         <div className="flex gap-4">
@@ -1246,7 +1267,7 @@ function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | 
             <p>
               {draft.footer}
               {draft.footer.trim() && draft.timestamp ? ' • ' : ''}
-              {draft.timestamp && now ? `Today at ${CLOCK_FORMAT.format(now)}` : ''}
+              {draft.timestamp && now ? t('chat.todayAt', { time: clockFormat.format(now) }) : ''}
             </p>
           </div>
         ) : null}
@@ -1256,13 +1277,13 @@ function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | 
 }
 
 function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: number | null }) {
+  const { t } = useT('builders');
+
   return (
     <div
-      className="max-w-[520px] space-y-3 rounded-lg bg-[#232428] p-4"
+      className="max-w-[520px] space-y-3 rounded-lg border-s-4 bg-[#232428] p-4"
       style={{
-        borderLeftWidth: 4,
-        borderLeftStyle: 'solid',
-        borderLeftColor: draft.accentColor ?? 'transparent',
+        borderInlineStartColor: draft.accentColor ?? 'transparent',
       }}
     >
       {draft.blocks.map((block) => {
@@ -1314,11 +1335,11 @@ function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: nu
                   className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium ${ACTION_BUTTON_STYLE_CLASS[block.style]}`}
                 >
                   {block.emoji ? <DiscordEmojiPreview value={block.emoji} /> : null}
-                  {block.label || 'Action'}
+                  {block.label || t('embed.actionFallback')}
                 </span>
                 <div className="rounded-md border border-white/10 bg-black/20 p-2">
                   <p className="mb-1 text-[10px] uppercase tracking-[0.08em] text-white/35">
-                    Nested response
+                    {t('embed.nestedResponse')}
                   </p>
                   <ClassicEmbedPreview draft={{ ...block.responseEmbed, content: '' }} now={now} />
                 </div>
@@ -1327,13 +1348,14 @@ function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: nu
         }
       })}
       {draft.blocks.length === 0 ? (
-        <p className="text-sm text-white/35">This container is empty.</p>
+        <p className="text-sm text-white/35">{t('embed.emptyContainerPreview')}</p>
       ) : null}
     </div>
   );
 }
 
 export function EmbedBuilderDemo() {
+  const { t } = useT('builders');
   const now = useNow();
   const [mode, setMode] = useState<EmbedMode>('classic');
   const [embed, setEmbed] = useState<EmbedDraft>(INITIAL_EMBED);
@@ -1369,12 +1391,12 @@ export function EmbedBuilderDemo() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-4">
-        <div className="flex gap-2" role="group" aria-label="Message format">
+        <div className="flex gap-2" role="group" aria-label={t('embed.messageFormatAria')}>
           <ToggleChip pressed={mode === 'classic'} onClick={() => setMode('classic')}>
-            Classic embed
+            {t('embed.classicEmbed')}
           </ToggleChip>
           <ToggleChip pressed={mode === 'v2'} onClick={() => setMode('v2')}>
-            Components V2
+            {t('embed.componentsV2')}
           </ToggleChip>
         </div>
 

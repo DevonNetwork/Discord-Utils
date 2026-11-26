@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { useT } from 'next-i18next/client';
 import {
   accountLevelBadgeSrc,
   getAccountLevelProgress,
@@ -15,11 +16,13 @@ import { useAccountCompletedQuests } from './use-account-level';
 const LEVELS: readonly AccountLevel[] = [1, 2, 3, 4, 5, 6];
 
 export function LevelBadge({ level, className }: { level: AccountLevel; className: string }) {
+  const { t } = useT('dashboard');
+
   return (
     <span className={`relative block shrink-0 ${className}`}>
       <Image
         src={accountLevelBadgeSrc(level)}
-        alt={`Level ${level} badge`}
+        alt={t('accountLevel.badgeAlt', { level })}
         fill
         sizes="96px"
         className="object-contain"
@@ -29,11 +32,13 @@ export function LevelBadge({ level, className }: { level: AccountLevel; classNam
 }
 
 export function AccountLevelCard() {
+  const { t } = useT('dashboard');
   const { completed } = useAccountCompletedQuests();
   const progress = getAccountLevelProgress(completed);
   const theme = LEVEL_THEMES[progress.level];
   const fire = getFireStrength(progress);
   const nextLevel = progress.nextThreshold === null ? null : progress.level + 1;
+  const levelName = t(`accountLevel.names.${progress.level}`, { defaultValue: theme.name });
 
   return (
     <section
@@ -48,7 +53,7 @@ export function AccountLevelCard() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#08090c] via-[#08090c]/70 to-transparent"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#08090c] via-[#08090c]/70 to-transparent rtl:bg-gradient-to-l"
       />
 
       <div className="relative flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
@@ -62,20 +67,23 @@ export function AccountLevelCard() {
             className="text-xs font-semibold tracking-[0.08em] uppercase"
             style={{ color: theme.accent }}
           >
-            Level {progress.level} · {theme.name}
+            {t('accountLevel.levelLabel', { level: progress.level, name: levelName })}
           </p>
           <h2 id="account-level-heading" className="mt-1 text-2xl font-semibold tracking-[-0.02em]">
-            {progress.completed} {progress.completed === 1 ? 'Quest' : 'Quests'} completed
+            {t('accountLevel.questsCompleted', { count: progress.completed })}
           </h2>
           <p className="mt-1 text-[13px] text-white/60">
             {nextLevel === null
-              ? 'Max level reached. Your fire burns at full strength.'
-              : `${progress.remaining} more to reach Level ${nextLevel}. Every completed Quest makes the fire stronger.`}
+              ? t('accountLevel.maxReached')
+              : t('accountLevel.remainingToNext', {
+                  remaining: progress.remaining,
+                  nextLevel,
+                })}
           </p>
 
           <div
             role="progressbar"
-            aria-label={`Progress to level ${nextLevel ?? progress.level}`}
+            aria-label={t('accountLevel.progressAria', { level: nextLevel ?? progress.level })}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(progress.progress * 100)}
@@ -90,13 +98,23 @@ export function AccountLevelCard() {
       </div>
 
       <div className="relative px-6 pb-6 sm:px-8">
-        <ol aria-label="Level badges" className="flex flex-wrap items-center gap-2">
+        <ol
+          aria-label={t('accountLevel.levelBadgesAria')}
+          className="flex flex-wrap items-center gap-2"
+        >
           {LEVELS.map((level) => {
             const reached = level <= progress.level;
+            const badgeName = t(`accountLevel.names.${level}`, {
+              defaultValue: LEVEL_THEMES[level].name,
+            });
             return (
               <li
                 key={level}
-                title={`Level ${level} · ${LEVEL_THEMES[level].name} · ${LEVEL_THRESHOLDS[level - 1]} Quests`}
+                title={t('accountLevel.badgeTooltip', {
+                  level,
+                  name: badgeName,
+                  threshold: LEVEL_THRESHOLDS[level - 1],
+                })}
               >
                 <LevelBadge
                   level={level}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DocumentUpload, Gallery, Link21, Trash } from 'iconsax-reactjs';
+import { useT } from 'next-i18next/client';
 import { isMediaUrl } from '@/lib/discord-payloads';
 
 interface ImageFieldProps {
@@ -13,6 +14,7 @@ interface ImageFieldProps {
 }
 
 export function ImageField({ label, value, onChange, trigger, align = 'start' }: ImageFieldProps) {
+  const { t } = useT(['builders', 'common']);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'menu' | 'url'>('menu');
   const [draft, setDraft] = useState(value);
@@ -76,7 +78,7 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
       {open ? (
         <div
           className={`absolute top-full z-40 mt-2 w-64 rounded-[10px] bg-[#18181b] p-3 shadow-2xl ${
-            align === 'end' ? 'right-0' : 'left-0'
+            align === 'end' ? 'end-0' : 'start-0'
           }`}
         >
           {mode === 'menu' ? (
@@ -90,7 +92,7 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
                 className="flex h-10 items-center justify-center gap-2 rounded-md bg-[#202025] px-3 text-xs text-white/80 hover:bg-[#292930]"
               >
                 <Link21 size={14} aria-hidden="true" />
-                URL
+                {t('fields.url')}
               </button>
               <button
                 type="button"
@@ -98,7 +100,7 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
                 className="flex h-10 items-center justify-center gap-2 rounded-md bg-[#5865f2] px-3 text-xs font-medium text-white hover:bg-[#4752c4]"
               >
                 <DocumentUpload size={14} aria-hidden="true" />
-                Upload
+                {t('fields.upload')}
               </button>
               {value ? (
                 <button
@@ -111,12 +113,12 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
                   className="col-span-2 flex h-9 items-center justify-center gap-2 rounded-md bg-[#f23f43]/10 px-3 text-xs text-[#f27474]"
                 >
                   <Trash size={14} variant="Bulk" aria-hidden="true" />
-                  Remove {label.toLowerCase()}
+                  {t('fields.removeLabel', { label: label.toLowerCase() })}
                 </button>
               ) : (
                 <p className="col-span-2 flex items-center justify-center gap-2 py-2 text-[11px] text-white/35">
                   <Gallery size={14} variant="Bulk" aria-hidden="true" />
-                  Paste a URL or upload a local image
+                  {t('fields.pasteOrUpload')}
                 </p>
               )}
             </div>
@@ -124,6 +126,7 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
             <div className="space-y-2">
               <input
                 autoFocus
+                dir="ltr"
                 aria-label={label}
                 value={draft}
                 placeholder="https://…"
@@ -139,14 +142,14 @@ export function ImageField({ label, value, onChange, trigger, align = 'start' }:
                   onClick={() => setMode('menu')}
                   className="rounded-md px-3 py-2 text-xs text-white/50 hover:text-white"
                 >
-                  Back
+                  {t('actions.back', { ns: 'common' })}
                 </button>
                 <button
                   type="button"
                   onClick={() => saveUrl(draft)}
                   className="rounded-md bg-[#5865f2] px-3 py-2 text-xs font-medium text-white"
                 >
-                  Save
+                  {t('actions.save', { ns: 'common' })}
                 </button>
               </div>
             </div>

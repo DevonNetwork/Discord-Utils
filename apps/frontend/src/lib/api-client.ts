@@ -16,8 +16,11 @@ import {
   RemoveConnectedAccountResponseSchema,
   SnowflakeIdSchema,
   SyncBadgesRequestSchema,
+  UpdateLanguagePreferenceRequestSchema,
+  UpdateLanguagePreferenceResponseSchema,
   UserBadgesResponseSchema,
   type AddConnectedAccountResponse,
+  type AppLanguage,
   type AuthMeResponse,
   type CancelRemoteAuthResponse,
   type CompleteAchievementProxyRequest,
@@ -34,6 +37,7 @@ import {
   type RemoteAuthSessionResponse,
   type RemoveConnectedAccountResponse,
   type SyncBadgesRequest,
+  type UpdateLanguagePreferenceResponse,
   type UserBadgesResponse,
 } from '@discord-utils/shared';
 
@@ -136,6 +140,45 @@ export async function fetchCurrentUser(
 
   const json: unknown = await response.json();
   return AuthMeResponseSchema.parse(json);
+}
+
+/**
+ * Persists the user's preferred website language in MongoDB when signed in.
+ * Returns null if the visitor is not authenticated (401).
+ */
+export async function updateUserLanguagePreference(
+  language: AppLanguage,
+  signal?: AbortSignal,
+): Promise<UpdateLanguagePreferenceResponse | null> {
+  const body = UpdateLanguagePreferenceRequestSchema.parse({ language });
+  const response = await fetch(`${getApiBaseUrl()}/auth/language`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (response.status === 401) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to save language preference (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return UpdateLanguagePreferenceResponseSchema.parse(json);
 }
 
 /**

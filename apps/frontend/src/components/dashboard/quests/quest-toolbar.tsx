@@ -9,6 +9,7 @@ import {
   type QuestSortOption,
   type QuestTaskCategory,
 } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 import { CheckGlyph } from '@/components/icons/nav-icons';
 import {
   ChevronDownGlyph,
@@ -74,6 +75,7 @@ export function QuestToolbar({
   isSingleCompletionActive = false,
   onToggleCompleteAll,
 }: QuestToolbarProps) {
+  const { t } = useT(['quests', 'common']);
   const [openMenu, setOpenMenu] = useState<'sort' | 'filters' | null>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
 
@@ -102,14 +104,15 @@ export function QuestToolbar({
     };
   }, [openMenu]);
 
-  const activeSortLabel =
-    QUEST_SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? 'Newest';
+  const activeSortLabel = t(`toolbar.sortOptions.${sortBy}`, {
+    defaultValue: QUEST_SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? 'Newest',
+  });
   const activeFilterCount = countActiveQuestFilters(filters);
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
       <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#f2f3f5] sm:text-[22px]">
-        Available Quests
+        {t('toolbar.heading')}
       </h1>
 
       <div ref={controlsRef} className="relative flex flex-wrap items-center gap-2.5">
@@ -117,12 +120,10 @@ export function QuestToolbar({
           type="button"
           role="switch"
           aria-checked={executionMode === 'local'}
-          aria-label="Local Mode"
+          aria-label={t('toolbar.localMode')}
           onClick={() => onExecutionModeChange(executionMode === 'local' ? 'server' : 'local')}
           title={
-            executionMode === 'local'
-              ? 'Local Mode is on: quest requests go directly from your browser using your own IP. Click to switch to Server Mode.'
-              : 'Server Mode is active: quest requests run through the backend server. Click to switch to Local Mode.'
+            executionMode === 'local' ? t('toolbar.localModeTitle') : t('toolbar.serverModeTitle')
           }
           className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
             executionMode === 'local'
@@ -136,7 +137,9 @@ export function QuestToolbar({
               executionMode === 'local' ? 'bg-[#22ff73]' : 'bg-[#80848e]'
             }`}
           />
-          <span>{executionMode === 'local' ? 'Local Mode' : 'Server Mode'}</span>
+          <span>
+            {executionMode === 'local' ? t('toolbar.localMode') : t('toolbar.serverMode')}
+          </span>
         </button>
 
         {onToggleCompleteAll ? (
@@ -148,17 +151,19 @@ export function QuestToolbar({
               (!canCompleteAll || completeAllTotalCount === 0 || isSingleCompletionActive)
             }
             aria-pressed={isCompleteAllActive}
-            aria-label={isCompleteAllActive ? 'Stop Complete All queue' : 'Complete All quests'}
+            aria-label={
+              isCompleteAllActive ? t('toolbar.stopCompleteAllAria') : t('toolbar.completeAllAria')
+            }
             title={
               isCompleteAllActive
-                ? 'Stop the Complete All queue immediately'
+                ? t('toolbar.stopQueueTitle')
                 : isSingleCompletionActive
-                  ? 'Wait for the current quest completion to finish before starting Complete All.'
+                  ? t('toolbar.waitSingleTitle')
                   : !canCompleteAll
-                    ? 'Connect a Discord account token to use Complete All.'
+                    ? t('toolbar.connectTokenCompleteAllTitle')
                     : completeAllTotalCount === 0
-                      ? 'No available quests to complete.'
-                      : 'Complete all available quests one by one with a 30-second safety cooldown between each quest.'
+                      ? t('toolbar.noQuestsCompleteTitle')
+                      : t('toolbar.completeAllHintTitle')
             }
             className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 ${
               isCompleteAllActive
@@ -169,8 +174,11 @@ export function QuestToolbar({
             {isCompleteAllActive ? (
               <>
                 <StopSquareGlyph className="h-3.5 w-3.5 shrink-0 text-rose-300" />
-                <span>Stop All</span>
-                <span className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[11px] text-rose-100 tabular-nums">
+                <span>{t('toolbar.stopAll')}</span>
+                <span
+                  dir="ltr"
+                  className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[11px] text-rose-100 tabular-nums"
+                >
                   {completeAllCooldownSeconds !== null
                     ? `${completeAllCooldownSeconds}s`
                     : `${completeAllCompletedCount}/${completeAllTotalCount}`}
@@ -179,7 +187,7 @@ export function QuestToolbar({
             ) : (
               <>
                 <QueueLayersGlyph className="h-3.5 w-3.5 shrink-0" />
-                <span>Complete All</span>
+                <span>{t('toolbar.completeAll')}</span>
               </>
             )}
           </button>
@@ -191,7 +199,7 @@ export function QuestToolbar({
             onClick={onBackToLive}
             className="flex h-[34px] cursor-pointer items-center rounded-[8px] bg-[#1b1c22] px-3 text-[13px] font-medium text-[#dbdee1] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[#23252d] hover:text-white active:scale-[0.98]"
           >
-            Back to live
+            {t('toolbar.backToLive')}
           </button>
         ) : null}
 
@@ -200,8 +208,8 @@ export function QuestToolbar({
             type="button"
             onClick={onRefresh}
             disabled={isRefreshing}
-            aria-label={isRefreshing ? 'Refreshing quests' : 'Refresh quests'}
-            title="Fetch latest quests from Discord"
+            aria-label={isRefreshing ? t('toolbar.refreshingAria') : t('toolbar.refreshAria')}
+            title={t('toolbar.refreshTitle')}
             className="flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] bg-[#1b1c22] px-3 text-[13px] font-medium text-[#dbdee1] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[#23252d] hover:text-white active:scale-[0.98] disabled:cursor-wait disabled:opacity-65"
           >
             <RefreshArrowsGlyph
@@ -209,7 +217,7 @@ export function QuestToolbar({
                 isRefreshing ? 'animate-spin text-white motion-reduce:animate-none' : ''
               }`}
             />
-            <span>Refresh</span>
+            <span>{t('toolbar.refresh')}</span>
           </button>
         ) : null}
 
@@ -236,8 +244,8 @@ export function QuestToolbar({
           {openMenu === 'sort' ? (
             <div
               role="listbox"
-              aria-label="Sort quests"
-              className="du-popover-in absolute top-10 right-0 z-30 w-44 overflow-hidden rounded-[10px] bg-[#181920] p-1 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
+              aria-label={t('toolbar.sortQuestsAria')}
+              className="du-popover-in absolute top-10 end-0 z-30 w-44 overflow-hidden rounded-[10px] bg-[#181920] p-1 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
             >
               {QUEST_SORT_OPTIONS.map((option) => {
                 const selected = option.value === sortBy;
@@ -251,13 +259,15 @@ export function QuestToolbar({
                       onSortChange(option.value);
                       setOpenMenu(null);
                     }}
-                    className={`flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 py-2 text-start text-[13px] font-medium transition-colors ${
                       selected
                         ? 'bg-[#5865f2]/20 text-white'
                         : 'text-[#dbdee1] hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
-                    <span>{option.label}</span>
+                    <span>
+                      {t(`toolbar.sortOptions.${option.value}`, { defaultValue: option.label })}
+                    </span>
                     {selected ? <CheckGlyph className="h-3.5 w-3.5 text-[#949cf7]" /> : null}
                   </button>
                 );
@@ -272,7 +282,11 @@ export function QuestToolbar({
             onClick={() => setOpenMenu((current) => (current === 'filters' ? null : 'filters'))}
             aria-haspopup="dialog"
             aria-expanded={openMenu === 'filters'}
-            aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : 'Filters'}
+            aria-label={
+              activeFilterCount > 0
+                ? t('toolbar.filtersActiveAria', { count: activeFilterCount })
+                : t('toolbar.filters')
+            }
             className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
               openMenu === 'filters' || activeFilterCount > 0
                 ? 'bg-[#242636] text-white'
@@ -286,7 +300,7 @@ export function QuestToolbar({
                   : 'text-[#949ba4]'
               }`}
             />
-            <span>Filters</span>
+            <span>{t('toolbar.filters')}</span>
             {activeFilterCount > 0 ? (
               <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#5865f2] px-1 text-[10.5px] font-semibold text-white tabular-nums">
                 {activeFilterCount}
@@ -297,12 +311,12 @@ export function QuestToolbar({
           {openMenu === 'filters' ? (
             <div
               role="dialog"
-              aria-label="Filter available quests"
-              className="du-popover-in absolute top-10 right-0 z-30 w-64 overflow-hidden rounded-[10px] bg-[#181920] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
+              aria-label={t('toolbar.filterQuestsAria')}
+              className="du-popover-in absolute top-10 end-0 z-30 w-64 overflow-hidden rounded-[10px] bg-[#181920] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.68)]"
             >
               <div className="flex items-center justify-between pb-2.5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[#949ba4]">
-                  Filter Quests
+                  {t('toolbar.filterQuestsHeading')}
                 </p>
                 {activeFilterCount > 0 ? (
                   <button
@@ -310,7 +324,7 @@ export function QuestToolbar({
                     onClick={onResetFilters}
                     className="cursor-pointer text-[11.5px] font-medium text-[#949cf7] transition-colors hover:text-white"
                   >
-                    Reset
+                    {t('actions.reset', { ns: 'common' })}
                   </button>
                 ) : null}
               </div>
@@ -318,7 +332,7 @@ export function QuestToolbar({
               <div className="space-y-3 pt-3">
                 <div>
                   <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#7c808b]">
-                    Reward
+                    {t('toolbar.reward')}
                   </p>
                   <div className="space-y-1">
                     {QUEST_REWARD_FILTER_OPTIONS.map((option) => {
@@ -326,7 +340,9 @@ export function QuestToolbar({
                       return (
                         <FilterCheckboxRow
                           key={option.value}
-                          label={option.label}
+                          label={t(`toolbar.rewardOptions.${option.value}`, {
+                            defaultValue: option.label,
+                          })}
                           checked={checked}
                           onToggle={() => onToggleRewardFilter(option.value)}
                         />
@@ -337,7 +353,7 @@ export function QuestToolbar({
 
                 <div>
                   <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#7c808b]">
-                    Task
+                    {t('toolbar.task')}
                   </p>
                   <div className="space-y-1">
                     {QUEST_TASK_FILTER_OPTIONS.map((option) => {
@@ -345,7 +361,9 @@ export function QuestToolbar({
                       return (
                         <FilterCheckboxRow
                           key={option.value}
-                          label={option.label}
+                          label={t(`toolbar.taskOptions.${option.value}`, {
+                            defaultValue: option.label,
+                          })}
                           checked={checked}
                           onToggle={() => onToggleTaskFilter(option.value)}
                         />
@@ -356,7 +374,7 @@ export function QuestToolbar({
 
                 <div className="pt-2.5">
                   <FilterCheckboxRow
-                    label="Hide activity quests"
+                    label={t('toolbar.hideActivityQuests')}
                     checked={Boolean(filters.hideActivityQuests)}
                     onToggle={onToggleHideActivityQuests}
                   />
@@ -372,7 +390,7 @@ export function QuestToolbar({
                       }}
                       className="flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2 py-1.5 text-[12.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white"
                     >
-                      <span>Restore hidden quests</span>
+                      <span>{t('toolbar.restoreHidden')}</span>
                       <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[11px] text-[#b5bac1]">
                         {hiddenCount}
                       </span>
@@ -401,7 +419,7 @@ function FilterCheckboxRow({ label, checked, onToggle }: FilterCheckboxRowProps)
       role="checkbox"
       aria-checked={checked}
       onClick={onToggle}
-      className="flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2 py-1.5 text-left text-[13px] text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white"
+      className="flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2 py-1.5 text-start text-[13px] text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white"
     >
       <span>{label}</span>
       <span

@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from 'next-i18next/client';
 import { DiscordMark } from '@/components/icons/ui-icons';
 import type { LoginFlowState } from './login-config';
 
@@ -46,6 +47,8 @@ interface ConsentCardProps {
 }
 
 export function ConsentCard({ isRedirecting, onApprove, onCancel }: ConsentCardProps) {
+  const { t } = useT('login');
+
   return (
     <div className="space-y-6 p-6" aria-live="polite">
       <div className="flex items-center gap-3.5">
@@ -53,14 +56,13 @@ export function ConsentCard({ isRedirecting, onApprove, onCancel }: ConsentCardP
           <DiscordMark className="h-5 w-6 text-[#7d88ff]" />
         </span>
         <div>
-          <p className="text-base font-medium text-white">Connect with Discord</p>
-          <p className="text-xs text-[#867e8e]">One-step account sign-in</p>
+          <p className="text-base font-medium text-white">{t('consent.title')}</p>
+          <p className="text-xs text-[#867e8e]">{t('consent.subtitle')}</p>
         </div>
       </div>
 
       <p className="rounded-lg border border-white/10 bg-white/[0.03] p-4 text-sm leading-relaxed text-[#d4d0dc]">
-        You will be redirected to Discord to authorize Discord-Utils and return directly to your
-        dashboard.
+        {t('consent.body')}
       </p>
 
       <div className="flex items-center gap-3">
@@ -70,7 +72,7 @@ export function ConsentCard({ isRedirecting, onApprove, onCancel }: ConsentCardP
           disabled={isRedirecting}
           className="flex-1 rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-[#16171d] transition hover:bg-[#e5e4e7] active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
         >
-          {isRedirecting ? 'Redirecting to Discord...' : 'Continue'}
+          {isRedirecting ? t('consent.redirecting') : t('consent.approve')}
         </button>
         <button
           type="button"
@@ -78,7 +80,7 @@ export function ConsentCard({ isRedirecting, onApprove, onCancel }: ConsentCardP
           disabled={isRedirecting}
           className="rounded-lg border border-[#3b3440] px-4 py-2.5 text-sm font-medium text-white transition hover:border-white/50 active:scale-[0.98] disabled:opacity-50"
         >
-          Cancel
+          {t('consent.cancel')}
         </button>
       </div>
     </div>

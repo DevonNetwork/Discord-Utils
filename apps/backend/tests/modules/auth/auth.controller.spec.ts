@@ -269,4 +269,54 @@ describe('AuthController', () => {
       '127.0.0.1',
     );
   });
+
+  it('persists preferred language via PATCH /auth/language and redirects Arabic users to /ar/dashboard', async () => {
+    const authServiceMock = {
+      verifyOAuthState: vi.fn().mockReturnValue(true),
+      completeDiscordCallback: vi.fn().mockResolvedValue({
+        rawToken: 'new-session-token',
+        auth: {
+          authenticated: true,
+          user: { preferredLanguage: 'ar' },
+        },
+      }),
+      updatePreferredLanguage: vi.fn().mockResolvedValue({ preferredLanguage: 'ar' }),
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AuthController],
+      providers: [
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: ConfigService, useValue: createConfigValueMap() },
+      ],
+    }).compile();
+
+    const controller = moduleRef.get(AuthController);
+    const reply = createReplyStub();
+    const request = {
+      cookies: { du_oauth_state: 'expected-state', du_session: 'active-token' },
+      ip: '127.0.0.1',
+      headers: { 'user-agent': 'Vitest' },
+    } as unknown as FastifyRequest;
+
+    const updated = await controller.updateLanguagePreference({ language: 'ar' }, request, reply);
+    expect(updated).toEqual({ preferredLanguage: 'ar' });
+    expect(authServiceMock.updatePreferredLanguage).toHaveBeenCalledWith(
+      'active-token',
+      '127.0.0.1',
+      'ar',
+    );
+
+    await controller.handleDiscordCallback(
+      'valid-code',
+      'expected-state',
+      undefined,
+      request,
+      reply,
+    );
+    expect(reply.redirect).toHaveBeenCalledWith(
+      'http://localhost:3000/ar/dashboard',
+      HttpStatus.FOUND,
+    );
+  });
 });

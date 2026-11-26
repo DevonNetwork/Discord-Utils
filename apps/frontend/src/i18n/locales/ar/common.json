@@ -1,0 +1,64 @@
+{
+  "brand": {
+    "name": "Discord Utils",
+    "slug": "discord.utils",
+    "personalWorkspace": "مساحة العمل الشخصية"
+  },
+  "meta": {
+    "defaultTitle": "Discord-Utils | أدوات Discord التعليمية",
+    "titleTemplate": "%s | Discord-Utils",
+    "defaultDescription": "أدوات تعليمية لفحص معرفات Discord Snowflake والعمل مع بيانات Discord بسهولة."
+  },
+  "nav": {
+    "primary": "التنقل الرئيسي",
+    "footer": "روابط التذييل",
+    "quests": "المهام",
+    "security": "الأمان",
+    "tools": "الأدوات",
+    "builders": "المنشئات",
+    "signIn": "تسجيل الدخول",
+    "dashboard": "لوحة التحكم"
+  },
+  "language": {
+    "label": "اللغة",
+    "choose": "اختر اللغة",
+    "english": "الإنجليزية",
+    "arabic": "العربية",
+    "englishSub": "الإنجليزية · من اليسار إلى اليمين",
+    "arabicSub": "العربية · من اليمين إلى اليسار",
+    "ltr": "LTR",
+    "rtl": "RTL"
+  },
+  "footer": {
+    "tagline": "المهام والحلول وأدوات الإنشاء لـ Discord، في مكان واحد.",
+    "product": "المنتج",
+    "support": "الدعم",
+    "copyright": "© {{year}} Discord Utils. للاستخدام الشخصي والتعليمي.",
+    "disclaimer": "غير تابع لشركة Discord Inc. ولا معتمد منها."
+  },
+  "actions": {
+    "copy": "نسخ",
+    "copied": "تم النسخ",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "remove": "إزالة",
+    "back": "رجوع",
+    "close": "إغلاق",
+    "closeModal": "إغلاق النافذة",
+    "tryAgain": "المحاولة مجددًا",
+    "returnHome": "العودة للرئيسية",
+    "undo": "تراجع",
+    "reset": "إعادة تعيين",
+    "refresh": "تحديث",
+    "new": "جديد",
+    "soon": "قريبًا"
+  },
+  "states": {
+    "loadingApp": "جارٍ تحميل Discord-Utils...",
+    "runtimeError": "خطأ في التشغيل",
+    "somethingWentWrong": "حدث خطأ غير متوقع",
+    "unexpectedError": "تعذّر عرض هذه الصفحة بسبب خطأ غير متوقع.",
+    "notFoundTitle": "الصفحة غير موجودة",
+    "notFoundDescription": "الأداة أو المسار الذي طلبته غير موجود في مساحة العمل هذه."
+  }
+}

@@ -1,8 +1,17 @@
 'use client';
 
-import { buildDiscordAvatarPngUrl, decodeSnowflake } from '@discord-utils/shared';
+import { Globe } from 'lucide-react';
+import {
+  buildDiscordAvatarPngUrl,
+  decodeSnowflake,
+  LANGUAGE_METADATA,
+  SUPPORTED_LANGUAGES,
+  type AppLanguage,
+} from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { useSwitchLanguage } from '@/components/i18n/localized-link';
 import { ArrowUpRightIcon } from '@/components/icons/ui-icons';
-import { LogOutGlyph } from '@/components/icons/nav-icons';
+import { CheckGlyph, LogOutGlyph } from '@/components/icons/nav-icons';
 import { useExecutionMode, writeExecutionMode } from '@/lib/execution-mode-storage';
 import { clearAllCachedLocalTokens } from '@/lib/local-token-store';
 import { cancelAllActiveQuestCompletions } from '@/lib/quest-completion-store';
@@ -11,11 +20,16 @@ import { useDashboardAuth } from './dashboard-auth-context';
 import { UserAvatar } from './user-avatar';
 
 export function SettingsWorkspace() {
-  const { user, session, logout, isLoggingOut, logoutError } = useDashboardAuth();
+  const { t } = useT(['dashboard', 'common']);
+  const { user, session, logout, isLoggingOut, logoutError, updatePreferredLanguageInState } =
+    useDashboardAuth();
+  const { currentLanguage, isSwitching, switchLanguage } = useSwitchLanguage();
   const executionMode = useExecutionMode();
   const isLocalMode = executionMode === 'local';
   const avatar4kUrl = buildDiscordAvatarPngUrl(user.discordId, user.avatar, user.avatarUrl);
   const decodedAccount = decodeSnowflake(user.discordId);
+  const intlLocale = LANGUAGE_METADATA[currentLanguage].intlLocale;
+  const activeLanguageMeta = LANGUAGE_METADATA[currentLanguage];
 
   function handleToggleLocalMode(): void {
     const nextMode = isLocalMode ? 'server' : 'local';
@@ -26,13 +40,20 @@ export function SettingsWorkspace() {
     }
   }
 
+  function handleSelectLanguage(nextLanguage: AppLanguage): void {
+    void switchLanguage(nextLanguage, {
+      syncDatabase: true,
+      onDatabaseSynced: updatePreferredLanguageInState,
+    });
+  }
+
   return (
     <div className="space-y-6">
       <header className="space-y-1.5">
-        <h1 className="text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">Settings</h1>
-        <p className="text-sm text-[#867e8e]">
-          Manage your connected Discord profile, quest execution mode, and active workspace session.
-        </p>
+        <h1 className="text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">
+          {t('settings.heading')}
+        </h1>
+        <p className="text-sm text-[#867e8e]">{t('settings.subtitle')}</p>
       </header>
 
       <section className="rounded-xl bg-[#121318] p-6">
@@ -41,9 +62,11 @@ export function SettingsWorkspace() {
             <UserAvatar user={user} size={72} />
             <div className="space-y-1">
               <h2 className="text-lg font-medium text-white">{user.displayName}</h2>
-              <p className="font-mono text-xs text-[#867e8e]">@{user.username}</p>
+              <p dir="ltr" className="text-start font-mono text-xs text-[#867e8e]">
+                @{user.username}
+              </p>
               <p className="font-mono text-[11px] text-[#757082]">
-                4K PNG avatar ({user.avatar ? '4096 x 4096' : 'Default Discord PNG'})
+                {user.avatar ? t('settings.avatarMetaCustom') : t('settings.avatarMetaDefault')}
               </p>
             </div>
           </div>
@@ -54,31 +77,115 @@ export function SettingsWorkspace() {
             rel="noopener noreferrer"
             className="du-btn du-btn-neutral gap-1.5 px-3.5 text-xs"
           >
-            <span>Open 4K PNG</span>
-            <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#867e8e]" />
+            <span>{t('settings.open4kPng')}</span>
+            <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#867e8e] rtl:-scale-x-100" />
           </a>
         </div>
 
         <dl className="mt-6 grid gap-4 pt-5 sm:grid-cols-2">
           <div>
-            <dt className="text-xs text-[#867e8e]">Discord ID</dt>
-            <dd className="mt-1 font-mono text-sm text-white">{user.discordId}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[#867e8e]">Discord account created</dt>
-            <dd className="mt-1 text-sm text-white">
-              {formatUtcTimestamp(decodedAccount.isoTimestamp)} UTC
+            <dt className="text-xs text-[#867e8e]">{t('settings.discordId')}</dt>
+            <dd dir="ltr" className="mt-1 text-start font-mono text-sm text-white">
+              {user.discordId}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-[#867e8e]">First sign-in</dt>
-            <dd className="mt-1 text-sm text-white">{formatUtcTimestamp(user.firstLoginAt)} UTC</dd>
+            <dt className="text-xs text-[#867e8e]">{t('settings.accountCreated')}</dt>
+            <dd className="mt-1 text-sm text-white">
+              {formatUtcTimestamp(decodedAccount.isoTimestamp, intlLocale)} UTC
+            </dd>
           </div>
           <div>
-            <dt className="text-xs text-[#867e8e]">Session expires</dt>
-            <dd className="mt-1 text-sm text-white">{formatUtcTimestamp(session.expiresAt)} UTC</dd>
+            <dt className="text-xs text-[#867e8e]">{t('settings.firstSignIn')}</dt>
+            <dd className="mt-1 text-sm text-white">
+              {formatUtcTimestamp(user.firstLoginAt, intlLocale)} UTC
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-[#867e8e]">{t('settings.sessionExpires')}</dt>
+            <dd className="mt-1 text-sm text-white">
+              {formatUtcTimestamp(session.expiresAt, intlLocale)} UTC
+            </dd>
           </div>
         </dl>
+      </section>
+
+      <section aria-labelledby="language-settings-heading" className="rounded-xl bg-[#121318] p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Globe className="size-4 text-[#949cf7]" aria-hidden="true" />
+              <h2 id="language-settings-heading" className="text-base font-medium text-white">
+                {t('settings.language.heading')}
+              </h2>
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#5865f2]/15 px-2 py-0.5 font-mono text-[11px] font-medium text-[#c5cbff]">
+                {t('settings.language.activeBadge', {
+                  name: activeLanguageMeta.nativeLabel,
+                  dir: activeLanguageMeta.dir.toUpperCase(),
+                })}
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-[#867e8e]">
+              {t('settings.language.description')}
+            </p>
+          </div>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-labelledby="language-settings-heading"
+          className="mt-5 grid gap-3 sm:grid-cols-2"
+        >
+          {SUPPORTED_LANGUAGES.map((code) => {
+            const meta = LANGUAGE_METADATA[code];
+            const selected = code === currentLanguage;
+
+            return (
+              <button
+                key={code}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={isSwitching}
+                onClick={() => handleSelectLanguage(code)}
+                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 text-start transition-colors duration-150 active:scale-[0.99] disabled:cursor-wait disabled:opacity-65 ${
+                  selected
+                    ? 'border-[#5865f2]/60 bg-[#5865f2]/12 text-white'
+                    : 'border-white/[0.07] bg-[#171820] text-[#dbdee1] hover:border-white/[0.15] hover:bg-[#1c1d27]'
+                }`}
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-white">{meta.nativeLabel}</span>
+                    <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-[#b5bac1]">
+                      {meta.shortLabel} · {meta.dir.toUpperCase()}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#867e8e]">
+                    {code === 'en'
+                      ? t('settings.language.englishDescription')
+                      : t('settings.language.arabicDescription')}
+                  </p>
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  className={`flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    selected
+                      ? 'border-[#5865f2] bg-[#5865f2] text-white'
+                      : 'border-white/20 bg-transparent text-transparent'
+                  }`}
+                >
+                  <CheckGlyph className="size-3" />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="mt-3 text-[11.5px] text-[#757082]">
+          {isSwitching ? t('settings.language.saving') : t('settings.language.savedHint')}
+        </p>
       </section>
 
       <section aria-labelledby="local-mode-heading" className="rounded-xl bg-[#121318] p-6">
@@ -86,7 +193,7 @@ export function SettingsWorkspace() {
           <div className="max-w-2xl space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 id="local-mode-heading" className="text-base font-medium text-white">
-                Local Mode
+                {t('settings.localMode.heading')}
               </h2>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 font-mono text-[11px] font-medium ${
@@ -99,16 +206,16 @@ export function SettingsWorkspace() {
                     isLocalMode ? 'bg-[#22ff73]' : 'bg-[#80848e]'
                   }`}
                 />
-                <span>{isLocalMode ? 'Enabled (Browser IP)' : 'Off (Server Mode)'}</span>
+                <span>
+                  {isLocalMode
+                    ? t('settings.localMode.enabledBadge')
+                    : t('settings.localMode.offBadge')}
+                </span>
               </span>
             </div>
 
             <p className="text-xs leading-relaxed text-[#867e8e]">
-              Enabled by default. Sends Discord token checks, quest lookups, enrollments, and video
-              progress directly from your browser using your own IP address so region-specific
-              quests appear. Only play-quest heartbeats use an Electron desktop-header relay (with
-              your browser locale, timezone, and session ID) because browsers cannot set desktop
-              User-Agent headers.
+              {t('settings.localMode.description')}
             </p>
           </div>
 
@@ -123,12 +230,14 @@ export function SettingsWorkspace() {
             }`}
           >
             <span className="sr-only">
-              {isLocalMode ? 'Disable Local Mode' : 'Enable Local Mode'}
+              {isLocalMode ? t('settings.localMode.disableSr') : t('settings.localMode.enableSr')}
             </span>
             <span
               aria-hidden="true"
               className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-150 ${
-                isLocalMode ? 'translate-x-5.5' : 'translate-x-1'
+                isLocalMode
+                  ? 'translate-x-5.5 rtl:-translate-x-5.5'
+                  : 'translate-x-1 rtl:-translate-x-1'
               }`}
             />
           </button>
@@ -136,19 +245,19 @@ export function SettingsWorkspace() {
 
         <dl className="mt-5 grid gap-4 pt-4 text-xs sm:grid-cols-2">
           <div>
-            <dt className="text-[#867e8e]">Where Discord requests run</dt>
+            <dt className="text-[#867e8e]">{t('settings.localMode.whereRequestsRun')}</dt>
             <dd className="mt-1 text-[#e4e0ed]">
               {isLocalMode
-                ? 'Directly from this browser tab using your own network IP'
-                : 'Through the Discord-Utils backend server'}
+                ? t('settings.localMode.whereLocal')
+                : t('settings.localMode.whereServer')}
             </dd>
           </div>
           <div>
-            <dt className="text-[#867e8e]">How account tokens are handled</dt>
+            <dt className="text-[#867e8e]">{t('settings.localMode.howTokensHandled')}</dt>
             <dd className="mt-1 text-[#e4e0ed]">
               {isLocalMode
-                ? 'Encrypted at rest, held only in tab memory (never localStorage), and cleared on logout or mode switch'
-                : 'Encrypted at rest on the backend and never sent to your browser'}
+                ? t('settings.localMode.tokensLocal')
+                : t('settings.localMode.tokensServer')}
             </dd>
           </div>
         </dl>
@@ -157,10 +266,8 @@ export function SettingsWorkspace() {
       <section className="rounded-xl bg-[#121318] p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-base font-medium text-white">Current session</h2>
-            <p className="text-xs text-[#867e8e]">
-              Signing out ends this browser session while keeping your Discord account untouched.
-            </p>
+            <h2 className="text-base font-medium text-white">{t('settings.session.heading')}</h2>
+            <p className="text-xs text-[#867e8e]">{t('settings.session.description')}</p>
           </div>
 
           <button
@@ -169,8 +276,10 @@ export function SettingsWorkspace() {
             onClick={() => void logout()}
             className="du-btn du-btn-danger gap-2 px-4"
           >
-            <LogOutGlyph className="h-4 w-4" />
-            <span>{isLoggingOut ? 'Logging out...' : 'Log out'}</span>
+            <LogOutGlyph className="h-4 w-4 rtl:scale-x-[-1]" />
+            <span>
+              {isLoggingOut ? t('settings.session.loggingOut') : t('settings.session.logOut')}
+            </span>
           </button>
         </div>
 

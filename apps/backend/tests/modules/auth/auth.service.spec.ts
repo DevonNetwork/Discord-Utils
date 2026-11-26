@@ -544,4 +544,36 @@ describe('AuthService', () => {
     expect(resultB.user.avatar).toBe('dedup_avatar_hash');
     expect(discordClient.fetchCurrentUser).toHaveBeenCalledTimes(1);
   });
+
+  it('updates preferredLanguage on the authenticated user record', async () => {
+    const userId = new Types.ObjectId();
+    const user = createUserFixture(userId, { profileSyncedAt: new Date() });
+
+    const usersService = {
+      findById: vi.fn().mockResolvedValue(user),
+      touchLastActive: vi.fn().mockResolvedValue(undefined),
+      updatePreferredLanguage: vi.fn().mockResolvedValue({ ...user, preferredLanguage: 'ar' }),
+    } as unknown as UsersService;
+
+    const sessionsService = {
+      validateAndTouchSession: vi
+        .fn()
+        .mockResolvedValue(createSessionFixture(userId, user.discordId)),
+    } as unknown as SessionsService;
+
+    const service = new AuthService(
+      {} as DiscordOAuthClient,
+      usersService,
+      {} as OAuthService,
+      sessionsService,
+    );
+
+    const updated = await service.updatePreferredLanguage(
+      'active-session-token',
+      '127.0.0.1',
+      'ar',
+    );
+    expect(updated).toEqual({ preferredLanguage: 'ar' });
+    expect(usersService.updatePreferredLanguage).toHaveBeenCalledWith(userId, 'ar');
+  });
 });

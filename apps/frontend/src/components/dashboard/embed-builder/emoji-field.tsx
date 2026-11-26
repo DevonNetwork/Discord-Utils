@@ -4,15 +4,21 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { EmojiClickData, Theme } from 'emoji-picker-react';
 import { EmojiHappy, Trash } from 'iconsax-reactjs';
+import { useT } from 'next-i18next/client';
 import { parseDiscordEmoji } from '@/lib/discord-emoji';
+
+function EmojiPickerLoading() {
+  const { t } = useT('builders');
+  return (
+    <div className="flex h-[280px] items-center justify-center rounded-md bg-[#111116] text-xs text-white/45">
+      {t('fields.loadingEmojiPicker')}
+    </div>
+  );
+}
 
 const EmojiPicker = dynamic(() => import('emoji-picker-react'), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-[280px] items-center justify-center rounded-md bg-[#111116] text-xs text-white/45">
-      Loading emoji picker…
-    </div>
-  ),
+  loading: () => <EmojiPickerLoading />,
 });
 
 interface EmojiFieldProps {
@@ -22,6 +28,7 @@ interface EmojiFieldProps {
 }
 
 export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
+  const { t } = useT('builders');
   const [open, setOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
   const ref = useRef<HTMLDivElement>(null);
@@ -63,9 +70,9 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
       </button>
 
       {open ? (
-        <div className="absolute top-full left-0 z-50 mt-2 w-[320px] max-w-[calc(100vw-2rem)] rounded-xl border border-white/10 bg-[#18181b] p-3 shadow-2xl">
+        <div className="absolute top-full start-0 z-50 mt-2 w-[320px] max-w-[calc(100vw-2rem)] rounded-xl border border-white/10 bg-[#18181b] p-3 shadow-2xl">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold text-white/70">Emoji</p>
+            <p className="text-[11px] font-semibold text-white/70">{t('fields.emoji')}</p>
             <button
               type="button"
               onClick={() => {
@@ -75,7 +82,7 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
               className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-white/45 hover:bg-white/[0.06] hover:text-[#f27474]"
             >
               <Trash size={12} variant="Bulk" aria-hidden="true" />
-              None
+              {t('fields.none')}
             </button>
           </div>
 
@@ -94,10 +101,11 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
 
           <div className="mt-2 space-y-1.5">
             <label className="block text-[10px] uppercase tracking-[0.06em] text-white/35">
-              Discord custom emoji
+              {t('fields.customEmoji')}
             </label>
             <div className="flex gap-2">
               <input
+                dir="ltr"
                 value={customDraft}
                 onChange={(event) => setCustomDraft(event.target.value)}
                 placeholder="<:name:123456789012345678>"
@@ -114,7 +122,7 @@ export function EmojiField({ label, value, onChange }: EmojiFieldProps) {
                 }}
                 className="rounded-md bg-[#5865f2] px-3 text-xs font-medium text-white"
               >
-                Use
+                {t('fields.use')}
               </button>
             </div>
           </div>

@@ -9,6 +9,7 @@ import {
   type BadgeDefinition,
   type UserBadgesResponse,
 } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 import { ApiClientError, fetchUserBadges, syncAllUserBadges } from '@/lib/api-client';
 import { countCompletedQuests, useCompletedQuestsStore } from '@/lib/completed-quests-store';
 import { useDashboardAuth } from './dashboard-auth-context';
@@ -20,10 +21,10 @@ function BadgeImage({ src, alt, className }: { src: string; alt: string; classNa
   return <Image src={safeSrc} alt={alt} width={40} height={40} className={className} />;
 }
 
-function NewPill() {
+function NewPill({ label }: { label: string }) {
   return (
     <span className="inline-flex items-center rounded-md bg-[#5865f2] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-white">
-      New
+      {label}
     </span>
   );
 }
@@ -31,11 +32,13 @@ function NewPill() {
 function BadgeGrid({
   title,
   subtitle,
+  newLabel,
   badges,
   unlockedIds,
 }: {
   title: string;
   subtitle: string;
+  newLabel: string;
   badges: readonly BadgeDefinition[];
   unlockedIds: ReadonlySet<string>;
 }) {
@@ -44,7 +47,7 @@ function BadgeGrid({
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-medium tracking-[-0.02em] text-white">{title}</h2>
-          <NewPill />
+          <NewPill label={newLabel} />
         </div>
         <p className="text-sm text-[#867e8e]">{subtitle}</p>
       </div>
@@ -78,6 +81,7 @@ type BadgeLoadState =
   | { accountId: string; status: 'error'; message: string };
 
 export function BadgeWorkspace() {
+  const { t } = useT(['dashboard', 'common']);
   const { activeConnectedAccount } = useDashboardAuth();
   const accountId = activeConnectedAccount?.id ?? null;
   const completedStore = useCompletedQuestsStore();
@@ -86,6 +90,7 @@ export function BadgeWorkspace() {
     [accountId, completedStore],
   );
   const [loadState, setLoadState] = useState<BadgeLoadState | null>(null);
+  const fallbackLoadError = t('badges.loadError');
 
   useEffect(() => {
     if (!accountId) {
@@ -109,16 +114,13 @@ export function BadgeWorkspace() {
         }
       } catch (err: unknown) {
         if (controller.signal.aborted) return;
-        const message =
-          err instanceof ApiClientError
-            ? err.message
-            : 'Could not load badge progress. Try again in a moment.';
+        const message = err instanceof ApiClientError ? err.message : fallbackLoadError;
         setLoadState({ accountId: targetAccountId, status: 'error', message });
       }
     })();
 
     return () => controller.abort();
-  }, [accountId, completedStore, localQuestIds]);
+  }, [accountId, completedStore, fallbackLoadError, localQuestIds]);
 
   const resolved = accountId && loadState?.accountId === accountId ? loadState : null;
   const badges = resolved?.status === 'ready' ? resolved.badges : null;
@@ -136,29 +138,29 @@ export function BadgeWorkspace() {
     badges?.catalog.filter((badge) => badge.category === 'nitro') ?? NITRO_BADGE_CATALOG;
   const boostBadges =
     badges?.catalog.filter((badge) => badge.category === 'boost') ?? BOOST_BADGE_CATALOG;
+  const newLabel = t('actions.new', { ns: 'common' });
 
   return (
     <div className="space-y-6">
       <header className="space-y-1.5">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">Badges</h1>
-          <NewPill />
+          <h1 className="text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">
+            {t('badges.heading')}
+          </h1>
+          <NewPill label={newLabel} />
         </div>
-        <p className="max-w-2xl text-sm text-[#867e8e]">
-          Level badges unlock automatically as you complete Discord Quests. Nitro and Boost
-          collections stay available for reference.
-        </p>
+        <p className="max-w-2xl text-sm text-[#867e8e]">{t('badges.subtitle')}</p>
       </header>
 
       {!accountId ? (
         <p className="rounded-xl bg-[#121318] px-4 py-3 text-sm text-[#867e8e]">
-          Connect a Discord account to track quest completions and unlock level badges.
+          {t('badges.connectPrompt')}
         </p>
       ) : null}
 
       {isLoading ? (
         <p className="rounded-xl bg-[#121318] px-4 py-3 text-sm text-[#867e8e]">
-          Loading badge progress…
+          {t('badges.loading')}
         </p>
       ) : null}
 
@@ -172,21 +174,22 @@ export function BadgeWorkspace() {
         <section className="rounded-xl bg-[#121318] p-5 sm:p-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-xs uppercase tracking-[0.08em] text-[#867e8e]">Quest level</p>
+              <p className="text-xs uppercase tracking-[0.08em] text-[#867e8e]">
+                {t('badges.questLevelEyebrow')}
+              </p>
               <p className="text-2xl font-medium tracking-[-0.02em] text-white">
-                Level {badges.level.level}
+                {t('badges.levelTitle', { level: badges.level.level })}
               </p>
               <p className="text-sm text-[#867e8e]">
-                {badges.completedQuests} completed quest
-                {badges.completedQuests === 1 ? '' : 's'}
+                {t('badges.completedCount', { count: badges.completedQuests })}
                 {badges.level.nextThreshold === null
-                  ? ' · max level'
-                  : ` · ${badges.level.remaining} to next level`}
+                  ? t('badges.maxLevelSuffix')
+                  : t('badges.remainingSuffix', { remaining: badges.level.remaining })}
               </p>
             </div>
             {badges.newlyUnlocked.length > 0 ? (
               <p className="text-sm text-[#22ff73]">
-                Newly unlocked: {badges.newlyUnlocked.join(', ')}
+                {t('badges.newlyUnlocked', { list: badges.newlyUnlocked.join(', ') })}
               </p>
             ) : null}
           </div>
@@ -196,7 +199,7 @@ export function BadgeWorkspace() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(badges.level.progress * 100)}
-            aria-label="Progress toward next quest level"
+            aria-label={t('badges.progressAria')}
           >
             <div
               className="h-full rounded bg-[#5865f2] transition-[width] duration-300"
@@ -207,22 +210,25 @@ export function BadgeWorkspace() {
       ) : null}
 
       <BadgeGrid
-        title="Quest levels"
-        subtitle="Awarded when your completed-quest count hits each milestone."
+        title={t('badges.sections.questLevelsTitle')}
+        subtitle={t('badges.sections.questLevelsSubtitle')}
+        newLabel={newLabel}
         badges={levelBadges}
         unlockedIds={unlockedIds}
       />
 
       <BadgeGrid
-        title="Nitro"
-        subtitle="Discord Nitro badge set for reference."
+        title={t('badges.sections.nitroTitle')}
+        subtitle={t('badges.sections.nitroSubtitle')}
+        newLabel={newLabel}
         badges={nitroBadges}
         unlockedIds={unlockedIds}
       />
 
       <BadgeGrid
-        title="Server Boost"
-        subtitle="Server Boosting badge set for reference."
+        title={t('badges.sections.boostTitle')}
+        subtitle={t('badges.sections.boostSubtitle')}
+        newLabel={newLabel}
         badges={boostBadges}
         unlockedIds={unlockedIds}
       />

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { formatQuestDuration, type NormalizedQuest } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 import { CheckGlyph } from '@/components/icons/nav-icons';
 import type { SimulatedQuestProgressEntry } from '@/lib/quest-simulated-progress';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
@@ -42,6 +43,7 @@ export function QuestCard({
   onCopyQuestId,
   onHideQuest,
 }: QuestCardProps) {
+  const { t } = useT('quests');
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
@@ -98,23 +100,23 @@ export function QuestCard({
       : displayedPercent / 100;
 
   const progressStatusLabel = isClaimed
-    ? 'Reward claimed'
+    ? t('card.rewardClaimed')
     : isCompleted
-      ? 'Completed'
+      ? t('card.completed')
       : isCompleting
-        ? 'Completing...'
+        ? t('card.completing')
         : isQueued
-          ? `Queued (${queuePosition})`
+          ? t('card.queued', { position: queuePosition })
           : quest.progressSeconds > 0
-            ? 'In progress'
-            : 'Enrolled';
+            ? t('card.inProgress')
+            : t('card.enrolled');
 
   const actionButtonLabel = isCompleting
-    ? 'Completing...'
+    ? t('card.completing')
     : isQueued
-      ? `Queued (${queuePosition})`
+      ? t('card.queued', { position: queuePosition })
       : isInProgress
-        ? 'Continue Quest'
+        ? t('card.continueQuest')
         : quest.primaryCtaLabel;
 
   return (
@@ -135,16 +137,13 @@ export function QuestCard({
           />
         </div>
 
-        <div
-          ref={menuContainerRef}
-          className="absolute top-3 right-3 z-20 flex items-center gap-1.5"
-        >
+        <div ref={menuContainerRef} className="absolute top-3 end-3 z-20 flex items-center gap-1.5">
           {quest.hasVideoPreview ? (
             <button
               type="button"
               onClick={() => onOpenPreview(quest)}
-              aria-label={`View ${quest.questName} details`}
-              title="Quest details"
+              aria-label={t('card.viewDetailsAria', { name: quest.questName })}
+              title={t('card.questDetailsTitle')}
               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white/95 backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/80 active:scale-95"
             >
               <PlayTriangleGlyph className="h-3.5 w-3.5 translate-x-[0.5px]" />
@@ -154,7 +153,7 @@ export function QuestCard({
           <button
             type="button"
             onClick={() => setMenuOpen((current) => !current)}
-            aria-label={`More options for ${quest.questName}`}
+            aria-label={t('card.moreOptionsAria', { name: quest.questName })}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white/95 backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/80 active:scale-95"
@@ -165,8 +164,8 @@ export function QuestCard({
           {menuOpen ? (
             <div
               role="menu"
-              aria-label={`${quest.questName} actions`}
-              className="du-popover-in absolute top-9 right-0 z-30 w-44 overflow-hidden rounded-[10px] bg-[#181920] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.65)]"
+              aria-label={t('card.actionsMenuAria', { name: quest.questName })}
+              className="du-popover-in absolute top-9 end-0 z-30 w-44 overflow-hidden rounded-[10px] bg-[#181920] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.65)]"
             >
               <button
                 type="button"
@@ -175,9 +174,9 @@ export function QuestCard({
                   setMenuOpen(false);
                   onOpenPreview(quest);
                 }}
-                className="flex w-full cursor-pointer items-center rounded-[6px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[#dbdee1] transition-colors hover:bg-[#5865f2] hover:text-white"
+                className="flex w-full cursor-pointer items-center rounded-[6px] px-2.5 py-2 text-start text-[12.5px] font-medium text-[#dbdee1] transition-colors hover:bg-[#5865f2] hover:text-white"
               >
-                Quest Details
+                {t('card.questDetails')}
               </button>
               <button
                 type="button"
@@ -186,9 +185,9 @@ export function QuestCard({
                   setMenuOpen(false);
                   onCopyQuestId(quest);
                 }}
-                className="flex w-full cursor-pointer items-center rounded-[6px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[#dbdee1] transition-colors hover:bg-[#5865f2] hover:text-white"
+                className="flex w-full cursor-pointer items-center rounded-[6px] px-2.5 py-2 text-start text-[12.5px] font-medium text-[#dbdee1] transition-colors hover:bg-[#5865f2] hover:text-white"
               >
-                Copy Quest ID
+                {t('card.copyQuestId')}
               </button>
               <div role="separator" className="my-1 h-px bg-white/[0.07]" />
               <button
@@ -198,9 +197,9 @@ export function QuestCard({
                   setMenuOpen(false);
                   onHideQuest(quest);
                 }}
-                className="flex w-full cursor-pointer items-center rounded-[6px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[#f27474] transition-colors hover:bg-[#da373c] hover:text-white"
+                className="flex w-full cursor-pointer items-center rounded-[6px] px-2.5 py-2 text-start text-[12.5px] font-medium text-[#f27474] transition-colors hover:bg-[#da373c] hover:text-white"
               >
-                Hide Quest
+                {t('card.hideQuest')}
               </button>
             </div>
           ) : null}
@@ -211,12 +210,14 @@ export function QuestCard({
 
           <div className="flex items-center justify-between gap-2 text-[12px] leading-tight">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 text-[#949ba4]">Promoted by</span>
+              <span className="shrink-0 text-[#949ba4]">{t('card.promotedBy')}</span>
               <VerifiedPartnerBadge className="h-[14px] w-[14px] shrink-0" />
               <span className="truncate font-medium text-[#f2f3f5]">{quest.sponsor}</span>
             </div>
 
-            <span className="shrink-0 text-[#949ba4] tabular-nums">Ends {quest.endsLabel}</span>
+            <span className="shrink-0 text-[#949ba4] tabular-nums">
+              {t('card.ends', { date: quest.endsLabel })}
+            </span>
           </div>
         </div>
       </div>
@@ -231,7 +232,7 @@ export function QuestCard({
 
           {quest.rewardCategory === 'orbs' ? (
             <h2 className="mt-1 flex items-center gap-1.5 text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#f2f3f5]">
-              <span>Claim</span>
+              <span>{t('card.claim')}</span>
               <DiscordOrbInlineGlyph className="h-[15px] w-[15px] shrink-0 text-[#f2f3f5]" />
               <span className="truncate">{quest.rewardName}</span>
             </h2>
@@ -267,21 +268,21 @@ export function QuestCard({
               ) : null}
               <span>{progressStatusLabel}</span>
             </span>
-            <span className="font-mono text-[#949ba4] tabular-nums">
+            <span dir="ltr" className="font-mono text-[#949ba4] tabular-nums">
               {formatQuestDuration(displayedProgressSeconds)} /{' '}
               {formatQuestDuration(quest.taskTargetSeconds)} · {displayedPercent}%
             </span>
           </div>
           <div
             role="progressbar"
-            aria-label={`${quest.questName} progress`}
+            aria-label={t('card.progressAria', { name: quest.questName })}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={displayedPercent}
             className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]"
           >
             <div
-              className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none rtl:origin-right ${
                 isDone ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
               }`}
               style={{ transform: `scaleX(${displayedProgressRatio})` }}
@@ -306,7 +307,7 @@ export function QuestCard({
             className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#23a55a]/20 px-3 text-[13px] font-medium text-[#46d984] transition-[background-color,transform] duration-150 hover:bg-[#23a55a]/30 active:scale-[0.98]"
           >
             <CheckGlyph className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{isClaimed ? 'Claimed' : 'Completed'}</span>
+            <span className="truncate">{isClaimed ? t('card.claimed') : t('card.completed')}</span>
           </button>
         ) : (
           <button
@@ -316,9 +317,9 @@ export function QuestCard({
             aria-busy={isCompleting}
             title={
               isQueued
-                ? `Queued (#${queuePosition}) in Complete All. Waiting for earlier quests and the 30-second cooldown.`
+                ? t('card.queuedTooltip', { position: queuePosition })
                 : isBatchActive && !isCompleting
-                  ? 'Disabled while Complete All is running.'
+                  ? t('card.batchDisabledTooltip')
                   : undefined
             }
             className={`du-btn du-btn-primary w-full gap-1.5 px-3 text-[13px] ${

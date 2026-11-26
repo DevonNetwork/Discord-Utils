@@ -1,10 +1,12 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import type {
+  AppLanguage,
   AuthMeResponse,
   AuthSessionSummary,
   AuthUser,
   LogoutResponse,
+  UpdateLanguagePreferenceResponse,
 } from '@discord-utils/shared';
 import { OAuthService } from '../oauth/oauth.service';
 import type { SessionDocument } from '../sessions/schemas/session.schema';
@@ -171,6 +173,18 @@ export class AuthService {
       authenticated: true,
       user: this.toAuthUser(syncedUser),
       session: this.toAuthSessionSummary(session),
+    };
+  }
+
+  async updatePreferredLanguage(
+    rawToken: string | undefined,
+    clientIp: string | null,
+    language: AppLanguage,
+  ): Promise<UpdateLanguagePreferenceResponse> {
+    const { user } = await this.resolveAuthenticatedContext(rawToken, clientIp);
+    const updatedUser = await this.usersService.updatePreferredLanguage(user._id, language);
+    return {
+      preferredLanguage: updatedUser?.preferredLanguage ?? language,
     };
   }
 
@@ -349,6 +363,7 @@ export class AuthService {
       avatarUrl: user.avatarUrl,
       banner: user.banner ?? null,
       accentColor: user.accentColor ?? null,
+      preferredLanguage: user.preferredLanguage ?? null,
       firstLoginAt: user.firstLoginAt.toISOString(),
       lastLoginAt: user.lastLoginAt.toISOString(),
     };

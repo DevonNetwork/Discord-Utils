@@ -16,6 +16,9 @@ describe('dashboard navigation helpers', () => {
     expect(isNavItemActive('/dashboard/snowflake', '/dashboard/snowflake')).toBe(true);
     expect(isNavItemActive('/dashboard/snowflake', '/dashboard/snowflake/details')).toBe(true);
     expect(isNavItemActive('/dashboard/timestamps', '/dashboard/snowflake')).toBe(false);
+    expect(isNavItemActive('/dashboard', '/ar/dashboard')).toBe(true);
+    expect(isNavItemActive('/dashboard/settings', '/ar/dashboard/settings')).toBe(true);
+    expect(isNavItemActive('/dashboard', '/ar/dashboard/settings')).toBe(false);
   });
 
   it('resolves section and page breadcrumbs for every route', () => {

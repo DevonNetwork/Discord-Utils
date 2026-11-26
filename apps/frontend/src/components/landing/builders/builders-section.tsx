@@ -2,61 +2,32 @@
 
 import { useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
 import { Key, Layer, Link21, TextBlock, type IconProps } from 'iconsax-reactjs';
+import { getLanguageDirection } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import { EmbedBuilderDemo } from '@/components/landing/builders/embed-builder-demo';
 import { MarkdownDemo } from '@/components/landing/builders/markdown-demo';
 import { PermissionsDemo } from '@/components/landing/builders/permissions-demo';
 import { WebhookDemo } from '@/components/landing/builders/webhook-demo';
 
 interface BuilderTab {
-  id: string;
-  label: string;
+  id: 'embeds' | 'permissions' | 'webhooks' | 'markdown';
   Icon: ComponentType<IconProps>;
-  title: string;
-  description: string;
   Demo: ComponentType;
 }
 
 const TABS: readonly BuilderTab[] = [
-  {
-    id: 'embeds',
-    label: 'Embed Builder',
-    Icon: Layer,
-    title: 'Embed Builder',
-    description:
-      'Compose rich Discord embeds visually and export clean, schema-validated JSON payloads. Switch between classic embeds and the new Components V2 containers.',
-    Demo: EmbedBuilderDemo,
-  },
-  {
-    id: 'permissions',
-    label: 'Permissions',
-    Icon: Key,
-    title: 'Permissions',
-    description:
-      'Calculate and inspect Discord role and bot permission bitfields with clear flag explanations. Paste a number to decode it, or click flags to build one.',
-    Demo: PermissionsDemo,
-  },
-  {
-    id: 'webhooks',
-    label: 'Webhooks',
-    Icon: Link21,
-    title: 'Webhooks',
-    description:
-      'Build, inspect, and test official Discord webhook payloads with structured validation, then send a test to your own channel.',
-    Demo: WebhookDemo,
-  },
-  {
-    id: 'markdown',
-    label: 'Markdown',
-    Icon: TextBlock,
-    title: 'Markdown',
-    description:
-      'Preview Discord formatting syntax, code blocks, spoilers, and headings before posting.',
-    Demo: MarkdownDemo,
-  },
+  { id: 'embeds', Icon: Layer, Demo: EmbedBuilderDemo },
+  { id: 'permissions', Icon: Key, Demo: PermissionsDemo },
+  { id: 'webhooks', Icon: Link21, Demo: WebhookDemo },
+  { id: 'markdown', Icon: TextBlock, Demo: MarkdownDemo },
 ];
 
 export function BuildersSection() {
-  const [activeId, setActiveId] = useState<string>(TABS[0]?.id ?? 'embeds');
+  const { t } = useT('landing');
+  const language = useAppLanguage();
+  const isRtl = getLanguageDirection(language) === 'rtl';
+  const [activeId, setActiveId] = useState<BuilderTab['id']>(TABS[0]?.id ?? 'embeds');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIndex = Math.max(
     0,
@@ -65,7 +36,8 @@ export function BuildersSection() {
   const active = TABS[activeIndex] ?? TABS[0];
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const rawStep = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const step = isRtl ? -rawStep : rawStep;
     if (!step) return;
     event.preventDefault();
     const nextIndex = (activeIndex + step + TABS.length) % TABS.length;
@@ -87,19 +59,20 @@ export function BuildersSection() {
       <div className="mx-auto max-w-2xl text-center">
         <h2
           id="builders-heading"
-          className="text-[clamp(2rem,4.5vw,3rem)] font-semibold leading-[1.1] tracking-[-0.035em]"
+          className="text-[clamp(2rem,4.5vw,3rem)] font-semibold leading-[1.12] tracking-[-0.035em]"
           style={{ textWrap: 'balance' }}
         >
-          Build for Discord, <span className="text-[#5865f2]">see it first</span>
+          {t('builders.headingBefore')}
+          <span className="text-[#5865f2]">{t('builders.headingHighlight')}</span>
         </h2>
         <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-white/55">
-          Every builder renders a real Discord chat preview as you type.
+          {t('builders.subtitle')}
         </p>
       </div>
 
       <div
         role="tablist"
-        aria-label="Builders"
+        aria-label={t('builders.tablistLabel')}
         onKeyDown={onKeyDown}
         className="mx-auto mt-12 flex w-fit max-w-full flex-wrap justify-center gap-1 rounded-xl bg-[#0d0e12] p-1"
       >
@@ -128,7 +101,7 @@ export function BuildersSection() {
                 color={selected ? '#5865f2' : 'currentColor'}
                 aria-hidden="true"
               />
-              {tab.label}
+              {t(`builders.tabs.${tab.id}.label`)}
             </button>
           );
         })}
@@ -143,9 +116,11 @@ export function BuildersSection() {
         <div className="mb-8 max-w-2xl">
           <h3 className="flex items-center gap-2 text-xl font-semibold tracking-[-0.02em]">
             <active.Icon size={22} variant="Bulk" color="#5865f2" aria-hidden="true" />
-            {active.title}
+            {t(`builders.tabs.${active.id}.title`)}
           </h3>
-          <p className="mt-2 text-sm leading-relaxed text-white/55">{active.description}</p>
+          <p className="mt-2 text-sm leading-relaxed text-white/55">
+            {t(`builders.tabs.${active.id}.description`)}
+          </p>
         </div>
         <Demo />
       </div>

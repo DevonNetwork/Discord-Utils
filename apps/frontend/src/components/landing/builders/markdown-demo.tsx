@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from 'next-i18next/client';
 import { ChatFrame, ChatMessage, useNow } from '@/components/landing/discord-chat';
 import { DiscordTextEditor } from '@/components/ui/discord-text-editor';
 import { DiscordMarkdown } from '@/components/landing/discord-markdown-view';
@@ -20,38 +21,39 @@ const SAMPLE = [
 ].join('\n');
 
 const SNIPPETS = [
-  { label: 'Bold', text: '**bold**' },
-  { label: 'Italic', text: '*italic*' },
-  { label: 'Underline', text: '__underline__' },
-  { label: 'Strike', text: '~~strike~~' },
-  { label: 'Spoiler', text: '||spoiler||' },
-  { label: 'Heading', text: '\n## Heading\n' },
-  { label: 'Subtext', text: '\n-# subtext\n' },
-  { label: 'Quote', text: '\n> quote\n' },
-  { label: 'Code block', text: '\n```\ncode\n```\n' },
-  { label: 'Timestamp', text: '<t:1795633200:R>' },
+  { key: 'bold', text: '**bold**' },
+  { key: 'italic', text: '*italic*' },
+  { key: 'underline', text: '__underline__' },
+  { key: 'strike', text: '~~strike~~' },
+  { key: 'spoiler', text: '||spoiler||' },
+  { key: 'heading', text: '\n## Heading\n' },
+  { key: 'subtext', text: '\n-# subtext\n' },
+  { key: 'quote', text: '\n> quote\n' },
+  { key: 'codeBlock', text: '\n```\ncode\n```\n' },
+  { key: 'timestamp', text: '<t:1795633200:R>' },
 ] as const;
 
 const CHEAT_SHEET = [
-  ['**text**', 'Bold'],
-  ['||text||', 'Spoiler, click to reveal'],
-  ['# / ## / ###', 'Headings at the start of a line'],
-  ['-# text', 'Small grey subtext'],
-  ['```lang', 'Code block with syntax label'],
-  ['[label](https://…)', 'Masked link'],
+  { syntax: '**text**', key: 'bold' },
+  { syntax: '||text||', key: 'spoiler' },
+  { syntax: '# / ## / ###', key: 'headings' },
+  { syntax: '-# text', key: 'subtext' },
+  { syntax: '```lang', key: 'codeBlock' },
+  { syntax: '[label](https://…)', key: 'maskedLink' },
 ] as const;
 
 export function MarkdownDemo() {
+  const { t } = useT('builders');
   const now = useNow();
   const [source, setSource] = useState(SAMPLE);
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
       <div className="space-y-4">
-        <Field id="markdown-source" label="Message" hint={`${source.length}/4096`}>
+        <Field id="markdown-source" label={t('markdown.message')} hint={`${source.length}/4096`}>
           <DiscordTextEditor
             id="markdown-source"
-            label="Message"
+            label={t('markdown.message')}
             rows={11}
             maxLength={4096}
             value={source}
@@ -59,25 +61,31 @@ export function MarkdownDemo() {
           />
         </Field>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Insert formatting">
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label={t('markdown.insertFormattingAria')}
+        >
           {SNIPPETS.map((snippet) => (
             <ToggleChip
-              key={snippet.label}
+              key={snippet.key}
               pressed={false}
               onClick={() => setSource((current) => `${current}${snippet.text}`)}
             >
-              + {snippet.label}
+              + {t(`markdown.snippets.${snippet.key}`)}
             </ToggleChip>
           ))}
         </div>
 
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 pt-2 text-xs">
-          {CHEAT_SHEET.map(([syntax, meaning]) => (
+          {CHEAT_SHEET.map(({ syntax, key }) => (
             <div key={syntax} className="contents">
               <dt>
-                <code className="font-mono text-[#aab1ff]">{syntax}</code>
+                <code dir="ltr" className="inline-block font-mono text-[#aab1ff]">
+                  {syntax}
+                </code>
               </dt>
-              <dd className="text-white/50">{meaning}</dd>
+              <dd className="text-white/50">{t(`markdown.cheatSheet.${key}`)}</dd>
             </div>
           ))}
         </dl>
@@ -88,7 +96,7 @@ export function MarkdownDemo() {
           {source.trim() ? (
             <DiscordMarkdown source={source} now={now} />
           ) : (
-            <p className="text-sm text-white/35">Start typing to see it here.</p>
+            <p className="text-sm text-white/35">{t('markdown.emptyPreview')}</p>
           )}
         </ChatMessage>
       </ChatFrame>

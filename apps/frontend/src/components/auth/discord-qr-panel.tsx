@@ -8,6 +8,7 @@ import type {
   RemoteAuthSessionResponse,
   RemoteAuthStatus,
 } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 import {
   ApiClientError,
   cancelAccountQrSession,
@@ -43,6 +44,7 @@ export function DiscordQrPanel({
   onSwitchToToken,
   onBusyChange,
 }: DiscordQrPanelProps) {
+  const { t } = useT(['dashboard', 'common']);
   const [attemptKey, setAttemptKey] = useState(0);
   const [session, setSession] = useState<RemoteAuthSessionResponse | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
@@ -54,6 +56,8 @@ export function DiscordQrPanel({
   const completedRef = useRef(false);
   const onConnectedRef = useRef(onConnected);
   const onBusyChangeRef = useRef(onBusyChange);
+  const startupFallbackError = t('qrPanel.startupFallbackError');
+  const lostConnectionError = t('qrPanel.lostConnectionError');
 
   useEffect(() => {
     onConnectedRef.current = onConnected;
@@ -132,10 +136,7 @@ export function DiscordQrPanel({
           return;
         }
         activeTerminalRef.current = true;
-        const message =
-          caught instanceof ApiClientError
-            ? caught.message
-            : 'Lost connection to the backend while waiting for QR login.';
+        const message = caught instanceof ApiClientError ? caught.message : lostConnectionError;
         setSession({
           sessionId,
           status: 'failed',
@@ -171,10 +172,7 @@ export function DiscordQrPanel({
         if (caught instanceof DOMException && caught.name === 'AbortError') {
           return;
         }
-        const message =
-          caught instanceof ApiClientError
-            ? caught.message
-            : 'Could not reach the backend to generate a Discord QR code. Try again.';
+        const message = caught instanceof ApiClientError ? caught.message : startupFallbackError;
         setStartupError(message);
       });
 
@@ -189,7 +187,7 @@ export function DiscordQrPanel({
       }
       cleanupActiveSession();
     };
-  }, [attemptKey]);
+  }, [attemptKey, lostConnectionError, startupFallbackError]);
 
   useEffect(() => {
     if (!session?.expiresAt || (session.status !== 'ready' && session.status !== 'scanned')) {
@@ -240,11 +238,11 @@ export function DiscordQrPanel({
       <div className="space-y-4 px-6 pb-6" aria-live="polite">
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl bg-[#f23f43]/10 p-4 text-left"
+          className="flex items-start gap-3 rounded-xl bg-[#f23f43]/10 p-4 text-start"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#fa777c]" aria-hidden="true" />
           <div className="space-y-1">
-            <p className="text-[13.5px] font-medium text-white">Could not generate QR code</p>
+            <p className="text-[13.5px] font-medium text-white">{t('qrPanel.couldNotGenerate')}</p>
             <p className="text-[12.5px] leading-relaxed text-[#f6b8bb]">{startupError}</p>
           </div>
         </div>
@@ -256,14 +254,14 @@ export function DiscordQrPanel({
             className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-[#5865f2] px-4 text-[13.5px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Try again</span>
+            <span>{t('actions.tryAgain', { ns: 'common' })}</span>
           </button>
           <button
             type="button"
             onClick={onSwitchToToken}
             className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
           >
-            Paste token instead
+            {t('qrPanel.pasteTokenInstead')}
           </button>
         </div>
       </div>
@@ -275,11 +273,9 @@ export function DiscordQrPanel({
       <div className="flex flex-col items-center px-6 pb-6 text-center" aria-live="polite">
         <div className="flex h-[204px] w-[204px] flex-col items-center justify-center gap-3 rounded-xl bg-[#111218]">
           <Loader2 className="h-6 w-6 animate-spin text-[#949cf7]" aria-hidden="true" />
-          <span className="font-mono text-[11.5px] text-[#80848e]">Connecting to Discord...</span>
+          <span className="font-mono text-[11.5px] text-[#80848e]">{t('qrPanel.connecting')}</span>
         </div>
-        <p className="mt-4 text-[12.5px] text-[#80848e]">
-          Setting up a secure Remote Auth session for your QR code.
-        </p>
+        <p className="mt-4 text-[12.5px] text-[#80848e]">{t('qrPanel.settingUp')}</p>
       </div>
     );
   }
@@ -293,13 +289,14 @@ export function DiscordQrPanel({
         <div className="mt-3.5 flex items-center gap-2">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#22ff73]" aria-hidden="true" />
           <span className="font-mono text-[11.5px] text-[#b5bac1]">
-            {remainingMs !== null ? `Expires in ${formatCountdown(remainingMs)}` : 'Ready to scan'}
+            {remainingMs !== null
+              ? t('qrPanel.expiresIn', { time: formatCountdown(remainingMs) })
+              : t('qrPanel.readyToScan')}
           </span>
         </div>
 
         <p className="mt-2.5 max-w-[320px] text-[12.5px] leading-relaxed text-[#b5bac1]">
-          Open Discord on your phone, scan this QR code, or tap the link below on mobile to approve
-          login.
+          {t('qrPanel.scanInstructions')}
         </p>
 
         <div className="mt-4 flex w-full items-center justify-center gap-2">
@@ -309,8 +306,8 @@ export function DiscordQrPanel({
             rel="noopener noreferrer"
             className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#5865f2] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98]"
           >
-            <span>Open Discord link</span>
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('qrPanel.openDiscordLink')}</span>
+            <ExternalLink className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
           </a>
 
           <button
@@ -321,20 +318,19 @@ export function DiscordQrPanel({
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-[#22ff73]" aria-hidden="true" />
-                <span>Copied</span>
+                <span>{t('actions.copied', { ns: 'common' })}</span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Copy link</span>
+                <span>{t('qrPanel.copyLink')}</span>
               </>
             )}
           </button>
         </div>
 
         <p className="mt-3.5 text-[11.5px] leading-relaxed text-[#80848e]">
-          Once confirmed, the backend verifies and encrypts your token at rest without exposing it
-          to your browser.
+          {t('qrPanel.securityNote')}
         </p>
       </div>
     );
@@ -348,7 +344,7 @@ export function DiscordQrPanel({
           {scannedUser ? (
             <Image
               src={scannedUser.avatarUrl}
-              alt={`${scannedUser.username} Discord avatar`}
+              alt={t('qrPanel.avatarAlt', { username: scannedUser.username })}
               width={64}
               height={64}
               unoptimized
@@ -361,16 +357,19 @@ export function DiscordQrPanel({
           )}
 
           <p className="mt-3.5 text-[15px] font-semibold text-white">
-            {scannedUser ? `Check your phone, @${scannedUser.username}` : 'QR code scanned'}
+            {scannedUser
+              ? t('qrPanel.checkPhone', { username: scannedUser.username })
+              : t('qrPanel.qrScanned')}
           </p>
           <p className="mt-1.5 max-w-[300px] text-[13px] leading-relaxed text-[#b5bac1]">
-            Tap <span className="font-medium text-white">Yes, log me in</span> in your Discord
-            mobile app to connect this account.
+            {t('qrPanel.approvePromptBefore')}
+            <span className="font-medium text-white">{t('qrPanel.approvePromptBold')}</span>
+            {t('qrPanel.approvePromptAfter')}
           </p>
 
           {remainingMs !== null ? (
             <p className="mt-3 font-mono text-[11.5px] text-[#80848e]">
-              Waiting for approval ({formatCountdown(remainingMs)})
+              {t('qrPanel.waitingApproval', { time: formatCountdown(remainingMs) })}
             </p>
           ) : null}
         </div>
@@ -380,7 +379,7 @@ export function DiscordQrPanel({
           onClick={handleRetry}
           className="mt-4 cursor-pointer text-[12.5px] font-medium text-[#949cf7] transition-colors hover:text-white hover:underline"
         >
-          Start over with a new QR code
+          {t('qrPanel.startOver')}
         </button>
       </div>
     );
@@ -392,11 +391,9 @@ export function DiscordQrPanel({
         <div className="flex w-full flex-col items-center rounded-xl bg-[#111218] px-5 py-8">
           <Loader2 className="h-7 w-7 animate-spin text-[#949cf7]" aria-hidden="true" />
           <p className="mt-3.5 text-[14.5px] font-medium text-white">
-            Connecting your Discord account...
+            {t('qrPanel.connectingAccount')}
           </p>
-          <p className="mt-1 text-[12.5px] text-[#80848e]">
-            Verifying profile and encrypting credentials on the backend.
-          </p>
+          <p className="mt-1 text-[12.5px] text-[#80848e]">{t('qrPanel.verifyingProfile')}</p>
         </div>
       </div>
     );
@@ -409,11 +406,13 @@ export function DiscordQrPanel({
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#22ff73]/15 text-[#22ff73]">
             <Check className="h-5 w-5" aria-hidden="true" />
           </span>
-          <p className="mt-3 text-[15px] font-semibold text-white">Account connected</p>
+          <p className="mt-3 text-[15px] font-semibold text-white">
+            {t('qrPanel.accountConnected')}
+          </p>
           <p className="mt-1 text-[12.5px] text-[#b5bac1]">
             {session.accountResult
-              ? `Switched active account to ${session.accountResult.account.displayName}.`
-              : 'Your Discord account is now linked.'}
+              ? t('qrPanel.switchedActive', { name: session.accountResult.account.displayName })
+              : t('qrPanel.accountLinked')}
           </p>
         </div>
       </div>
@@ -426,7 +425,7 @@ export function DiscordQrPanel({
     <div className="space-y-4 px-6 pb-6" aria-live="polite">
       <div
         role="alert"
-        className={`flex items-start gap-3 rounded-xl p-4 text-left ${
+        className={`flex items-start gap-3 rounded-xl p-4 text-start ${
           isExpiredOrCancelled ? 'bg-[#111218]' : 'bg-[#f23f43]/10'
         }`}
       >
@@ -439,17 +438,17 @@ export function DiscordQrPanel({
         <div className="space-y-1">
           <p className="text-[13.5px] font-medium text-white">
             {session.status === 'expired'
-              ? 'QR code expired'
+              ? t('qrPanel.expiredTitle')
               : session.status === 'cancelled'
-                ? 'Login cancelled'
-                : 'QR login could not finish'}
+                ? t('qrPanel.cancelledTitle')
+                : t('qrPanel.failedTitle')}
           </p>
           <p
             className={`text-[12.5px] leading-relaxed ${
               isExpiredOrCancelled ? 'text-[#b5bac1]' : 'text-[#f6b8bb]'
             }`}
           >
-            {session.errorMessage ?? 'Generate a new QR code to try again.'}
+            {session.errorMessage ?? t('qrPanel.generateFallback')}
           </p>
         </div>
       </div>
@@ -461,14 +460,14 @@ export function DiscordQrPanel({
           className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-[#5865f2] px-4 text-[13.5px] font-medium text-white transition-colors hover:bg-[#4752c4] active:scale-[0.98]"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Generate new QR code</span>
+          <span>{t('qrPanel.generateNew')}</span>
         </button>
         <button
           type="button"
           onClick={onSwitchToToken}
           className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
         >
-          Paste token
+          {t('qrPanel.pasteToken')}
         </button>
       </div>
     </div>

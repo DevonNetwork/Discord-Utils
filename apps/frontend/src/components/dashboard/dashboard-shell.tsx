@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
-import Link from 'next/link';
+import { useT } from 'next-i18next/client';
+import { LocalizedLink } from '@/components/i18n/localized-link';
 import { MenuLinesGlyph, SidebarPanelGlyph } from '@/components/icons/nav-icons';
 import { AddAccountModal } from './add-account-modal';
 import { DashboardAuthProvider, useDashboardSessionLoader } from './dashboard-auth-context';
@@ -20,6 +21,7 @@ interface DashboardShellProps {
 }
 
 export function DashboardShell({ children }: DashboardShellProps) {
+  const { t } = useT('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [dragSidebarWidth, setDragSidebarWidth] = useState<number | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -44,8 +46,16 @@ export function DashboardShell({ children }: DashboardShellProps) {
     setDragSidebarWidth(null);
   }, []);
 
-  const { state, retry, refreshProfile, logout, isLoggingOut, logoutError, clearLogoutError } =
-    useDashboardSessionLoader();
+  const {
+    state,
+    retry,
+    refreshProfile,
+    updatePreferredLanguageInState,
+    logout,
+    isLoggingOut,
+    logoutError,
+    clearLogoutError,
+  } = useDashboardSessionLoader();
 
   if (state.status === 'loading') {
     return <DashboardLoadingSkeleton />;
@@ -63,6 +73,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
       logout={logout}
       clearLogoutError={clearLogoutError}
       refreshProfile={refreshProfile}
+      updatePreferredLanguageInState={updatePreferredLanguageInState}
     >
       <div className="flex min-h-dvh bg-[#16171d] text-white">
         <SidebarNav
@@ -86,7 +97,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
-                aria-label="Open navigation menu"
+                aria-label={t('shell.openNav')}
                 className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#1c1d25] text-[#c5c0d2] transition-colors hover:bg-[#252630] hover:text-white active:scale-[0.97] lg:hidden"
               >
                 <MenuLinesGlyph className="h-[18px] w-[18px]" />
@@ -97,15 +108,15 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 onClick={() => setSidebarCollapsed(false)}
                 tabIndex={sidebarCollapsed ? 0 : -1}
                 aria-hidden={!sidebarCollapsed}
-                aria-label="Expand sidebar"
-                title="Expand sidebar"
+                aria-label={t('shell.expandSidebar')}
+                title={t('shell.expandSidebar')}
                 className={`hidden h-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-[#1c1d25] text-[#a59fb2] transition-[width,opacity,transform,margin,background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#252630] hover:text-white active:scale-[0.97] motion-reduce:transition-none lg:flex ${
                   sidebarCollapsed
-                    ? 'mr-0.5 w-8 scale-100 opacity-100'
-                    : 'pointer-events-none -mr-2.5 w-0 scale-90 opacity-0'
+                    ? 'me-0.5 w-8 scale-100 opacity-100'
+                    : 'pointer-events-none -me-2.5 w-0 scale-90 opacity-0'
                 }`}
               >
-                <SidebarPanelGlyph className="h-[17px] w-[17px] shrink-0" />
+                <SidebarPanelGlyph className="h-[17px] w-[17px] shrink-0 rtl:scale-x-[-1]" />
               </button>
             </div>
           </header>
@@ -121,10 +132,12 @@ export function DashboardShell({ children }: DashboardShellProps) {
 }
 
 function DashboardLoadingSkeleton() {
+  const { t } = useT('dashboard');
+
   return (
     <div
       aria-busy="true"
-      aria-label="Loading workspace"
+      aria-label={t('shell.loadingWorkspace')}
       className="flex min-h-dvh bg-[#16171d] text-white"
     >
       <div className="hidden h-dvh w-[328px] shrink-0 flex-col justify-between bg-[#121318] p-4 lg:flex">
@@ -173,29 +186,31 @@ interface DashboardSessionErrorProps {
 }
 
 function DashboardSessionError({ message, onRetry }: DashboardSessionErrorProps) {
+  const { t } = useT(['dashboard', 'common']);
+
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[#16171d] px-6 py-16 text-white">
       <div className="w-full max-w-md space-y-5 rounded-xl bg-[#121318] p-6">
         <div className="space-y-2">
           <p className="font-mono text-xs uppercase tracking-[0.08em] text-[#867e8e]">
-            SESSION CHECK
+            {t('shell.sessionCheck')}
           </p>
           <h1 className="text-xl font-medium tracking-[-0.02em] text-white">
-            Unable to load your dashboard
+            {t('shell.unableToLoad')}
           </h1>
           <p className="text-sm leading-relaxed text-[#867e8e]">{message}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={onRetry} className="du-outline-button text-sm">
-            Try again
+            {t('actions.tryAgain', { ns: 'common' })}
           </button>
-          <Link
+          <LocalizedLink
             href="/login"
             className="rounded-lg px-3 py-2 text-sm text-[#867e8e] transition-colors hover:text-white"
           >
-            Back to sign in
-          </Link>
+            {t('shell.backToSignIn')}
+          </LocalizedLink>
         </div>
       </div>
     </div>

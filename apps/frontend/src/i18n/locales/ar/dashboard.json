@@ -1,0 +1,338 @@
+{
+  "meta": {
+    "dashboardTitle": "لوحة التحكم",
+    "dashboardDescription": "مساحة العمل الخاصة بك في Discord-Utils.",
+    "overviewTitle": "نظرة عامة",
+    "overviewDescription": "نظرة عامة على مساحة العمل والوصول السريع إلى أدوات Discord-Utils.",
+    "questsTitle": "المهام",
+    "questsDescription": "تصفّح مهام Discord المتاحة وعاين المكافآت وتابع تقدمك.",
+    "snowflakeTitle": "معرّف Snowflake",
+    "snowflakeDescription": "فك تشفير أي معرّف Discord بحجم 64 بت إلى الطابع الزمني وحقول البت.",
+    "timestampsTitle": "الطوابع الزمنية",
+    "timestampsDescription": "أنشئ رموز الطوابع الزمنية الديناميكية لـ Discord لأي تاريخ ووقت.",
+    "embedBuilderTitle": "منشئ Embed",
+    "embedBuilderDescription": "صمّم بطاقات Embed ورسائل Components V2 مع معاينة حية لـ Discord.",
+    "permissionsTitle": "الصلاحيات",
+    "permissionsDescription": "احسب وافحص حقول بت صلاحيات الرتب والبوتات في Discord مع شرح واضح.",
+    "badgesTitle": "الشارات",
+    "badgesDescription": "تتبع شارات مستويات المهام المحفوظة لحسابك المرتبط، إلى جانب مرجع شارات Nitro وBoost.",
+    "webhooksTitle": "Webhooks",
+    "webhooksDescription": "أنشئ وافحص واختبر حمولات Discord Webhook الرسمية مع تحقق منظم.",
+    "markdownTitle": "Markdown",
+    "markdownDescription": "عاين تنسيقات Discord وكتل الأكواد والنصوص المخفية والعناوين قبل النشر.",
+    "settingsTitle": "الإعدادات",
+    "settingsDescription": "راجع ملفك المرتبط في Discord وصورة 4K PNG واللغة وإعدادات الجلسة النشطة."
+  },
+  "groups": {
+    "workspace": "مساحة العمل",
+    "utilities": "الأدوات",
+    "developer": "المطورون",
+    "account": "الحساب"
+  },
+  "navItems": {
+    "overview": {
+      "label": "نظرة عامة",
+      "summary": "هوية الحساب وحالة الجلسة النشطة والوصول السريع إلى أدوات Discord."
+    },
+    "quests": {
+      "label": "المهام",
+      "summary": "تصفّح مهام Discord المتاحة وعاين المكافآت وتابع التقدم."
+    },
+    "snowflake": {
+      "label": "معرّف Snowflake",
+      "summary": "فك تشفير أي معرّف Discord بحجم 64 بت إلى وقت الإنشاء الدقيق والعامل والعملية وحقول البت."
+    },
+    "timestamps": {
+      "label": "الطوابع الزمنية",
+      "summary": "أنشئ رموز طوابع زمنية ديناميكية لـ Discord تتكيف تلقائيًا مع المنطقة الزمنية لكل عضو."
+    },
+    "embed-builder": {
+      "label": "منشئ Embed",
+      "summary": "صمّم بطاقات Discord الغنية بصريًا وصدّر حمولات JSON نظيفة ومتحققًا من صحتها."
+    },
+    "permissions": {
+      "label": "الصلاحيات",
+      "summary": "احسب وافحص حقول البت لصلاحيات الرتب والبوتات مع شرح واضح لكل صلاحية."
+    },
+    "badge": {
+      "label": "الشارات",
+      "summary": "تتبع شارات مستويات المهام المحفوظة في قاعدة البيانات، مع مراجع Nitro وBoost."
+    },
+    "webhooks": {
+      "label": "Webhooks",
+      "summary": "أنشئ وافحص واختبر حمولات Discord Webhook الرسمية مع تحقق منظم."
+    },
+    "markdown": {
+      "label": "Markdown",
+      "summary": "عاين تنسيقات Discord وكتل الأكواد والنصوص المخفية والعناوين قبل النشر."
+    },
+    "settings": {
+      "label": "الإعدادات",
+      "summary": "راجع ملفك في Discord وصورة 4K PNG وإعدادات اللغة وبيانات الجلسة الحالية."
+    }
+  },
+  "shell": {
+    "openNav": "فتح قائمة التنقل",
+    "closeNav": "إغلاق قائمة التنقل",
+    "dismissNav": "إخفاء قائمة التنقل",
+    "navMenu": "قائمة التنقل",
+    "expandSidebar": "توسيع الشريط الجانبي",
+    "collapseSidebar": "طيّ الشريط الجانبي",
+    "primarySidebar": "الشريط الجانبي الرئيسي",
+    "workspaceNavigation": "التنقل في مساحة العمل",
+    "resizeSidebar": "تغيير عرض الشريط الجانبي",
+    "resizeSidebarHint": "اسحب لتغيير عرض الشريط الجانبي · انقر مرتين لإعادة الضبط",
+    "expandGroup": "توسيع {{label}}",
+    "collapseGroup": "طيّ {{label}}",
+    "loadingWorkspace": "جارٍ تحميل مساحة العمل",
+    "sessionCheck": "التحقق من الجلسة",
+    "unableToLoad": "تعذّر تحميل لوحة التحكم",
+    "backendUnreachable": "تعذّر الاتصال بخدمة الخادم للتحقق من جلستك. تأكد من تشغيل خادم API ثم حاول مجددًا.",
+    "logoutFailed": "تعذّر إكمال تسجيل الخروج. يرجى المحاولة مجددًا.",
+    "backToSignIn": "العودة لتسجيل الدخول"
+  },
+  "profileMenu": {
+    "accountMenu": "قائمة الحساب",
+    "openAccountMenu": "فتح قائمة الحساب",
+    "collapsedAccountMenu": "قائمة حساب {{summary}}",
+    "signedInAs": "مسجّل الدخول باسم @{{username}}",
+    "signedInOnWebAs": "مسجّل الدخول على الموقع باسم @{{username}}",
+    "tokenActive": "التوكن نشط",
+    "websiteSession": "جلسة الموقع",
+    "webSessionSuffix": " · جلسة الموقع",
+    "switchAccounts": "تبديل الحسابات",
+    "copyUserId": "نسخ معرّف المستخدم",
+    "copiedUserId": "تم نسخ المعرّف",
+    "addAccount": "إضافة حساب",
+    "logOut": "تسجيل الخروج",
+    "loggingOut": "جارٍ تسجيل الخروج...",
+    "backToProfile": "العودة لقائمة الحساب",
+    "removeSavedToken": "إزالة التوكن المحفوظ",
+    "removeSavedTokenAria": "إزالة التوكن المحفوظ لحساب {{name}}",
+    "removeAccount": "إزالة الحساب",
+    "removeAccountAria": "إزالة {{name}}",
+    "errors": {
+      "copyUserId": "تعذّر نسخ معرّف المستخدم إلى الحافظة.",
+      "switchMain": "تعذّر العودة إلى حسابك الرئيسي الآن. حاول مجددًا.",
+      "switchAccount": "تعذّر تبديل الحساب الآن. حاول مجددًا.",
+      "removeAccount": "تعذّر إزالة ذلك الحساب. حاول مجددًا."
+    }
+  },
+  "addAccountModal": {
+    "closeDialog": "إغلاق نافذة إضافة الحساب",
+    "title": "إضافة حساب",
+    "description": "اربط حساب Discord للتبديل بين الملفات الشخصية وتحميل المهام الحية.",
+    "methodLabel": "طريقة ربط الحساب",
+    "pasteTokenTab": "لصق التوكن",
+    "scanQrTab": "مسح رمز QR",
+    "tokenLabel": "توكن الحساب",
+    "show": "إظهار",
+    "hide": "إخفاء",
+    "tokenPlaceholder": "الصق توكن Discord الخاص بك",
+    "invalidToken": "أدخل توكن حساب Discord صالحًا.",
+    "verifyBrowserError": "تعذّر التحقق من التوكن مباشرة من متصفحك. حاول مجددًا.",
+    "localModeNote": "يتم التحقق من التوكن مباشرةً من متصفحك عبر عنوان IP الخاص بك، وتشفيره على الخادم، والاحتفاظ به في ذاكرة المتصفح المؤقتة فقط.",
+    "serverModeNote": "يتم التحقق من التوكن مباشرةً من متصفحك عبر عنوان IP الخاص بك، وتشفيره على الخادم دون حفظه في متصفحك أبدًا.",
+    "verifying": "جارٍ التحقق...",
+    "submit": "إضافة الحساب"
+  },
+  "qrPanel": {
+    "couldNotGenerate": "تعذّر إنشاء رمز QR",
+    "startupFallbackError": "تعذّر الوصول إلى الخادم لإنشاء رمز QR لـ Discord. حاول مجددًا.",
+    "lostConnectionError": "انقطع الاتصال بالخادم أثناء انتظار تسجيل الدخول عبر QR.",
+    "pasteTokenInstead": "لصق التوكن بدلًا من ذلك",
+    "pasteToken": "لصق التوكن",
+    "connecting": "جارٍ الاتصال بـ Discord...",
+    "settingUp": "جارٍ إعداد جلسة مصادقة عن بُعد آمنة لرمز QR الخاص بك.",
+    "expiresIn": "تنتهي خلال {{time}}",
+    "readyToScan": "جاهز للمسح",
+    "scanInstructions": "افتح Discord على هاتفك وامسح رمز QR هذا، أو اضغط على الرابط أدناه من الهاتف للموافقة على تسجيل الدخول.",
+    "openDiscordLink": "فتح رابط Discord",
+    "copyLink": "نسخ الرابط",
+    "securityNote": "بمجرد التأكيد، يتحقق الخادم من التوكن ويشفّره في قاعدة البيانات دون كشفه لمتصفحك.",
+    "avatarAlt": "صورة حساب {{username}} في Discord",
+    "checkPhone": "تحقّق من هاتفك يا @{{username}}",
+    "qrScanned": "تم مسح رمز QR",
+    "approvePromptBefore": "اضغط على ",
+    "approvePromptBold": "نعم، سجّل دخولي",
+    "approvePromptAfter": " في تطبيق Discord على هاتفك لربط هذا الحساب.",
+    "waitingApproval": "بانتظار الموافقة ({{time}})",
+    "startOver": "البدء من جديد برمز QR جديد",
+    "connectingAccount": "جارٍ ربط حساب Discord الخاص بك...",
+    "verifyingProfile": "جارٍ التحقق من الملف الشخصي وتشفير البيانات على الخادم.",
+    "accountConnected": "تم ربط الحساب",
+    "switchedActive": "تم التبديل إلى الحساب النشط {{name}}.",
+    "accountLinked": "أصبح حسابك في Discord مرتبطًا الآن.",
+    "expiredTitle": "انتهت صلاحية رمز QR",
+    "cancelledTitle": "تم إلغاء تسجيل الدخول",
+    "failedTitle": "تعذّر إكمال تسجيل الدخول عبر QR",
+    "generateFallback": "أنشئ رمز QR جديدًا للمحاولة مجددًا.",
+    "generateNew": "إنشاء رمز QR جديد"
+  },
+  "overview": {
+    "heading": "نظرة عامة",
+    "discordProfileAria": "ملف Discord الشخصي",
+    "bannerAlt": "غلاف ملف {{name}} في Discord",
+    "memberSince": "عضو منذ",
+    "discordId": "معرّف Discord",
+    "copyDiscordId": "نسخ معرّف Discord",
+    "latestQuests": "أحدث المهام",
+    "latestLiveSubtitle": "أحدث المهام المتاحة على حسابك النشط.",
+    "latestSampleSubtitle": "مهام تجريبية. اربط حسابًا لعرض مهامك الخاصة.",
+    "viewAll": "عرض الكل",
+    "noActiveQuests": "لا توجد مهام نشطة حاليًا. تحقق مرة أخرى قريبًا."
+  },
+  "accountLevel": {
+    "badgeAlt": "شارة المستوى {{level}}",
+    "levelLabel": "المستوى {{level}} · {{name}}",
+    "questsCompleted_zero": "لم تُكمل أي مهمة بعد",
+    "questsCompleted_one": "تم إكمال مهمة واحدة",
+    "questsCompleted_two": "تم إكمال مهمتين",
+    "questsCompleted_few": "تم إكمال {{count}} مهام",
+    "questsCompleted_many": "تم إكمال {{count}} مهمة",
+    "questsCompleted_other": "تم إكمال {{count}} مهمة",
+    "maxReached": "لقد وصلت إلى أعلى مستوى. شعلتك في أقصى قوتها.",
+    "remainingToNext": "تبقّت {{remaining}} للوصول إلى المستوى {{nextLevel}}. كل مهمة مكتملة تزيد قوة الشعلة.",
+    "progressAria": "التقدم نحو المستوى {{level}}",
+    "levelBadgesAria": "شارات المستويات",
+    "badgeTooltip": "المستوى {{level}} · {{name}} · {{threshold}} مهمة",
+    "names": {
+      "1": "الشرارة",
+      "2": "الاشتعال",
+      "3": "اللهب",
+      "4": "الجحيم",
+      "5": "نار النجوم",
+      "6": "المستعر الأعظم"
+    }
+  },
+  "badges": {
+    "heading": "الشارات",
+    "subtitle": "تُفتح شارات المستويات تلقائيًا كلما أكملت مهام Discord. وتبقى مجموعتا Nitro وServer Boost متاحتين كمرجع.",
+    "connectPrompt": "اربط حساب Discord لتتبع المهام المكتملة وفتح شارات المستويات.",
+    "loading": "جارٍ تحميل تقدم الشارات…",
+    "loadError": "تعذّر تحميل تقدم الشارات. حاول مرة أخرى بعد لحظات.",
+    "questLevelEyebrow": "مستوى المهام",
+    "levelTitle": "المستوى {{level}}",
+    "completedCount_zero": "0 مهام مكتملة",
+    "completedCount_one": "مهمة واحدة مكتملة",
+    "completedCount_two": "مهمتان مكتملتان",
+    "completedCount_few": "{{count}} مهام مكتملة",
+    "completedCount_many": "{{count}} مهمة مكتملة",
+    "completedCount_other": "{{count}} مهمة مكتملة",
+    "maxLevelSuffix": " · المستوى الأقصى",
+    "remainingSuffix": " · تبقّى {{remaining}} للمستوى التالي",
+    "newlyUnlocked": "تم فتح شارات جديدة: {{list}}",
+    "progressAria": "التقدم نحو مستوى المهام التالي",
+    "sections": {
+      "questLevelsTitle": "مستويات المهام",
+      "questLevelsSubtitle": "تُمنح عند وصول عدد مهامك المكتملة إلى كل مرحلة.",
+      "nitroTitle": "Nitro",
+      "nitroSubtitle": "مجموعة شارات Discord Nitro كمرجع.",
+      "boostTitle": "تعزيز السيرفر",
+      "boostSubtitle": "مجموعة شارات تعزيز السيرفر كمرجع."
+    }
+  },
+  "snowflake": {
+    "heading": "فاحص معرّف Snowflake",
+    "subtitle": "فك تشفير أي معرّف مستخدم أو سيرفر أو قناة أو رسالة بحجم 64 بت إلى الطابع الزمني وحقول البت الداخلية.",
+    "inputLabel": "معرّف Discord Snowflake",
+    "useMyId": "استخدام معرّفي",
+    "exampleId": "معرّف تجريبي",
+    "placeholder": "الصق معرّف Discord من 17 إلى 20 رقمًا",
+    "invalidError": "أدخل معرّف Discord Snowflake صالحًا يتكون من 17 إلى 20 رقمًا.",
+    "decodedFieldsAria": "حقول Snowflake المفككة",
+    "workerId": "معرّف العامل الداخلي",
+    "processId": "معرّف العملية الداخلي",
+    "increment": "التسلسل",
+    "createdAtUtc": "تاريخ الإنشاء (UTC)",
+    "isoTimestamp": "طابع ISO 8601 الزمني",
+    "discordTag": "وسم التوقيت في Discord",
+    "unixMs": "ملي ثانية Unix",
+    "binary64": "التمثيل الثنائي 64-بت"
+  },
+  "timestamps": {
+    "heading": "منشئ الطوابع الزمنية",
+    "subtitle": "اختر أي تاريخ ووقت لتوليد صيغ طوابع زمنية ديناميكية في Discord تتكيف تلقائيًا مع المنطقة الزمنية المحلية لكل قارئ.",
+    "inputLabel": "التاريخ والوقت المحلي",
+    "invalidError": "اختر تاريخًا ووقتًا صالحين لتوليد صيغ الطوابع الزمنية.",
+    "tableAria": "صيغ الطوابع الزمنية المولّدة لـ Discord",
+    "offsets": {
+      "now": "الآن",
+      "oneHour": "+1 ساعة",
+      "oneDay": "+1 يوم",
+      "oneWeek": "+1 أسبوع"
+    },
+    "columns": {
+      "style": "النمط",
+      "preview": "المعاينة",
+      "syntax": "الصيغة",
+      "action": "إجراء"
+    },
+    "styles": {
+      "t": "وقت قصير",
+      "T": "وقت طويل",
+      "d": "تاريخ قصير",
+      "D": "تاريخ طويل",
+      "f": "التاريخ والوقت",
+      "F": "التاريخ والوقت الكامل",
+      "R": "نسبي"
+    }
+  },
+  "toolPages": {
+    "embedBuilderHeading": "منشئ Embed",
+    "embedBuilderSubtitle": "صمّم بطاقات Embed الكلاسيكية أو Components V2 مع لون مميز وإيموجي ورفع وسائط وبطاقات رد متداخلة. عاين مباشرة وانسخ JSON صالحًا.",
+    "markdownHeading": "Markdown",
+    "markdownSubtitle": "عاين تنسيقات Discord وكتل الأكواد والنصوص المخفية والعناوين قبل النشر. استخدم شريط الأدوات للخط العريض والمائل والتسطير والشطب والمعاينة والإيموجي.",
+    "permissionsHeading": "الصلاحيات",
+    "permissionsSubtitle": "احسب وافحص حقول البت لصلاحيات الرتب والبوتات مع شرح واضح لكل صلاحية. الصق رقمًا لفك تشفيره أو اختر الصلاحيات لبناء رقم جديد.",
+    "webhooksHeading": "Webhooks",
+    "webhooksSubtitle": "أنشئ وافحص واختبر حمولات Discord Webhook الرسمية مع تحقق منظم، ثم أرسل اختبارًا إلى قناتك مباشرة."
+  },
+  "plannedTool": {
+    "heading": "قيد الإعداد لمساحة العمل هذه",
+    "body": "تم حجز {{label}} في قائمة التنقل الجانبية وستعتمد صيغ Discord الرسمية وقواعد التحقق الخاصة بها. في الأثناء، يمكنك استخدام الأدوات الجاهزة أدناه.",
+    "openSnowflake": "افتح معرّف Snowflake",
+    "openTimestamps": "افتح الطوابع الزمنية"
+  },
+  "settings": {
+    "heading": "الإعدادات",
+    "subtitle": "أدِر ملفك المرتبط في Discord، ولغة الواجهة، ووضع تنفيذ المهام، وجلسة مساحة العمل النشطة.",
+    "avatarMetaCustom": "صورة رمزية 4K PNG (4096 × 4096)",
+    "avatarMetaDefault": "صورة رمزية 4K PNG (صورة Discord الافتراضية)",
+    "open4kPng": "فتح 4K PNG",
+    "discordId": "معرّف Discord",
+    "accountCreated": "تاريخ إنشاء حساب Discord",
+    "firstSignIn": "أول تسجيل دخول",
+    "sessionExpires": "انتهاء صلاحية الجلسة",
+    "language": {
+      "heading": "اللغة",
+      "description": "اختر لغة واجهة Discord Utils. يتم حفظ اختيارك في حسابك وتذكّره في كل زيارة للموقع.",
+      "activeBadge": "{{name}} ({{dir}})",
+      "englishDescription": "اللغة الافتراضية للواجهة · اتجاه من اليسار إلى اليمين",
+      "arabicDescription": "واجهة عربية كاملة · اتجاه من اليمين إلى اليسار",
+      "saving": "جارٍ حفظ التفضيل...",
+      "savedHint": "متزامن مع متصفحك وملف حسابك.",
+      "active": "نشطة"
+    },
+    "localMode": {
+      "heading": "الوضع المحلي",
+      "enabledBadge": "مفعّل (IP المتصفح)",
+      "offBadge": "متوقف (وضع الخادم)",
+      "description": "مفعّل افتراضيًا. يرسل فحوصات التوكن وجلب المهام والتسجيل وتقدم الفيديو مباشرة من متصفحك باستخدام عنوان IP الخاص بك لتظهر المهام المخصصة لمنطقتك. تُمرَّر نبضات مهام اللعب فقط عبر وسيط بترويسات سطح المكتب لأن المتصفحات لا تستطيع تعيين User-Agent لسطح المكتب.",
+      "disableSr": "تعطيل الوضع المحلي",
+      "enableSr": "تفعيل الوضع المحلي",
+      "whereRequestsRun": "مكان تنفيذ طلبات Discord",
+      "whereLocal": "مباشرةً من علامة التبويب هذه باستخدام عنوان IP الخاص بشبكتك",
+      "whereServer": "عبر خادم Discord-Utils الخلفي",
+      "howTokensHandled": "كيفية التعامل مع توكنات الحسابات",
+      "tokensLocal": "مشفرة عند التخزين، ومحفوظة في ذاكرة التبويب فقط (وليس في localStorage)، وتُمسح عند تسجيل الخروج أو تبديل الوضع",
+      "tokensServer": "مشفرة عند التخزين على الخادم ولا تُرسَل إلى متصفحك أبدًا"
+    },
+    "session": {
+      "heading": "الجلسة الحالية",
+      "description": "يؤدي تسجيل الخروج إلى إنهاء جلسة هذا المتصفح مع إبقاء حسابك في Discord دون أي تغيير.",
+      "logOut": "تسجيل الخروج",
+      "loggingOut": "جارٍ تسجيل الخروج..."
+    }
+  }
+}

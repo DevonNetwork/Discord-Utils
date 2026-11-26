@@ -6,6 +6,7 @@ import {
   type NormalizedQuest,
   type QuestExecutionMode,
 } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 import { CheckGlyph, CloseCrossGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import type { SimulatedQuestProgressEntry } from '@/lib/quest-simulated-progress';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
@@ -58,6 +59,7 @@ function QuestDetailModalDialog({
   onConnectAccount,
   onCopyQuestId,
 }: QuestDetailModalDialogProps) {
+  const { t } = useT(['quests', 'common']);
   const [copiedId, setCopiedId] = useState(false);
 
   useEffect(() => {
@@ -100,33 +102,36 @@ function QuestDetailModalDialog({
       : displayedPercent / 100;
 
   const progressHeading = isClaimed
-    ? 'Reward claimed'
+    ? t('card.rewardClaimed')
     : isCompleted
-      ? 'Quest completed'
+      ? t('modal.questCompleted')
       : isCompleting
-        ? 'Completing quest...'
+        ? t('modal.completingQuest')
         : isQueued
-          ? `Queued (${queuePosition})`
+          ? t('card.queued', { position: queuePosition })
           : isInProgress
             ? quest.progressSeconds > 0
-              ? 'In progress'
-              : 'Enrolled'
-            : 'Not started';
+              ? t('card.inProgress')
+              : t('card.enrolled')
+            : t('card.notStarted');
 
   const primaryButtonLabel = isCompleting
-    ? 'Completing...'
+    ? t('card.completing')
     : isQueued
-      ? `Queued (${queuePosition})`
+      ? t('card.queued', { position: queuePosition })
       : isInProgress
-        ? 'Continue Quest'
+        ? t('card.continueQuest')
         : quest.primaryCtaLabel;
 
+  const formattedDuration = formatQuestDuration(quest.taskTargetSeconds);
   const taskSummary =
     quest.taskCategory === 'watch_video'
-      ? `Watch ${formatQuestDuration(quest.taskTargetSeconds)} video${quest.mobileOnlyVideo ? ' (mobile)' : ''}`
+      ? quest.mobileOnlyVideo
+        ? t('modal.watchVideoMobileSummary', { duration: formattedDuration })
+        : t('modal.watchVideoSummary', { duration: formattedDuration })
       : quest.taskCategory === 'launch_activity'
-        ? `Launch Discord Activity (${formatQuestDuration(quest.taskTargetSeconds)})`
-        : `Play ${quest.gameTitle} for ${formatQuestDuration(quest.taskTargetSeconds)}`;
+        ? t('modal.launchActivitySummary', { duration: formattedDuration })
+        : t('modal.playGameSummary', { game: quest.gameTitle, duration: formattedDuration });
 
   return (
     <div
@@ -137,7 +142,7 @@ function QuestDetailModalDialog({
     >
       <button
         type="button"
-        aria-label="Close quest dialog"
+        aria-label={t('modal.closeDialog')}
         onClick={onClose}
         className="du-backdrop-in fixed inset-0 bg-black/75 backdrop-blur-[3px]"
       />
@@ -153,8 +158,8 @@ function QuestDetailModalDialog({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
-            className="absolute top-3 right-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/85 active:scale-95"
+            aria-label={t('actions.closeModal', { ns: 'common' })}
+            className="absolute top-3 end-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/85 active:scale-95"
           >
             <CloseCrossGlyph className="h-4 w-4" />
           </button>
@@ -163,11 +168,13 @@ function QuestDetailModalDialog({
             <QuestLogotype quest={quest} />
             <div className="flex items-center justify-between gap-2 text-[12px]">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="text-[#949ba4]">Promoted by</span>
+                <span className="text-[#949ba4]">{t('card.promotedBy')}</span>
                 <VerifiedPartnerBadge className="h-[14px] w-[14px] shrink-0" />
                 <span className="truncate font-medium text-[#f2f3f5]">{quest.sponsor}</span>
               </div>
-              <span className="shrink-0 text-[#949ba4] tabular-nums">Ends {quest.endsLabel}</span>
+              <span className="shrink-0 text-[#949ba4] tabular-nums">
+                {t('card.ends', { date: quest.endsLabel })}
+              </span>
             </div>
           </div>
         </div>
@@ -185,7 +192,7 @@ function QuestDetailModalDialog({
               >
                 {quest.rewardCategory === 'orbs' ? (
                   <>
-                    <span>Claim</span>
+                    <span>{t('card.claim')}</span>
                     <DiscordOrbInlineGlyph className="h-4 w-4 shrink-0 text-[#f2f3f5]" />
                     <span>{quest.rewardName}</span>
                   </>
@@ -218,7 +225,7 @@ function QuestDetailModalDialog({
                 ) : null}
                 <span>{progressHeading}</span>
               </span>
-              <span className="font-mono text-[#949ba4] tabular-nums">
+              <span dir="ltr" className="font-mono text-[#949ba4] tabular-nums">
                 {formatQuestDuration(displayedProgressSeconds)} /{' '}
                 {formatQuestDuration(quest.taskTargetSeconds)} ({displayedPercent}%)
               </span>
@@ -226,14 +233,14 @@ function QuestDetailModalDialog({
 
             <div
               role="progressbar"
-              aria-label={`${quest.questName} progress`}
+              aria-label={t('card.progressAria', { name: quest.questName })}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={displayedPercent}
               className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/[0.08]"
             >
               <div
-                className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none rtl:origin-right ${
                   isDone ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
                 }`}
                 style={{ transform: `scaleX(${displayedProgressRatio})` }}
@@ -243,20 +250,22 @@ function QuestDetailModalDialog({
 
           <dl className="grid grid-cols-2 gap-3 rounded-[10px] bg-[#181920] p-3.5 text-xs">
             <div>
-              <dt className="text-[#7c808b]">Requirement</dt>
+              <dt className="text-[#7c808b]">{t('modal.requirement')}</dt>
               <dd className="mt-0.5 font-medium text-[#e3e5e8]">{taskSummary}</dd>
             </div>
             <div>
-              <dt className="text-[#7c808b]">Quest ID</dt>
+              <dt className="text-[#7c808b]">{t('modal.questId')}</dt>
               <dd className="mt-0.5 flex items-center gap-1.5">
-                <span className="truncate font-mono text-[#e3e5e8]">{quest.id}</span>
+                <span dir="ltr" className="truncate font-mono text-[#e3e5e8]">
+                  {quest.id}
+                </span>
                 <button
                   type="button"
                   onClick={() => {
                     onCopyQuestId(quest);
                     setCopiedId(true);
                   }}
-                  aria-label="Copy Quest ID"
+                  aria-label={t('card.copyQuestId')}
                   className="inline-flex shrink-0 cursor-pointer items-center text-[#949ba4] transition-colors hover:text-white"
                 >
                   {copiedId ? (
@@ -269,9 +278,9 @@ function QuestDetailModalDialog({
             </div>
             {quest.premiumOrbQuantity ? (
               <div className="col-span-2 pt-2.5">
-                <dt className="text-[#7c808b]">Nitro Bonus</dt>
+                <dt className="text-[#7c808b]">{t('modal.nitroBonus')}</dt>
                 <dd className="mt-0.5 font-medium text-[#d8b4fe]">
-                  {quest.premiumOrbQuantity} Orbs with active Nitro
+                  {t('modal.nitroBonusValue', { count: quest.premiumOrbQuantity })}
                 </dd>
               </div>
             ) : null}
@@ -296,7 +305,9 @@ function QuestDetailModalDialog({
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#23a55a] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#1d8b4b]"
               >
                 <CheckGlyph className="h-3.5 w-3.5" />
-                <span>{isClaimed ? 'Reward Claimed' : 'Quest Completed'}</span>
+                <span>
+                  {isClaimed ? t('modal.rewardClaimedCta') : t('modal.questCompletedCta')}
+                </span>
               </button>
             ) : liveAccountUsername ? (
               <button
@@ -306,9 +317,9 @@ function QuestDetailModalDialog({
                 aria-busy={isCompleting}
                 title={
                   isQueued
-                    ? `Queued (#${queuePosition}) in Complete All. Waiting for earlier quests and the 30-second cooldown.`
+                    ? t('card.queuedTooltip', { position: queuePosition })
                     : isBatchActive && !isCompleting
-                      ? 'Disabled while Complete All is running.'
+                      ? t('card.batchDisabledTooltip')
                       : undefined
                 }
                 className={`du-btn du-btn-primary gap-1.5 px-4 text-[13px] ${
@@ -331,7 +342,7 @@ function QuestDetailModalDialog({
                 }}
                 className="du-btn du-btn-primary gap-1.5 px-4 text-[13px]"
               >
-                <span>Add account to complete</span>
+                <span>{t('modal.addAccountToComplete')}</span>
               </button>
             )}
           </div>
@@ -339,9 +350,9 @@ function QuestDetailModalDialog({
           <p className="pt-3 text-[11.5px] leading-relaxed text-[#7c808b]">
             {liveAccountUsername
               ? executionMode === 'local'
-                ? `Loaded directly from Discord in your browser (Local Mode) for @${liveAccountUsername}.`
-                : `Loaded live via the backend server (Server Mode) for @${liveAccountUsername}.`
-              : 'Showing static preview quests. Add a Discord account token in the account switcher to load live quests.'}
+                ? t('modal.footerLocal', { username: liveAccountUsername })
+                : t('modal.footerServer', { username: liveAccountUsername })
+              : t('modal.footerStatic')}
           </p>
         </div>
       </div>

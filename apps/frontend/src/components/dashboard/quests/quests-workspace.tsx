@@ -15,6 +15,7 @@ import {
   type QuestSortOption,
   type QuestTaskCategory,
 } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 import { AddAccountGlyph, CloseCrossGlyph } from '@/components/icons/nav-icons';
 import { ApiClientError } from '@/lib/api-client';
 import { DiscordLocalError, getLocalDiscordServerNowMs } from '@/lib/discord-local-client';
@@ -90,6 +91,7 @@ type LiveQuestsLoadState =
   | { status: 'loading'; account: ConnectedAccountSummary };
 
 export function QuestsWorkspace() {
+  const { t } = useT(['quests', 'common']);
   const { activeConnectedAccount, connectedAccounts, isLoadingAccounts, openAddAccountModal } =
     useDashboardAuth();
 
@@ -159,6 +161,9 @@ export function QuestsWorkspace() {
     activeAccountSummary && forceRefresh && forceRefresh.accountId === activeAccountSummary.id,
   );
 
+  const localErrorFallback = t('states.localErrorFallback');
+  const serverErrorFallback = t('states.serverErrorFallback');
+
   useEffect(() => {
     if (isLoadingAccounts || !activeAccountSummary) {
       return;
@@ -199,8 +204,8 @@ export function QuestsWorkspace() {
           caught instanceof DiscordLocalError || caught instanceof ApiClientError
             ? caught.message
             : executionMode === 'local'
-              ? 'Could not reach Discord directly from your browser. Try again or switch to Server Mode.'
-              : 'Could not reach the backend to fetch quests from Discord. Try again.';
+              ? localErrorFallback
+              : serverErrorFallback;
         const isAuthError =
           (caught instanceof ApiClientError && caught.status === 401) ||
           (caught instanceof DiscordLocalError && caught.isAuthError);
@@ -228,7 +233,15 @@ export function QuestsWorkspace() {
     return () => {
       controller.abort();
     };
-  }, [activeAccountSummary, executionMode, forceRefresh, hasFreshCache, isLoadingAccounts]);
+  }, [
+    activeAccountSummary,
+    executionMode,
+    forceRefresh,
+    hasFreshCache,
+    isLoadingAccounts,
+    localErrorFallback,
+    serverErrorFallback,
+  ]);
 
   const hasActiveCompletionForAccount = Boolean(
     activeAccountSummary && hasCompletingQuestsForAccount(completionState, activeAccountSummary.id),
@@ -495,12 +508,10 @@ export function QuestsWorkspace() {
 
       showToast({
         message:
-          nextMode === 'local'
-            ? 'Local Mode enabled. Quest requests now run directly from your browser.'
-            : 'Server Mode enabled. In-memory browser tokens cleared.',
+          nextMode === 'local' ? t('toasts.localModeEnabled') : t('toasts.serverModeEnabled'),
       });
     },
-    [activeAccountSummary, executionMode, showToast],
+    [activeAccountSummary, executionMode, showToast, t],
   );
 
   const handleSortChange = useCallback(
@@ -574,17 +585,17 @@ export function QuestsWorkspace() {
         showToast({
           message:
             executionMode === 'local'
-              ? `Completing ${quest.questName} locally in your browser...`
-              : `Completing ${quest.questName}...`,
+              ? t('toasts.completingLocal', { name: quest.questName })
+              : t('toasts.completingServer', { name: quest.questName }),
         });
       }
     },
-    [executionMode, isCompleteAllActive, loadState, previewStaticFallback, showToast],
+    [executionMode, isCompleteAllActive, loadState, previewStaticFallback, showToast, t],
   );
 
   const handleToggleCompleteAll = useCallback(() => {
     if (loadState.status !== 'live' || previewStaticFallback) {
-      showToast({ message: 'Connect a Discord account token to complete live quests.' });
+      showToast({ message: t('toasts.connectTokenRequired') });
       openAddAccountModal();
       return;
     }
@@ -596,21 +607,21 @@ export function QuestsWorkspace() {
 
     if (hasActiveCompletionForAccount) {
       showToast({
-        message: 'Wait for the current quest completion to finish before starting Complete All.',
+        message: t('toasts.waitCurrentBeforeAll'),
       });
       return;
     }
 
     const questIds = activeQuests.map((quest) => quest.id);
     if (questIds.length === 0) {
-      showToast({ message: 'No available quests to complete.' });
+      showToast({ message: t('toasts.noAvailableToComplete') });
       return;
     }
 
     const started = startCompleteAllQuests(loadState.account.id, questIds, executionMode);
     if (started) {
       showToast({
-        message: `Complete All started for ${questIds.length} ${questIds.length === 1 ? 'quest' : 'quests'} (one by one, 30s cooldown between quests).`,
+        message: t('toasts.completeAllStarted', { count: questIds.length }),
       });
     }
   }, [
@@ -622,19 +633,27 @@ export function QuestsWorkspace() {
     openAddAccountModal,
     previewStaticFallback,
     showToast,
+    t,
   ]);
 
   const handlePrimaryAction = useCallback(
     (quest: NormalizedQuest) => {
       if (loadState.status !== 'live' || previewStaticFallback) {
-        showToast({ message: 'Connect a Discord account token to complete live quests.' });
+        showToast({ message: t('toasts.connectTokenRequired') });
         openAddAccountModal();
         return;
       }
 
       handleCompleteQuest(quest);
     },
-    [handleCompleteQuest, loadState.status, openAddAccountModal, previewStaticFallback, showToast],
+    [
+      handleCompleteQuest,
+      loadState.status,
+      openAddAccountModal,
+      previewStaticFallback,
+      showToast,
+      t,
+    ],
   );
 
   const handleOpenPreview = useCallback((quest: NormalizedQuest) => {
@@ -648,9 +667,9 @@ export function QuestsWorkspace() {
           // Clipboard API may be unavailable in restricted contexts.
         });
       }
-      showToast({ message: `Copied quest ID ${quest.id}.` });
+      showToast({ message: t('toasts.copiedQuestId', { id: quest.id }) });
     },
-    [showToast],
+    [showToast, t],
   );
 
   const handleHideQuest = useCallback(
@@ -661,11 +680,11 @@ export function QuestsWorkspace() {
         return next;
       });
       showToast({
-        message: `Hidden ${quest.questName}.`,
+        message: t('toasts.hiddenQuest', { name: quest.questName }),
         undoHiddenQuestId: quest.id,
       });
     },
-    [showToast],
+    [showToast, t],
   );
 
   const handleUndoHide = useCallback((questId: string) => {
@@ -681,14 +700,14 @@ export function QuestsWorkspace() {
     loadState.status === 'live' && !previewStaticFallback ? loadState.account.username : null;
 
   const currentQueuedQuestName = activeQueue?.currentQuestId
-    ? (questNameById.get(activeQueue.currentQuestId) ?? 'Current quest')
+    ? (questNameById.get(activeQueue.currentQuestId) ?? t('queue.currentQuestFallback'))
     : null;
   const currentQueuedSimulatedProgress = activeQueue?.currentQuestId
     ? getSimulatedProgressForQuest(activeQueue.currentQuestId)
     : null;
   const nextQueuedQuestId = activeQueue?.pendingQuestIds[0] ?? null;
   const nextQueuedQuestName = nextQueuedQuestId
-    ? (questNameById.get(nextQueuedQuestId) ?? 'Next quest')
+    ? (questNameById.get(nextQueuedQuestId) ?? t('queue.nextQuestFallback'))
     : null;
   const activeStepNumber = activeQueue
     ? Math.min(activeQueue.totalCount, activeQueue.completedCount + activeQueue.failedCount + 1)
@@ -741,20 +760,22 @@ export function QuestsWorkspace() {
               <p className="text-[13px] font-medium text-[#f2f3f5]">
                 {cooldownRemainingSeconds !== null ? (
                   <>
-                    Safety cooldown: waiting{' '}
-                    <span className="font-mono text-white tabular-nums">
+                    {t('queue.cooldownBefore')}
+                    <span dir="ltr" className="font-mono text-white tabular-nums">
                       {cooldownRemainingSeconds}s
-                    </span>{' '}
-                    before starting <span className="text-[#c5cbff]">{nextQueuedQuestName}</span>
+                    </span>
+                    {t('queue.cooldownAfter')}
+                    <span className="text-[#c5cbff]">{nextQueuedQuestName}</span>
                   </>
                 ) : (
                   <>
-                    Completing <span className="text-[#c5cbff]">{currentQueuedQuestName}</span>{' '}
-                    <span className="font-mono text-[12px] text-[#949ba4] tabular-nums">
+                    {t('queue.completingPrefix')}
+                    <span className="text-[#c5cbff]">{currentQueuedQuestName}</span>{' '}
+                    <span dir="ltr" className="font-mono text-[12px] text-[#949ba4] tabular-nums">
                       ({activeStepNumber}/{activeQueue.totalCount})
                     </span>
                     {currentQueuedSimulatedProgress ? (
-                      <span className="font-mono text-[12px] text-[#949ba4] tabular-nums">
+                      <span dir="ltr" className="font-mono text-[12px] text-[#949ba4] tabular-nums">
                         {' '}
                         · {formatQuestDuration(
                           currentQueuedSimulatedProgress.displayedSeconds,
@@ -766,14 +787,18 @@ export function QuestsWorkspace() {
                 )}
               </p>
               <p className="mt-0.5 text-[12px] text-[#949ba4]">
-                Running one quest at a time with a 30s cooldown between quests ·{' '}
-                <span className="tabular-nums">{activeQueue.completedCount} completed</span>
+                {t('queue.runningNote')} ·{' '}
+                <span className="tabular-nums">
+                  {t('queue.completedCount', { count: activeQueue.completedCount })}
+                </span>
                 {activeQueue.failedCount > 0 ? (
-                  <span className="tabular-nums">, {activeQueue.failedCount} failed</span>
+                  <span className="tabular-nums">
+                    , {t('queue.failedCount', { count: activeQueue.failedCount })}
+                  </span>
                 ) : null}
                 {activeQueue.pendingQuestIds.length > 0 ? (
                   <span className="tabular-nums">
-                    , {activeQueue.pendingQuestIds.length} queued
+                    , {t('queue.queuedCount', { count: activeQueue.pendingQuestIds.length })}
                   </span>
                 ) : null}
               </p>
@@ -785,7 +810,7 @@ export function QuestsWorkspace() {
             onClick={handleToggleCompleteAll}
             className="du-btn du-btn-danger h-8 shrink-0 px-3 text-[12.5px]"
           >
-            Stop queue
+            {t('queue.stopQueue')}
           </button>
         </div>
       ) : null}
@@ -799,16 +824,19 @@ export function QuestsWorkspace() {
             <p className="text-[13px] text-[#b5bac1]">
               {connectedAccounts.length > 0 ? (
                 <>
-                  Showing static preview quests because no token account is currently active. Select
-                  a connected token account from{' '}
-                  <span className="font-medium text-white">Switch account</span> in the sidebar or{' '}
-                  <span className="font-medium text-white">Add account</span> to load live quests.
+                  {t('banners.staticWithAccountsBefore')}
+                  <span className="font-medium text-white">
+                    {t('banners.switchAccountHighlight')}
+                  </span>
+                  {t('banners.staticWithAccountsMid')}
+                  <span className="font-medium text-white">{t('banners.addAccountHighlight')}</span>
+                  {t('banners.staticWithAccountsAfter')}
                 </>
               ) : (
                 <>
-                  Showing static preview quests. Connect a Discord account token via{' '}
-                  <span className="font-medium text-white">Add account</span> to load live quests
-                  from Discord.
+                  {t('banners.staticNoAccountsBefore')}
+                  <span className="font-medium text-white">{t('banners.addAccountHighlight')}</span>
+                  {t('banners.staticNoAccountsAfter')}
                 </>
               )}
             </p>
@@ -819,7 +847,7 @@ export function QuestsWorkspace() {
             onClick={openAddAccountModal}
             className="du-btn du-btn-primary h-8 shrink-0 px-3.5 text-[12.5px]"
           >
-            Add account
+            {t('banners.addAccount')}
           </button>
         </div>
       ) : null}
@@ -832,7 +860,7 @@ export function QuestsWorkspace() {
           className="flex flex-col items-center justify-center rounded-[12px] bg-[#111216] px-6 py-14 text-center"
         >
           <p className="text-base font-semibold text-[#f2f3f5]">
-            Could not load quests for @{loadState.account.username}
+            {t('states.errorHeading', { username: loadState.account.username })}
           </p>
           <p className="mt-1.5 max-w-md text-sm text-[#b5bac1]">{loadState.message}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -842,7 +870,7 @@ export function QuestsWorkspace() {
                 onClick={openAddAccountModal}
                 className="du-btn du-btn-primary px-4 text-[13px]"
               >
-                Update token
+                {t('states.updateToken')}
               </button>
             ) : null}
             {!loadState.isAuthError && executionMode === 'local' ? (
@@ -851,7 +879,7 @@ export function QuestsWorkspace() {
                 onClick={() => handleExecutionModeChange('server')}
                 className="du-btn du-btn-primary px-4 text-[13px]"
               >
-                Switch to Server Mode
+                {t('states.switchToServerMode')}
               </button>
             ) : null}
             <button
@@ -859,14 +887,14 @@ export function QuestsWorkspace() {
               onClick={handleForceRefresh}
               className="du-btn du-btn-neutral px-4 text-[13px]"
             >
-              Try again
+              {t('actions.tryAgain', { ns: 'common' })}
             </button>
             <button
               type="button"
               onClick={() => setPreviewStaticAccountId(activeAccountSummary?.id ?? null)}
               className="h-9 cursor-pointer rounded-[8px] px-3 text-[13px] font-medium text-[#949ba4] transition-colors hover:text-white"
             >
-              View sample quests
+              {t('states.viewSampleQuests')}
             </button>
           </div>
         </section>
@@ -874,7 +902,7 @@ export function QuestsWorkspace() {
         <div className="space-y-6">
           {activeQuests.length > 0 ? (
             <section
-              aria-label="Available quests grid"
+              aria-label={t('states.availableGridAria')}
               className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
             >
               {activeQuests.map((quest) => (
@@ -903,7 +931,7 @@ export function QuestsWorkspace() {
                   id="completed-quests-heading"
                   className="text-[18px] font-semibold tracking-[-0.02em] text-[#f2f3f5] sm:text-[20px]"
                 >
-                  Completed Quests
+                  {t('states.completedQuestsHeading')}
                 </h2>
                 <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[12px] font-medium text-[#b5bac1] tabular-nums">
                   {completedQuests.length}
@@ -911,7 +939,7 @@ export function QuestsWorkspace() {
               </div>
 
               <div
-                aria-label="Completed quests grid"
+                aria-label={t('states.completedGridAria')}
                 className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
               >
                 {completedQuests.map((quest) => (
@@ -934,36 +962,30 @@ export function QuestsWorkspace() {
       ) : loadState.status === 'live' && loadState.quests.length === 0 && !previewStaticFallback ? (
         <section className="flex flex-col items-center justify-center rounded-[12px] bg-[#111216] px-6 py-16 text-center">
           <p className="text-base font-semibold text-[#f2f3f5]">
-            No active quests on @{loadState.account.username} right now
+            {t('states.emptyLiveHeading', { username: loadState.account.username })}
           </p>
-          <p className="mt-1.5 max-w-sm text-sm text-[#949ba4]">
-            Discord did not return any available quests for this account at the moment. You can
-            refresh, switch accounts, or preview sample quests.
-          </p>
+          <p className="mt-1.5 max-w-sm text-sm text-[#949ba4]">{t('states.emptyLiveBody')}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={handleForceRefresh}
               className="du-btn du-btn-primary px-4 text-[13px]"
             >
-              Refresh quests
+              {t('states.refreshQuests')}
             </button>
             <button
               type="button"
               onClick={() => setPreviewStaticAccountId(activeAccountSummary?.id ?? null)}
               className="du-btn du-btn-neutral px-4 text-[13px]"
             >
-              Preview sample quests
+              {t('states.previewSampleQuests')}
             </button>
           </div>
         </section>
       ) : (
         <section className="flex flex-col items-center justify-center rounded-[12px] bg-[#111216] px-6 py-16 text-center">
-          <p className="text-base font-semibold text-[#f2f3f5]">No quests match your filters</p>
-          <p className="mt-1.5 max-w-sm text-sm text-[#949ba4]">
-            Try clearing your active filters or restoring any quests you hid to view all available
-            quests.
-          </p>
+          <p className="text-base font-semibold text-[#f2f3f5]">{t('states.emptyFilterHeading')}</p>
+          <p className="mt-1.5 max-w-sm text-sm text-[#949ba4]">{t('states.emptyFilterBody')}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             {activeFilterCount > 0 ? (
               <button
@@ -971,7 +993,7 @@ export function QuestsWorkspace() {
                 onClick={resetFilters}
                 className="du-btn du-btn-primary px-4 text-[13px]"
               >
-                Reset filters
+                {t('states.resetFilters')}
               </button>
             ) : null}
             {hiddenIds.size > 0 ? (
@@ -980,7 +1002,7 @@ export function QuestsWorkspace() {
                 onClick={restoreHiddenQuests}
                 className="du-btn du-btn-neutral px-4 text-[13px]"
               >
-                Restore hidden ({hiddenIds.size})
+                {t('states.restoreHiddenCount', { count: hiddenIds.size })}
               </button>
             ) : null}
           </div>
@@ -991,7 +1013,7 @@ export function QuestsWorkspace() {
         <div
           role="status"
           aria-live="polite"
-          className="du-popover-in fixed right-6 bottom-6 z-40 flex items-center gap-3 rounded-[10px] bg-[#181920] px-4 py-2.5 text-[13px] text-[#f2f3f5] shadow-[0_16px_42px_rgba(0,0,0,0.65)]"
+          className="du-popover-in fixed end-6 bottom-6 z-40 flex items-center gap-3 rounded-[10px] bg-[#181920] px-4 py-2.5 text-[13px] text-[#f2f3f5] shadow-[0_16px_42px_rgba(0,0,0,0.65)]"
         >
           <span>{toast.message}</span>
           {toast.undoHiddenQuestId ? (
@@ -1004,13 +1026,13 @@ export function QuestsWorkspace() {
               }}
               className="cursor-pointer font-semibold text-[#949cf7] transition-colors hover:text-white"
             >
-              Undo
+              {t('actions.undo', { ns: 'common' })}
             </button>
           ) : null}
           <button
             type="button"
             onClick={() => setToast(null)}
-            aria-label="Dismiss notification"
+            aria-label={t('states.dismissNotification')}
             className="cursor-pointer text-[#949ba4] transition-colors hover:text-white"
           >
             <CloseCrossGlyph className="h-3.5 w-3.5" />
@@ -1043,18 +1065,20 @@ function QuestsLoadingSkeletonGrid({
   account: ConnectedAccountSummary;
   executionMode: QuestExecutionMode;
 }) {
+  const { t } = useT('quests');
+
   return (
     <div
       aria-busy="true"
-      aria-label={`Loading quests for ${account.username}`}
+      aria-label={t('states.loadingAria', { username: account.username })}
       className="space-y-4"
     >
       <div className="flex items-center gap-2.5 rounded-[11px] bg-[#111216] px-4 py-2.5 text-[13px] text-[#949ba4]">
         <UserAvatar user={account} size={24} />
         <span>
           {executionMode === 'local'
-            ? `Fetching available quests directly from Discord in your browser for @${account.username}...`
-            : `Fetching available quests from Discord for @${account.username}...`}
+            ? t('states.fetchingLocal', { username: account.username })
+            : t('states.fetchingServer', { username: account.username })}
         </span>
       </div>
 

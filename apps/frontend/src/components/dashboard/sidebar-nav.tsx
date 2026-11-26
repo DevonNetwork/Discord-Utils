@@ -11,8 +11,10 @@ import {
   type PointerEvent,
 } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { getLanguageDirection } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
+import { LocalizedLink, useAppLanguage } from '@/components/i18n/localized-link';
 import {
   ChevronRightGlyph,
   CloseCrossGlyph,
@@ -60,6 +62,9 @@ export function SidebarNav({
   mobileOpen,
   onCloseMobile,
 }: SidebarNavProps) {
+  const { t } = useT(['dashboard', 'common']);
+  const language = useAppLanguage();
+  const isRtl = getLanguageDirection(language) === 'rtl';
   const pathname = usePathname();
   const [isResizing, setIsResizing] = useState(false);
   const collapsedGroups = useSyncExternalStore(
@@ -114,7 +119,8 @@ export function SidebarNav({
       if (!drag) {
         return;
       }
-      const nextWidth = clampSidebarWidth(drag.startWidth + (event.clientX - drag.startX));
+      const delta = isRtl ? drag.startX - event.clientX : event.clientX - drag.startX;
+      const nextWidth = clampSidebarWidth(drag.startWidth + delta);
       drag.latestWidth = nextWidth;
       onResize(nextWidth);
     };
@@ -139,7 +145,7 @@ export function SidebarNav({
       window.removeEventListener('pointerup', finishResize);
       window.removeEventListener('pointercancel', finishResize);
     };
-  }, [isResizing, onResize, onResizeEnd]);
+  }, [isResizing, isRtl, onResize, onResizeEnd]);
 
   const handleResizePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (collapsed || event.button !== 0) {
@@ -160,14 +166,21 @@ export function SidebarNav({
     }
 
     const step = event.shiftKey ? SIDEBAR_RESIZE_STEP_LARGE : SIDEBAR_RESIZE_STEP;
+    const growDelta = isRtl ? -step : step;
 
     switch (event.key) {
       case 'ArrowRight':
+        event.preventDefault();
+        onResizeEnd(clampSidebarWidth(width + growDelta));
+        break;
+      case 'ArrowLeft':
+        event.preventDefault();
+        onResizeEnd(clampSidebarWidth(width - growDelta));
+        break;
       case 'ArrowUp':
         event.preventDefault();
         onResizeEnd(clampSidebarWidth(width + step));
         break;
-      case 'ArrowLeft':
       case 'ArrowDown':
         event.preventDefault();
         onResizeEnd(clampSidebarWidth(width - step));
@@ -200,11 +213,11 @@ export function SidebarNav({
     return (
       <div className="flex h-full flex-col bg-[#121318] text-white">
         <div className="flex h-[68px] shrink-0 items-center px-3">
-          <div className="flex min-w-0 flex-1 items-center pl-[6px]">
-            <Link
+          <div className="flex min-w-0 flex-1 items-center ps-[6px]">
+            <LocalizedLink
               href="/dashboard"
               onClick={isMobileDrawer ? onCloseMobile : undefined}
-              title={isCollapsed ? 'Discord Utils' : undefined}
+              title={isCollapsed ? t('brand.name', { ns: 'common' }) : undefined}
               className="flex min-w-0 flex-1 items-center rounded-lg transition-opacity hover:opacity-90"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center">
@@ -221,26 +234,26 @@ export function SidebarNav({
               <span
                 className={`grid min-w-0 flex-1 transition-[grid-template-columns,opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                   isCollapsed
-                    ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0'
+                    ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0 rtl:translate-x-1.5'
                     : 'translate-x-0 grid-cols-[1fr] opacity-100 delay-[35ms]'
                 }`}
               >
-                <span className="block min-w-0 overflow-hidden whitespace-nowrap pl-3">
+                <span className="block min-w-0 overflow-hidden whitespace-nowrap ps-3">
                   <span className="block truncate text-[15px] font-semibold leading-tight tracking-[-0.025em] text-white">
-                    discord.utils
+                    {t('brand.slug', { ns: 'common' })}
                   </span>
                   <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[#787384]">
-                    Personal workspace
+                    {t('brand.personalWorkspace', { ns: 'common' })}
                   </span>
                 </span>
               </span>
-            </Link>
+            </LocalizedLink>
 
             {isMobileDrawer ? (
               <button
                 type="button"
                 onClick={onCloseMobile}
-                aria-label="Close navigation menu"
+                aria-label={t('shell.closeNav')}
                 className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#867e8e] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.96]"
               >
                 <CloseCrossGlyph className="h-4 w-4" />
@@ -251,22 +264,22 @@ export function SidebarNav({
                 onClick={onToggleCollapse}
                 tabIndex={isCollapsed ? -1 : 0}
                 aria-hidden={isCollapsed}
-                aria-label="Collapse sidebar"
-                title="Collapse sidebar"
+                aria-label={t('shell.collapseSidebar')}
+                title={t('shell.collapseSidebar')}
                 className={`flex h-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg text-[#7d7889] transition-[width,opacity,transform,color,background-color] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.06] hover:text-white active:scale-[0.96] motion-reduce:transition-none ${
                   isCollapsed
                     ? 'pointer-events-none w-0 scale-90 opacity-0'
                     : 'w-8 scale-100 opacity-100'
                 }`}
               >
-                <SidebarPanelGlyph className="h-[18px] w-[18px] shrink-0" />
+                <SidebarPanelGlyph className="h-[18px] w-[18px] shrink-0 rtl:scale-x-[-1]" />
               </button>
             )}
           </div>
         </div>
 
         <nav
-          aria-label="Workspace navigation"
+          aria-label={t('shell.workspaceNavigation')}
           className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-4"
         >
           <div>
@@ -282,9 +295,10 @@ export function SidebarNav({
                 firstExpandedGroupIndex !== -1 &&
                 groupIndex > firstExpandedGroupIndex;
               const hideInCollapsedRail = isCollapsed && isGroupCollapsed;
+              const groupLabel = t(`groups.${group.id}`, { defaultValue: group.label });
 
               return (
-                <section key={group.id} aria-label={group.label}>
+                <section key={group.id} aria-label={groupLabel}>
                   <div
                     className={`-mx-1 grid transition-[grid-template-rows,opacity] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                       hideInCollapsedRail
@@ -306,11 +320,13 @@ export function SidebarNav({
                           aria-hidden={isCollapsed}
                           tabIndex={isCollapsed ? -1 : 0}
                           title={
-                            isGroupCollapsed ? `Expand ${group.label}` : `Collapse ${group.label}`
+                            isGroupCollapsed
+                              ? t('shell.expandGroup', { label: groupLabel })
+                              : t('shell.collapseGroup', { label: groupLabel })
                           }
-                          className={`group/section flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left transition-[opacity,transform,background-color,color] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.04] active:scale-[0.985] motion-reduce:transition-none ${
+                          className={`group/section flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-start transition-[opacity,transform,background-color,color] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.04] active:scale-[0.985] motion-reduce:transition-none ${
                             isCollapsed
-                              ? 'pointer-events-none -translate-x-1.5 opacity-0'
+                              ? 'pointer-events-none -translate-x-1.5 opacity-0 rtl:translate-x-1.5'
                               : 'translate-x-0 opacity-100 delay-[40ms]'
                           }`}
                         >
@@ -322,7 +338,7 @@ export function SidebarNav({
                                   : 'text-[#666272] group-hover/section:text-[#b4aec2]'
                               }`}
                             >
-                              {group.label}
+                              {groupLabel}
                             </span>
 
                             {isGroupCollapsed && hasActiveItem ? (
@@ -335,7 +351,7 @@ export function SidebarNav({
 
                           <ChevronRightGlyph
                             className={`h-3.5 w-3.5 shrink-0 text-[#5b5768] transition-[transform,color] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/section:text-[#b4aec2] motion-reduce:transition-none ${
-                              isGroupCollapsed ? 'rotate-0' : 'rotate-90'
+                              isGroupCollapsed ? 'rotate-0 rtl:rotate-180' : 'rotate-90'
                             }`}
                           />
                         </button>
@@ -398,7 +414,7 @@ export function SidebarNav({
   return (
     <>
       <aside
-        aria-label="Primary sidebar"
+        aria-label={t('shell.primarySidebar')}
         style={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : width }}
         className={`sticky top-0 z-30 hidden h-dvh shrink-0 lg:block ${
           isResizing
@@ -412,16 +428,16 @@ export function SidebarNav({
           <div
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize sidebar"
+            aria-label={t('shell.resizeSidebar')}
             aria-valuemin={SIDEBAR_MIN_WIDTH}
             aria-valuemax={SIDEBAR_MAX_WIDTH}
             aria-valuenow={width}
             tabIndex={0}
-            title="Drag to resize sidebar · Double-click to reset"
+            title={t('shell.resizeSidebarHint')}
             onPointerDown={handleResizePointerDown}
             onDoubleClick={onResetWidth}
             onKeyDown={handleResizeKeyDown}
-            className="group/resize absolute inset-y-0 -right-[5px] z-40 flex w-[10px] cursor-col-resize touch-none items-center justify-center focus-visible:outline-none"
+            className="group/resize absolute inset-y-0 -end-[5px] z-40 flex w-[10px] cursor-col-resize touch-none items-center justify-center focus-visible:outline-none"
           >
             <span
               aria-hidden="true"
@@ -448,11 +464,11 @@ export function SidebarNav({
           className="fixed inset-0 z-50 flex lg:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="Navigation menu"
+          aria-label={t('shell.navMenu')}
         >
           <button
             type="button"
-            aria-label="Dismiss navigation menu"
+            aria-label={t('shell.dismissNav')}
             onClick={onCloseMobile}
             className="du-backdrop-in fixed inset-0 bg-black/65 backdrop-blur-[2px]"
           />
@@ -473,15 +489,17 @@ interface SidebarLinkProps {
 }
 
 function SidebarLink({ item, active, collapsed, onSelect }: SidebarLinkProps) {
+  const { t } = useT(['dashboard', 'common']);
   const Icon = item.icon;
+  const label = t(`navItems.${item.id}.label`, { defaultValue: item.label });
 
   return (
-    <Link
+    <LocalizedLink
       href={item.href}
       onClick={onSelect}
       aria-current={active ? 'page' : undefined}
-      title={collapsed ? item.label : undefined}
-      className={`group flex h-10 items-center rounded-[10px] pl-[14.5px] pr-2.5 text-[13.5px] font-medium transition-colors duration-150 active:scale-[0.985] ${
+      title={collapsed ? label : undefined}
+      className={`group flex h-10 items-center rounded-[10px] ps-[14.5px] pe-2.5 text-[13.5px] font-medium transition-colors duration-150 active:scale-[0.985] ${
         active
           ? 'bg-[#24252e] text-white'
           : 'text-[#aba6b8] hover:bg-white/[0.045] hover:text-[#f0eef6]'
@@ -496,16 +514,16 @@ function SidebarLink({ item, active, collapsed, onSelect }: SidebarLinkProps) {
       <span
         className={`grid min-w-0 flex-1 items-center transition-[grid-template-columns,opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           collapsed
-            ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0'
+            ? 'pointer-events-none -translate-x-1.5 grid-cols-[0fr] opacity-0 rtl:translate-x-1.5'
             : 'translate-x-0 grid-cols-[1fr] opacity-100 delay-[35ms]'
         }`}
       >
-        <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap pl-3">
-          <span className="truncate">{item.label}</span>
+        <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap ps-3">
+          <span className="truncate">{label}</span>
 
           {item.isNew ? (
             <span className="shrink-0 rounded-full bg-[#5865f2] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] leading-none text-white">
-              New
+              {t('actions.new', { ns: 'common' })}
             </span>
           ) : item.status === 'planned' ? (
             <span
@@ -513,11 +531,11 @@ function SidebarLink({ item, active, collapsed, onSelect }: SidebarLinkProps) {
                 active ? 'bg-white/[0.1] text-[#d9d5e6]' : 'bg-white/[0.05] text-[#7c7788]'
               }`}
             >
-              Soon
+              {t('actions.soon', { ns: 'common' })}
             </span>
           ) : null}
         </span>
       </span>
-    </Link>
+    </LocalizedLink>
   );
 }
