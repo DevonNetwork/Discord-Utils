@@ -70,7 +70,9 @@ function LatestQuestTile({ quest }: { quest: NormalizedQuest }) {
             <p className="mt-0.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#f2f3f5]">
               {t('card.claim')}
               <DiscordOrbInlineGlyph className="size-[14px] shrink-0" />
-              <span className="truncate">{quest.rewardName}</span>
+              <span dir="ltr" className="truncate">
+                {quest.rewardName}
+              </span>
             </p>
           ) : (
             <p className="mt-0.5 line-clamp-1 text-[14px] font-semibold text-[#f2f3f5]">

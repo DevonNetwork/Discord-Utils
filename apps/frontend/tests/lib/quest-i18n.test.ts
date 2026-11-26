@@ -72,6 +72,18 @@ describe('quest-i18n', () => {
     expect(getLocalizedQuestSecondaryCta(learnMoreQuest, tAr)).toBe('معرفة المزيد');
     expect(getLocalizedQuestSecondaryCta(downloadQuest, tAr)).toBe('تنزيل');
     expect(getLocalizedQuestSecondaryCta(watchMoreQuest, tAr)).toBe('شاهد المزيد');
+    expect(
+      getLocalizedQuestSecondaryCta({ ...playNowQuest, secondaryCtaLabel: 'Get Tickets' }, tAr),
+    ).toBe('احجز التذاكر');
+    expect(
+      getLocalizedQuestSecondaryCta({ ...playNowQuest, secondaryCtaLabel: 'Wishlist Now' }, tAr),
+    ).toBe('أضف لقائمة الأمنيات');
+    expect(
+      getLocalizedQuestSecondaryCta({ ...playNowQuest, secondaryCtaLabel: 'Join Server' }, tAr),
+    ).toBe('انضم إلى السيرفر');
+    expect(
+      getLocalizedQuestSecondaryCta({ ...playNowQuest, secondaryCtaLabel: 'Purchase Now' }, tAr),
+    ).toBe('اشترِ الآن');
     expect(getLocalizedQuestSecondaryCta(customQuest, tAr)).toBe('Join Event');
   });
 

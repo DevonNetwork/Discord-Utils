@@ -207,7 +207,7 @@ function QuestDetailModalDialog({
                   <>
                     <span>{t('card.claim')}</span>
                     <DiscordOrbInlineGlyph className="h-4 w-4 shrink-0 text-[#f2f3f5]" />
-                    <span>{quest.rewardName}</span>
+                    <span dir="ltr">{quest.rewardName}</span>
                   </>
                 ) : (
                   <span>{localizedRewardHeading}</span>

@@ -251,7 +251,9 @@ export function QuestCard({
             <h2 className="mt-1 flex items-center gap-1.5 text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#f2f3f5]">
               <span>{t('card.claim')}</span>
               <DiscordOrbInlineGlyph className="h-[15px] w-[15px] shrink-0 text-[#f2f3f5]" />
-              <span className="truncate">{quest.rewardName}</span>
+              <span dir="ltr" className="truncate">
+                {quest.rewardName}
+              </span>
             </h2>
           ) : (
             <h2 className="mt-1 line-clamp-1 text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#f2f3f5]">

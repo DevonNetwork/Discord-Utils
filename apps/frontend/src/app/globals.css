@@ -384,6 +384,7 @@
     line-height: 1.25rem;
     font-weight: 500;
     white-space: nowrap;
+    cursor: pointer;
     box-shadow:
       var(--du-btn-ring, 0 0 #0000),
       0 2px 0 var(--du-btn-edge, #ffffff14);
