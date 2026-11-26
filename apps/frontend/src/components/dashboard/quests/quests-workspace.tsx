@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {
   countActiveQuestFilters,
   filterAndSortQuests,
-  formatQuestDuration,
   normalizeDiscordQuest,
   QUEST_COMPLETE_ALL_DELAY_MS,
   type ConnectedAccountSummary,
@@ -22,6 +21,7 @@ import { DiscordLocalError, getLocalDiscordServerNowMs } from '@/lib/discord-loc
 import { useExecutionMode, writeExecutionMode } from '@/lib/execution-mode-storage';
 import { fetchQuestsForMode } from '@/lib/local-quest-runner';
 import { clearAllCachedLocalTokens } from '@/lib/local-token-store';
+import { formatLocalizedQuestDuration } from '@/lib/quest-i18n';
 import {
   buildQuestAccountKey,
   cancelAllActiveQuestCompletions,
@@ -761,8 +761,8 @@ export function QuestsWorkspace() {
                 {cooldownRemainingSeconds !== null ? (
                   <>
                     {t('queue.cooldownBefore')}
-                    <span dir="ltr" className="font-mono text-white tabular-nums">
-                      {cooldownRemainingSeconds}s
+                    <span className="font-mono text-white tabular-nums">
+                      {t('card.durationCompact.seconds', { seconds: cooldownRemainingSeconds })}
                     </span>
                     {t('queue.cooldownAfter')}
                     <span className="text-[#c5cbff]">{nextQueuedQuestName}</span>
@@ -775,12 +775,19 @@ export function QuestsWorkspace() {
                       ({activeStepNumber}/{activeQueue.totalCount})
                     </span>
                     {currentQueuedSimulatedProgress ? (
-                      <span dir="ltr" className="font-mono text-[12px] text-[#949ba4] tabular-nums">
+                      <span className="font-mono text-[12px] text-[#949ba4] tabular-nums">
                         {' '}
-                        · {formatQuestDuration(
+                        ·{' '}
+                        {formatLocalizedQuestDuration(
                           currentQueuedSimulatedProgress.displayedSeconds,
-                        )} / {formatQuestDuration(currentQueuedSimulatedProgress.targetSeconds)} (
-                        {currentQueuedSimulatedProgress.displayedPercent}%)
+                          (key, options) => t(key, options),
+                        )}{' '}
+                        /{' '}
+                        {formatLocalizedQuestDuration(
+                          currentQueuedSimulatedProgress.targetSeconds,
+                          (key, options) => t(key, options),
+                        )}{' '}
+                        ({currentQueuedSimulatedProgress.displayedPercent}%)
                       </span>
                     ) : null}
                   </>

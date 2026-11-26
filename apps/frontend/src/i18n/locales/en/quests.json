@@ -29,19 +29,19 @@
     "hideActivityQuests": "Hide activity quests",
     "restoreHidden": "Restore hidden quests",
     "sortOptions": {
-      "newest": "Newest",
-      "expiring_soon": "Expiring Soon",
-      "most_orbs": "Most Orbs",
-      "alphabetical": "A - Z"
+      "suggested": "Suggested",
+      "ending_soon": "Ending Soon",
+      "highest_reward": "Highest Reward",
+      "newest": "Newest"
     },
     "rewardOptions": {
       "orbs": "Discord Orbs",
-      "avatar_decoration": "Avatar Decorations",
+      "decoration": "Avatar Decoration",
       "in_game": "In-Game Rewards"
     },
     "taskOptions": {
-      "play_game": "Play Game",
-      "watch_video": "Watch Video",
+      "play": "Play a Game",
+      "watch_video": "Watch a Video",
       "launch_activity": "Launch Activity"
     }
   },
@@ -111,6 +111,8 @@
     "hiddenQuest": "Hidden {{name}}."
   },
   "card": {
+    "eyebrow": "{{name}} QUEST",
+    "bannerAlt": "{{name}} promotional banner",
     "rewardClaimed": "Reward claimed",
     "completed": "Completed",
     "claimed": "Claimed",
@@ -130,9 +132,59 @@
     "promotedBy": "Promoted by",
     "ends": "Ends {{date}}",
     "claim": "Claim",
+    "claimReward": "Claim {{reward}}",
     "progressAria": "{{name}} progress",
     "queuedTooltip": "Queued (#{{position}}) in Complete All. Waiting for earlier quests and the 30-second cooldown.",
-    "batchDisabledTooltip": "Disabled while Complete All is running."
+    "batchDisabledTooltip": "Disabled while Complete All is running.",
+    "primaryCta": {
+      "completeQuest": "Complete Quest",
+      "launchActivity": "Launch Quest",
+      "watchVideo30Plus": "Watch 30s+",
+      "watchVideoShort": "Watch {{seconds}}s"
+    },
+    "secondaryCta": {
+      "learnMore": "Learn More",
+      "playNow": "Play Now",
+      "download": "Download",
+      "watchMore": "Watch More",
+      "watchNow": "Watch Now",
+      "visitSite": "Visit Site",
+      "getStarted": "Get Started",
+      "shopNow": "Shop Now",
+      "signUp": "Sign Up",
+      "preOrder": "Pre-Order",
+      "buyNow": "Buy Now",
+      "explore": "Explore",
+      "tryNow": "Try Now",
+      "install": "Install",
+      "open": "Open",
+      "claim": "Claim",
+      "details": "Quest Details"
+    },
+    "descriptions": {
+      "watchVideoDecoration": "Watch the video to unlock {{reward}} for {{duration}}. Keep it with Nitro!",
+      "watchVideo": "Watch the video to win {{reward}}!",
+      "watchVideoMobile": "Watch the video on mobile to win {{reward}}!",
+      "launchActivity": "Complete your {{game}} activity shift and win {{reward}}!",
+      "playBefore": "Play ",
+      "playAfter_one": " for {{count}} minute and win {{reward}}.",
+      "playAfter_other": " for {{count}} minutes and win {{reward}}."
+    },
+    "rewardDurations": {
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "weeks_one": "{{count}} week",
+      "weeks_other": "{{count}} weeks",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years"
+    },
+    "durationCompact": {
+      "seconds": "{{seconds}}s",
+      "minutes": "{{minutes}}m",
+      "minutesSeconds": "{{minutes}}m {{seconds}}s"
+    }
   },
   "modal": {
     "closeDialog": "Close quest dialog",

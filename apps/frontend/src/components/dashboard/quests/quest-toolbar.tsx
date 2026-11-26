@@ -180,7 +180,7 @@ export function QuestToolbar({
                   className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[11px] text-rose-100 tabular-nums"
                 >
                   {completeAllCooldownSeconds !== null
-                    ? `${completeAllCooldownSeconds}s`
+                    ? t('card.durationCompact.seconds', { seconds: completeAllCooldownSeconds })
                     : `${completeAllCompletedCount}/${completeAllTotalCount}`}
                 </span>
               </>

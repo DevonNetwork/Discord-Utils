@@ -250,6 +250,7 @@ export interface NormalizedQuest {
   rewardName: string;
   rewardNameWithArticle: string;
   rewardHeading: string;
+  rewardDurationLabel: string | null;
   orbQuantity: number | null;
   premiumOrbQuantity: number | null;
   orbTheme: QuestOrbTheme;
@@ -656,6 +657,7 @@ export function normalizeDiscordQuest(quest: DiscordQuest, suggestedRank = 0): N
     rewardName: primaryReward.messages.name,
     rewardNameWithArticle,
     rewardHeading,
+    rewardDurationLabel: primaryReward.duration_label?.trim() || null,
     orbQuantity,
     premiumOrbQuantity,
     orbTheme,

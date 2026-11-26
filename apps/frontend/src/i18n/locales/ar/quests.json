@@ -29,18 +29,18 @@
     "hideActivityQuests": "إخفاء مهام الأنشطة",
     "restoreHidden": "استعادة المهام المخفية",
     "sortOptions": {
-      "newest": "الأحدث",
-      "expiring_soon": "تنتهي قريبًا",
-      "most_orbs": "الأكثر Orbs",
-      "alphabetical": "أ - ي"
+      "suggested": "مقترحة",
+      "ending_soon": "تنتهي قريبًا",
+      "highest_reward": "أعلى مكافأة",
+      "newest": "الأحدث"
     },
     "rewardOptions": {
       "orbs": "Discord Orbs",
-      "avatar_decoration": "زينة الصورة الرمزية",
+      "decoration": "زينة الصورة الرمزية",
       "in_game": "مكافآت داخل الألعاب"
     },
     "taskOptions": {
-      "play_game": "لعب لعبة",
+      "play": "لعب لعبة",
       "watch_video": "مشاهدة فيديو",
       "launch_activity": "تشغيل نشاط"
     }
@@ -115,6 +115,8 @@
     "hiddenQuest": "تم إخفاء {{name}}."
   },
   "card": {
+    "eyebrow": "مهمة {{name}}",
+    "bannerAlt": "لافتة ترويجية لمهمة {{name}}",
     "rewardClaimed": "تم استلام المكافأة",
     "completed": "مكتملة",
     "claimed": "تم الاستلام",
@@ -134,9 +136,79 @@
     "promotedBy": "برعاية",
     "ends": "تنتهي {{date}}",
     "claim": "احصل على",
+    "claimReward": "احصل على {{reward}}",
     "progressAria": "تقدم {{name}}",
     "queuedTooltip": "في الطابور (#{{position}}) ضمن إكمال الكل. بانتظار المهام السابقة وفاصل التهدئة 30 ثانية.",
-    "batchDisabledTooltip": "معطّل أثناء تشغيل «إكمال الكل»."
+    "batchDisabledTooltip": "معطّل أثناء تشغيل «إكمال الكل».",
+    "primaryCta": {
+      "completeQuest": "إكمال المهمة",
+      "launchActivity": "تشغيل المهمة",
+      "watchVideo30Plus": "مشاهدة 30 ثانية",
+      "watchVideoShort": "مشاهدة {{seconds}} ثانية"
+    },
+    "secondaryCta": {
+      "learnMore": "معرفة المزيد",
+      "playNow": "العب الآن",
+      "download": "تنزيل",
+      "watchMore": "شاهد المزيد",
+      "watchNow": "شاهد الآن",
+      "visitSite": "زيارة الموقع",
+      "getStarted": "ابدأ الآن",
+      "shopNow": "تسوّق الآن",
+      "signUp": "سجّل الآن",
+      "preOrder": "الطلب المسبق",
+      "buyNow": "اشترِ الآن",
+      "explore": "استكشف",
+      "tryNow": "جرّب الآن",
+      "install": "تثبيت",
+      "open": "فتح",
+      "claim": "احصل عليها",
+      "details": "تفاصيل المهمة"
+    },
+    "descriptions": {
+      "watchVideoDecoration": "شاهد الفيديو لفتح {{reward}} لمدة {{duration}}. احتفظ بها مع Nitro!",
+      "watchVideo": "شاهد الفيديو للفوز بـ {{reward}}!",
+      "watchVideoMobile": "شاهد الفيديو على الهاتف للفوز بـ {{reward}}!",
+      "launchActivity": "أكمل نشاط {{game}} واربح {{reward}}!",
+      "playBefore": "العب ",
+      "playAfter_zero": " لمدة {{count}} دقيقة واربح {{reward}}.",
+      "playAfter_one": " لمدة دقيقة واحدة واربح {{reward}}.",
+      "playAfter_two": " لمدة دقيقتين واربح {{reward}}.",
+      "playAfter_few": " لمدة {{count}} دقائق واربح {{reward}}.",
+      "playAfter_many": " لمدة {{count}} دقيقة واربح {{reward}}.",
+      "playAfter_other": " لمدة {{count}} دقيقة واربح {{reward}}."
+    },
+    "rewardDurations": {
+      "days_zero": "{{count}} يوم",
+      "days_one": "يوم واحد",
+      "days_two": "يومين",
+      "days_few": "{{count}} أيام",
+      "days_many": "{{count}} يومًا",
+      "days_other": "{{count}} يوم",
+      "weeks_zero": "{{count}} أسبوع",
+      "weeks_one": "أسبوع واحد",
+      "weeks_two": "أسبوعين",
+      "weeks_few": "{{count}} أسابيع",
+      "weeks_many": "{{count}} أسبوعًا",
+      "weeks_other": "{{count}} أسبوع",
+      "months_zero": "{{count}} شهر",
+      "months_one": "شهر واحد",
+      "months_two": "شهرين",
+      "months_few": "{{count}} أشهر",
+      "months_many": "{{count}} شهرًا",
+      "months_other": "{{count}} شهر",
+      "years_zero": "{{count}} سنة",
+      "years_one": "سنة واحدة",
+      "years_two": "سنتين",
+      "years_few": "{{count}} سنوات",
+      "years_many": "{{count}} سنة",
+      "years_other": "{{count}} سنة"
+    },
+    "durationCompact": {
+      "seconds": "{{seconds}} ث",
+      "minutes": "{{minutes}} د",
+      "minutesSeconds": "{{minutes}} د {{seconds}} ث"
+    }
   },
   "modal": {
     "closeDialog": "إغلاق نافذة المهمة",

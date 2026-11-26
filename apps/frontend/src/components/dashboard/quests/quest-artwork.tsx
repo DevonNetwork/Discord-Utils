@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import type { NormalizedQuest, QuestOrbTheme } from '@discord-utils/shared';
+import { useT } from 'next-i18next/client';
 
 type StaticBannerKey =
   'endfield' | 'striker' | 'court2k27' | 'firefox' | 'neonrunner' | 'royalmatch' | 'dynamic';
@@ -28,14 +29,16 @@ interface QuestBannerMediaProps {
  * art-directed fallback when the asset is a placeholder or unreachable offline.
  */
 export function QuestBannerMedia({ quest, className = '' }: QuestBannerMediaProps) {
+  const { t } = useT('quests');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const canRenderCdn = Boolean(quest.heroUrl && failedUrl !== quest.heroUrl);
+  const bannerAlt = t('card.bannerAlt', { name: quest.questName });
 
   if (canRenderCdn && quest.heroUrl) {
     return (
       <Image
         src={quest.heroUrl}
-        alt={`${quest.questName} promotional banner`}
+        alt={bannerAlt}
         fill
         unoptimized
         draggable={false}
@@ -51,7 +54,7 @@ export function QuestBannerMedia({ quest, className = '' }: QuestBannerMediaProp
     return (
       <div
         role="img"
-        aria-label={`${quest.questName} promotional banner`}
+        aria-label={bannerAlt}
         className={`pointer-events-none h-full w-full select-none ${className}`}
         style={{
           background: `radial-gradient(ellipse 80% 70% at 72% 24%, ${quest.primaryColor}cc, transparent 62%), linear-gradient(135deg, ${quest.primaryColor}99 0%, ${quest.secondaryColor} 78%, #111216 100%)`,
@@ -63,7 +66,7 @@ export function QuestBannerMedia({ quest, className = '' }: QuestBannerMediaProp
   return (
     <div
       role="img"
-      aria-label={`${quest.questName} promotional banner`}
+      aria-label={bannerAlt}
       className={`pointer-events-none h-full w-full select-none ${className}`}
     >
       {renderFallbackBannerArt(key)}

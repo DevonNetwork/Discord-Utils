@@ -1,9 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { formatQuestDuration, type NormalizedQuest } from '@discord-utils/shared';
+import type { NormalizedQuest } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import { CheckGlyph } from '@/components/icons/nav-icons';
+import {
+  formatLocalizedQuestDuration,
+  getLocalizedQuestDescription,
+  getLocalizedQuestEyebrow,
+  getLocalizedQuestPrimaryCta,
+  getLocalizedQuestRewardHeading,
+  getLocalizedQuestSecondaryCta,
+} from '@/lib/quest-i18n';
 import type { SimulatedQuestProgressEntry } from '@/lib/quest-simulated-progress';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
 import {
@@ -44,6 +53,8 @@ export function QuestCard({
   onHideQuest,
 }: QuestCardProps) {
   const { t } = useT('quests');
+  const language = useAppLanguage();
+  const translateQuest = (key: string, options: Record<string, unknown>) => t(key, options);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
@@ -111,13 +122,19 @@ export function QuestCard({
             ? t('card.inProgress')
             : t('card.enrolled');
 
+  const localizedEyebrow = getLocalizedQuestEyebrow(quest, translateQuest);
+  const localizedRewardHeading = getLocalizedQuestRewardHeading(quest, language, translateQuest);
+  const localizedDescription = getLocalizedQuestDescription(quest, language, translateQuest);
+  const localizedPrimaryCta = getLocalizedQuestPrimaryCta(quest, translateQuest);
+  const localizedSecondaryCta = getLocalizedQuestSecondaryCta(quest, translateQuest);
+
   const actionButtonLabel = isCompleting
     ? t('card.completing')
     : isQueued
       ? t('card.queued', { position: queuePosition })
       : isInProgress
         ? t('card.continueQuest')
-        : quest.primaryCtaLabel;
+        : localizedPrimaryCta;
 
   return (
     <article className="flex flex-col rounded-[12px] bg-[#111216]">
@@ -227,7 +244,7 @@ export function QuestCard({
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-[11px] font-bold uppercase leading-[1.3] tracking-[0.025em] text-[#949cf7]">
-            {quest.eyebrow}
+            {localizedEyebrow}
           </p>
 
           {quest.rewardCategory === 'orbs' ? (
@@ -238,16 +255,16 @@ export function QuestCard({
             </h2>
           ) : (
             <h2 className="mt-1 line-clamp-1 text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#f2f3f5]">
-              {quest.rewardHeading}
+              {localizedRewardHeading}
             </h2>
           )}
 
           <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.45] text-[#949ba4]">
-            {quest.descriptionBeforeHighlight}
-            {quest.highlightText ? (
-              <span className="font-medium text-[#00a8fc]">{quest.highlightText}</span>
+            {localizedDescription.before}
+            {localizedDescription.highlight ? (
+              <span className="font-medium text-[#00a8fc]">{localizedDescription.highlight}</span>
             ) : null}
-            {quest.descriptionAfterHighlight}
+            {localizedDescription.after}
           </p>
         </div>
       </div>
@@ -268,9 +285,13 @@ export function QuestCard({
               ) : null}
               <span>{progressStatusLabel}</span>
             </span>
-            <span dir="ltr" className="font-mono text-[#949ba4] tabular-nums">
-              {formatQuestDuration(displayedProgressSeconds)} /{' '}
-              {formatQuestDuration(quest.taskTargetSeconds)} · {displayedPercent}%
+            <span
+              dir={language === 'ar' ? 'rtl' : 'ltr'}
+              className="font-mono text-[#949ba4] tabular-nums"
+            >
+              {formatLocalizedQuestDuration(displayedProgressSeconds, translateQuest)} /{' '}
+              {formatLocalizedQuestDuration(quest.taskTargetSeconds, translateQuest)} ·{' '}
+              {displayedPercent}%
             </span>
           </div>
           <div
@@ -297,7 +318,7 @@ export function QuestCard({
           onClick={() => onSecondaryAction(quest)}
           className="du-btn du-btn-neutral w-full px-3 text-[13px]"
         >
-          <span className="truncate">{quest.secondaryCtaLabel}</span>
+          <span className="truncate">{localizedSecondaryCta}</span>
         </button>
 
         {isDone ? (

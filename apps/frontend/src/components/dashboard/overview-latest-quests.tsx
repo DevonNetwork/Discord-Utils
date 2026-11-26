@@ -3,7 +3,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { isQuestExpired, normalizeDiscordQuest, type NormalizedQuest } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
-import { LocalizedLink } from '@/components/i18n/localized-link';
+import { LocalizedLink, useAppLanguage } from '@/components/i18n/localized-link';
+import { getLocalizedQuestEyebrow, getLocalizedQuestRewardHeading } from '@/lib/quest-i18n';
 import {
   getClientQuestsCacheSnapshot,
   getFreshCachedQuestsFromStore,
@@ -26,6 +27,10 @@ function newestFirst(quests: readonly NormalizedQuest[]): NormalizedQuest[] {
 
 function LatestQuestTile({ quest }: { quest: NormalizedQuest }) {
   const { t } = useT('quests');
+  const language = useAppLanguage();
+  const translateQuest = (key: string, options: Record<string, unknown>) => t(key, options);
+  const localizedEyebrow = getLocalizedQuestEyebrow(quest, translateQuest);
+  const localizedRewardHeading = getLocalizedQuestRewardHeading(quest, language, translateQuest);
 
   return (
     <LocalizedLink
@@ -59,7 +64,7 @@ function LatestQuestTile({ quest }: { quest: NormalizedQuest }) {
         <QuestRewardArtwork quest={quest} />
         <div className="min-w-0">
           <p className="truncate text-[11px] font-bold tracking-[0.025em] text-[#949cf7] uppercase">
-            {quest.eyebrow}
+            {localizedEyebrow}
           </p>
           {quest.rewardCategory === 'orbs' ? (
             <p className="mt-0.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#f2f3f5]">
@@ -69,7 +74,7 @@ function LatestQuestTile({ quest }: { quest: NormalizedQuest }) {
             </p>
           ) : (
             <p className="mt-0.5 line-clamp-1 text-[14px] font-semibold text-[#f2f3f5]">
-              {quest.rewardHeading}
+              {localizedRewardHeading}
             </p>
           )}
         </div>

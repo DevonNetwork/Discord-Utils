@@ -1,13 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  formatQuestDuration,
-  type NormalizedQuest,
-  type QuestExecutionMode,
-} from '@discord-utils/shared';
+import type { NormalizedQuest, QuestExecutionMode } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
+import { useAppLanguage } from '@/components/i18n/localized-link';
 import { CheckGlyph, CloseCrossGlyph, CopyGlyph } from '@/components/icons/nav-icons';
+import {
+  formatLocalizedQuestDuration,
+  getLocalizedQuestDescription,
+  getLocalizedQuestEyebrow,
+  getLocalizedQuestPrimaryCta,
+  getLocalizedQuestRewardHeading,
+  getLocalizedQuestSecondaryCta,
+} from '@/lib/quest-i18n';
 import type { SimulatedQuestProgressEntry } from '@/lib/quest-simulated-progress';
 import { QuestBannerMedia, QuestLogotype, QuestRewardArtwork } from './quest-artwork';
 import type { QuestProgressState } from './quest-card';
@@ -60,6 +65,8 @@ function QuestDetailModalDialog({
   onCopyQuestId,
 }: QuestDetailModalDialogProps) {
   const { t } = useT(['quests', 'common']);
+  const language = useAppLanguage();
+  const translateQuest = (key: string, options: Record<string, unknown>) => t(key, options);
   const [copiedId, setCopiedId] = useState(false);
 
   useEffect(() => {
@@ -115,15 +122,21 @@ function QuestDetailModalDialog({
               : t('card.enrolled')
             : t('card.notStarted');
 
+  const localizedEyebrow = getLocalizedQuestEyebrow(quest, translateQuest);
+  const localizedRewardHeading = getLocalizedQuestRewardHeading(quest, language, translateQuest);
+  const localizedDescription = getLocalizedQuestDescription(quest, language, translateQuest);
+  const localizedPrimaryCta = getLocalizedQuestPrimaryCta(quest, translateQuest);
+  const localizedSecondaryCta = getLocalizedQuestSecondaryCta(quest, translateQuest);
+
   const primaryButtonLabel = isCompleting
     ? t('card.completing')
     : isQueued
       ? t('card.queued', { position: queuePosition })
       : isInProgress
         ? t('card.continueQuest')
-        : quest.primaryCtaLabel;
+        : localizedPrimaryCta;
 
-  const formattedDuration = formatQuestDuration(quest.taskTargetSeconds);
+  const formattedDuration = formatLocalizedQuestDuration(quest.taskTargetSeconds, translateQuest);
   const taskSummary =
     quest.taskCategory === 'watch_video'
       ? quest.mobileOnlyVideo
@@ -184,7 +197,7 @@ function QuestDetailModalDialog({
             <QuestRewardArtwork quest={quest} size="modal" />
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.03em] text-[#949cf7]">
-                {quest.eyebrow}
+                {localizedEyebrow}
               </p>
               <h2
                 id="quest-detail-title"
@@ -197,15 +210,17 @@ function QuestDetailModalDialog({
                     <span>{quest.rewardName}</span>
                   </>
                 ) : (
-                  <span>{quest.rewardHeading}</span>
+                  <span>{localizedRewardHeading}</span>
                 )}
               </h2>
               <p className="mt-1 text-[13px] leading-relaxed text-[#b5bac1]">
-                {quest.descriptionBeforeHighlight}
-                {quest.highlightText ? (
-                  <span className="font-medium text-[#00a8fc]">{quest.highlightText}</span>
+                {localizedDescription.before}
+                {localizedDescription.highlight ? (
+                  <span className="font-medium text-[#00a8fc]">
+                    {localizedDescription.highlight}
+                  </span>
                 ) : null}
-                {quest.descriptionAfterHighlight}
+                {localizedDescription.after}
               </p>
             </div>
           </div>
@@ -225,9 +240,12 @@ function QuestDetailModalDialog({
                 ) : null}
                 <span>{progressHeading}</span>
               </span>
-              <span dir="ltr" className="font-mono text-[#949ba4] tabular-nums">
-                {formatQuestDuration(displayedProgressSeconds)} /{' '}
-                {formatQuestDuration(quest.taskTargetSeconds)} ({displayedPercent}%)
+              <span
+                dir={language === 'ar' ? 'rtl' : 'ltr'}
+                className="font-mono text-[#949ba4] tabular-nums"
+              >
+                {formatLocalizedQuestDuration(displayedProgressSeconds, translateQuest)} /{' '}
+                {formattedDuration} ({displayedPercent}%)
               </span>
             </div>
 
@@ -294,7 +312,7 @@ function QuestDetailModalDialog({
                 rel="noopener noreferrer"
                 className="du-btn du-btn-neutral px-4 text-[13px]"
               >
-                {quest.secondaryCtaLabel}
+                {localizedSecondaryCta}
               </a>
             ) : null}
 
