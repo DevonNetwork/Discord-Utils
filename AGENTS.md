@@ -149,7 +149,7 @@ pnpm --filter @discord-utils/shared add <pkg>
    - Avoid adding heavy client libraries when built-in APIs or CSS work.
 4. **Handle all UI states:** Cover loading, empty, validation error, and backend-offline states cleanly.
 5. **Accessibility:** Use semantic elements (`<main>`, `<header>`, `<section>`, `<button type="button">`), pair every `<input>` with a `<label>`, mark decorative icons `aria-hidden="true"`, and keep keyboard navigation intact.
-6. **Follow DESIGN.md:** Keep colors, typography (`Geist` / `Geist Mono`), hairline grid borders, button patterns, and motion rules aligned with [DESIGN.md](./DESIGN.md).
+6. **Follow DESIGN.md:** Keep colors, typography (`Geist` / `Geist Mono`), tonal surfaces, tactile button patterns, and motion rules aligned with [DESIGN.md](./DESIGN.md).
 7. **Public env variables:** Never expose secrets through `NEXT_PUBLIC_*`. Add every new env variable to `apps/frontend/.env.example`.
 
 ### Backend (`apps/backend`)
