@@ -152,7 +152,7 @@ export const SETTINGS_NAV_ITEM: DashboardNavItem = {
   label: 'Settings',
   href: '/dashboard/settings',
   section: 'Account',
-  summary: 'Review your Discord profile, 4K PNG avatar asset, and current session metadata.',
+  summary: 'Your profile, language, Local Mode, and signed-in devices.',
   status: 'live',
   icon: SettingsGlyph,
 };

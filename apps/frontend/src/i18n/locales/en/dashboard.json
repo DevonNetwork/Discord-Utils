@@ -21,7 +21,7 @@
     "markdownTitle": "Markdown",
     "markdownDescription": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting.",
     "settingsTitle": "Settings",
-    "settingsDescription": "Review your connected Discord profile, 4K PNG avatar, language, and active session."
+    "settingsDescription": "Your Discord profile, language, Local Mode, and the devices signed in to your account."
   },
   "groups": {
     "workspace": "Workspace",
@@ -68,7 +68,7 @@
     },
     "settings": {
       "label": "Settings",
-      "summary": "Review your Discord profile, 4K PNG avatar asset, language, and current session metadata."
+      "summary": "Your profile, language, Local Mode, and signed-in devices."
     }
   },
   "shell": {
@@ -288,43 +288,59 @@
   },
   "settings": {
     "heading": "Settings",
-    "subtitle": "Manage your connected Discord profile, interface language, quest execution mode, and active workspace session.",
-    "avatarMetaCustom": "4K PNG avatar (4096 x 4096)",
-    "avatarMetaDefault": "4K PNG avatar (Default Discord PNG)",
-    "open4kPng": "Open 4K PNG",
-    "discordId": "Discord ID",
-    "accountCreated": "Discord account created",
-    "firstSignIn": "First sign-in",
-    "sessionExpires": "Session expires",
+    "subtitle": "Your profile, preferences, and the devices signed in to your account.",
+    "profile": {
+      "heading": "Profile",
+      "discordId": "Discord ID",
+      "accountCreated": "Discord account created",
+      "firstSignIn": "First signed in here"
+    },
+    "preferences": {
+      "heading": "Preferences"
+    },
     "language": {
       "heading": "Language",
-      "description": "Choose the interface language for Discord Utils. Your choice is saved to your account and remembered on every visit.",
-      "activeBadge": "{{name}} ({{dir}})",
-      "englishDescription": "Default interface language · Left-to-right layout",
-      "arabicDescription": "Full Arabic interface · Right-to-left layout",
-      "saving": "Saving preference...",
-      "savedHint": "Synced with your browser and account profile.",
-      "active": "Active"
+      "description": "Saved to your account and used on every device.",
+      "saving": "Saving..."
     },
     "localMode": {
       "heading": "Local Mode",
-      "enabledBadge": "Enabled (Browser IP)",
-      "offBadge": "Off (Server Mode)",
-      "description": "Enabled by default. Sends Discord token checks, quest lookups, enrollments, and video progress directly from your browser using your own IP address so region-specific quests appear. Only play-quest heartbeats use an Electron desktop-header relay (with your browser locale, timezone, and session ID) because browsers cannot set desktop User-Agent headers.",
-      "disableSr": "Disable Local Mode",
-      "enableSr": "Enable Local Mode",
-      "whereRequestsRun": "Where Discord requests run",
-      "whereLocal": "Directly from this browser tab using your own network IP",
-      "whereServer": "Through the Discord-Utils backend server",
-      "howTokensHandled": "How account tokens are handled",
-      "tokensLocal": "Encrypted at rest, held only in tab memory (never localStorage), and cleared on logout or mode switch",
-      "tokensServer": "Encrypted at rest on the backend and never sent to your browser"
+      "description": "Send quest requests from this browser's IP so quests for your region show up.",
+      "statusLocal": "On: requests run from this browser. Account tokens stay in tab memory only.",
+      "statusServer": "Off: requests run through the Discord Utils server. Tokens never reach your browser."
     },
-    "session": {
-      "heading": "Current session",
-      "description": "Signing out ends this browser session while keeping your Discord account untouched.",
+    "sessions": {
+      "heading": "Where you're signed in",
+      "description": "Browsers signed in to your Discord Utils account. Sign out any you don't recognize.",
+      "listLabel": "Open sessions",
+      "thisDevice": "This device",
+      "deviceOn": "{{browser}} on {{os}}",
+      "unknownDevice": "Unknown device",
+      "activeNow": "Active now",
+      "lastActive": "Active {{time}}",
+      "signedInAt": "Signed in",
+      "ipNotRecorded": "IP not recorded",
+      "details": "Details",
+      "hideDetails": "Hide details",
+      "firstIp": "Sign-in IP",
+      "lastIp": "Last seen IP",
+      "userAgent": "User agent",
+      "expires": "Expires",
+      "signOut": "Sign out",
+      "signingOut": "Signing out...",
       "logOut": "Log out",
-      "loggingOut": "Logging out..."
+      "loggingOut": "Logging out...",
+      "signOutOthers": "Sign out other sessions",
+      "confirmOthers": "Sign out every session except this one?",
+      "confirm": "Sign out all",
+      "cancel": "Cancel",
+      "revokedOne": "Session signed out.",
+      "revokedOthers": "All other sessions signed out.",
+      "onlyThisDevice": "No other sessions. You're only signed in on this device.",
+      "loading": "Loading sessions",
+      "loadFailed": "Couldn't load your sessions. Check your connection and try again.",
+      "retry": "Try again",
+      "revokeFailed": "Couldn't sign out that session. Try again."
     }
   }
 }

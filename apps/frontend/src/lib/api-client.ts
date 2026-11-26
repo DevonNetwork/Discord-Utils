@@ -1,4 +1,5 @@
 import {
+  AccountSessionsResponseSchema,
   AddConnectedAccountResponseSchema,
   ApiErrorSchema,
   AuthMeResponseSchema,
@@ -14,11 +15,13 @@ import {
   QuestHeartbeatProxyResponseSchema,
   RemoteAuthSessionResponseSchema,
   RemoveConnectedAccountResponseSchema,
+  RevokeSessionsResponseSchema,
   SnowflakeIdSchema,
   SyncBadgesRequestSchema,
   UpdateLanguagePreferenceRequestSchema,
   UpdateLanguagePreferenceResponseSchema,
   UserBadgesResponseSchema,
+  type AccountSessionsResponse,
   type AddConnectedAccountResponse,
   type AppLanguage,
   type AuthMeResponse,
@@ -36,6 +39,7 @@ import {
   type QuestHeartbeatProxyResponse,
   type RemoteAuthSessionResponse,
   type RemoveConnectedAccountResponse,
+  type RevokeSessionsResponse,
   type SyncBadgesRequest,
   type UpdateLanguagePreferenceResponse,
   type UserBadgesResponse,
@@ -202,6 +206,86 @@ export async function logoutCurrentSession(signal?: AbortSignal): Promise<Logout
 
   const json: unknown = await response.json();
   return LogoutResponseSchema.parse(json);
+}
+
+/**
+ * Lists every open session on the signed-in account, flagging the one making the request.
+ */
+export async function fetchAccountSessions(signal?: AbortSignal): Promise<AccountSessionsResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/auth/sessions`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to load sessions (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return AccountSessionsResponseSchema.parse(json);
+}
+
+/**
+ * Signs out one of the account's other sessions. The current session uses logoutCurrentSession.
+ */
+export async function revokeAccountSession(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<RevokeSessionsResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/auth/sessions/${encodeURIComponent(sessionId)}`,
+    {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to sign out session (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return RevokeSessionsResponseSchema.parse(json);
+}
+
+/**
+ * Signs out every session on the account except the one making the request.
+ */
+export async function revokeOtherAccountSessions(
+  signal?: AbortSignal,
+): Promise<RevokeSessionsResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/auth/sessions/revoke-others`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to sign out other sessions (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return RevokeSessionsResponseSchema.parse(json);
 }
 
 /**
