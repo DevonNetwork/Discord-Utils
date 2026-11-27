@@ -3,7 +3,11 @@ import {
   buildClassicEmbedPayload,
   buildComponentsV2Payload,
   buildWebhookPayload,
+  collectClassicEmbedMedia,
+  collectComponentsV2Media,
   ComponentType,
+  createEmptyEmbedDraft,
+  hasInteractiveComponents,
   countV2Components,
   hexToColorInt,
   isDiscordWebhookUrl,
@@ -295,5 +299,46 @@ describe('webhooks', () => {
   it('converts hex colors', () => {
     expect(hexToColorInt('#FFFFFF')).toBe(0xffffff);
     expect(hexToColorInt('fff')).toBeNull();
+  });
+});
+
+describe('local media collection', () => {
+  it('lists uploaded classic embed images with their attachment filenames', () => {
+    const draft = {
+      ...createEmptyEmbedDraft(),
+      author: 'Release bot',
+      authorIconUrl: 'blob:http://localhost/a',
+      thumbnailUrl: 'https://cdn.example/x.png',
+      imageUrl: 'data:image/png;base64,AAAA',
+    };
+    expect(collectClassicEmbedMedia(draft)).toEqual([
+      { filename: 'author-icon.png', url: 'blob:http://localhost/a' },
+      { filename: 'image.png', url: 'data:image/png;base64,AAAA' },
+    ]);
+    const payload = JSON.stringify(buildClassicEmbedPayload(draft, ''));
+    expect(payload).toContain('attachment://author-icon.png');
+    expect(payload).toContain('attachment://image.png');
+  });
+
+  it('lists uploaded Components V2 media and flags interactive blocks', () => {
+    const draft: ComponentsV2Draft = {
+      accentColor: null,
+      blocks: [
+        { id: 'a', type: 'text', content: 'hi' },
+        {
+          id: 'b',
+          type: 'media',
+          items: [
+            { url: 'https://cdn.example/1.png', description: '' },
+            { url: 'blob:http://localhost/2', description: '' },
+          ],
+        },
+      ],
+    };
+    expect(collectComponentsV2Media(draft)).toEqual([
+      { filename: 'media-2-2.png', url: 'blob:http://localhost/2' },
+    ]);
+    expect(JSON.stringify(buildComponentsV2Payload(draft))).toContain('attachment://media-2-2.png');
+    expect(hasInteractiveComponents(draft)).toBe(false);
   });
 });

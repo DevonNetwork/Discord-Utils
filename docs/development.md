@@ -23,18 +23,18 @@ On PowerShell, use `Copy-Item` instead of `cp`. The shared package has to be bui
 
 Run these from the repo root.
 
-| Command             | What it does                                  |
-| ------------------- | --------------------------------------------- |
-| `pnpm dev`          | Frontend, backend and shared watcher together |
-| `pnpm dev:frontend` | Only the Next.js dev server                   |
-| `pnpm dev:backend`  | Only the NestJS API, in watch mode            |
-| `pnpm build`        | Build every workspace in dependency order     |
-| `pnpm lint`         | ESLint everywhere                             |
-| `pnpm typecheck`    | `tsc --noEmit` everywhere                     |
-| `pnpm test`         | Vitest everywhere                             |
-| `pnpm format`       | Prettier, write mode                          |
-| `pnpm format:check` | Prettier, check only                          |
-| `pnpm clean`        | Remove build output and Turborepo caches      |
+| Command             | What it does                                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `pnpm dev`          | Frontend, backend and shared watcher together                                                 |
+| `pnpm dev:frontend` | Builds `shared`, then only the Next.js dev server (no Turborepo, safe to background with `&`) |
+| `pnpm dev:backend`  | Builds `shared`, then only the NestJS API in watch mode (no Turborepo)                        |
+| `pnpm build`        | Build every workspace in dependency order                                                     |
+| `pnpm lint`         | ESLint everywhere                                                                             |
+| `pnpm typecheck`    | `tsc --noEmit` everywhere                                                                     |
+| `pnpm test`         | Vitest everywhere                                                                             |
+| `pnpm format`       | Prettier, write mode                                                                          |
+| `pnpm format:check` | Prettier, check only                                                                          |
+| `pnpm clean`        | Remove build output and Turborepo caches                                                      |
 
 ## Environment variables
 
