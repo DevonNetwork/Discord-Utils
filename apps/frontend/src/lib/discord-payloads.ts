@@ -343,6 +343,51 @@ function blockToComponent(block: V2Block, blockIndex: number) {
   }
 }
 
+export interface LocalMediaReference {
+  filename: string;
+  url: string;
+}
+
+function isLocalMediaUrl(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.startsWith('blob:') || trimmed.startsWith('data:');
+}
+
+function localMedia(candidates: readonly (readonly [string, string])[]): LocalMediaReference[] {
+  return candidates
+    .filter(([url]) => isLocalMediaUrl(url))
+    .map(([url, name]) => ({ filename: `${name}.png`, url: url.trim() }));
+}
+
+export function collectClassicEmbedMedia(draft: EmbedDraft): LocalMediaReference[] {
+  return localMedia([
+    [draft.authorIconUrl, 'author-icon'],
+    [draft.footerIconUrl, 'footer-icon'],
+    [draft.thumbnailUrl, 'thumbnail'],
+    [draft.imageUrl, 'image'],
+  ]);
+}
+
+export function collectComponentsV2Media(draft: ComponentsV2Draft): LocalMediaReference[] {
+  return localMedia(
+    draft.blocks.flatMap((block, blockIndex): (readonly [string, string])[] => {
+      if (block.type === 'section' && block.accessoryType === 'thumbnail') {
+        return [[block.thumbnailUrl, `section-${blockIndex + 1}-thumbnail`]];
+      }
+      if (block.type === 'media') {
+        return block.items.map(
+          (item, itemIndex) => [item.url, `media-${blockIndex + 1}-${itemIndex + 1}`] as const,
+        );
+      }
+      return [];
+    }),
+  );
+}
+
+export function hasInteractiveComponents(draft: ComponentsV2Draft): boolean {
+  return draft.blocks.some((block) => block.type === 'action');
+}
+
 export function buildComponentsV2Payload(draft: ComponentsV2Draft) {
   const accent = draft.accentColor ? hexToColorInt(draft.accentColor) : null;
 

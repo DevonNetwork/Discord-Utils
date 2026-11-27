@@ -308,13 +308,13 @@
   },
   "toolPages": {
     "embedBuilderHeading": "Embed Builder",
-    "embedBuilderSubtitle": "Compose classic embeds or Components V2 with optional accent color, emoji, media uploads, and nested response embeds. Preview live and copy validated JSON.",
+    "embedBuilderSubtitle": "Build a classic embed or a Components V2 message, preview it live, and send it to any webhook.",
     "markdownHeading": "Markdown",
     "markdownSubtitle": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting. Use the toolbar for bold, italic, underline, strike, preview, and emoji.",
     "permissionsHeading": "Permissions",
     "permissionsSubtitle": "Calculate and inspect Discord role and bot permission bitfields with clear flag explanations. Paste a number to decode it, or click flags to build one.",
     "webhooksHeading": "Webhooks",
-    "webhooksSubtitle": "Build, inspect, and test official Discord webhook payloads with structured validation, then send a test to your own channel."
+    "webhooksSubtitle": "Write a webhook message, preview it as it will appear, and send it to your channel."
   },
   "plannedTool": {
     "heading": "Queued for this workspace",

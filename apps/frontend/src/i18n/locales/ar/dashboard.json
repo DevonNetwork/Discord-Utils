@@ -340,13 +340,13 @@
   },
   "toolPages": {
     "embedBuilderHeading": "منشئ Embed",
-    "embedBuilderSubtitle": "صمّم بطاقات Embed الكلاسيكية أو Components V2 مع لون مميز وإيموجي ورفع وسائط وبطاقات رد متداخلة. عاين مباشرة وانسخ JSON صالحًا.",
+    "embedBuilderSubtitle": "أنشئ Embed كلاسيكيًا أو رسالة Components V2، وعاينها مباشرة، وأرسلها إلى أي Webhook.",
     "markdownHeading": "Markdown",
     "markdownSubtitle": "عاين تنسيقات Discord وكتل الأكواد والنصوص المخفية والعناوين قبل النشر. استخدم شريط الأدوات للخط العريض والمائل والتسطير والشطب والمعاينة والإيموجي.",
     "permissionsHeading": "الصلاحيات",
     "permissionsSubtitle": "احسب وافحص حقول البت لصلاحيات الرتب والبوتات مع شرح واضح لكل صلاحية. الصق رقمًا لفك تشفيره أو اختر الصلاحيات لبناء رقم جديد.",
     "webhooksHeading": "Webhooks",
-    "webhooksSubtitle": "أنشئ وافحص واختبر حمولات Discord Webhook الرسمية مع تحقق منظم، ثم أرسل اختبارًا إلى قناتك مباشرة."
+    "webhooksSubtitle": "اكتب رسالة Webhook، وعاينها كما ستظهر، وأرسلها إلى قناتك."
   },
   "plannedTool": {
     "heading": "قيد الإعداد لمساحة العمل هذه",

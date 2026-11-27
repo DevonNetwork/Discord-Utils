@@ -162,9 +162,12 @@
     "adminWarning": "> ⚠️ صلاحية **المسؤول** تتجاوز جميع الصلاحيات أعلاه. امنحها فقط للبوتات الموثوقة تمامًا.",
     "groups": {
       "General": "عام",
+      "Membership": "العضوية",
       "Text": "نصية",
       "Voice": "صوتية",
-      "Moderation": "إشراف"
+      "Apps": "التطبيقات",
+      "Events": "الفعاليات",
+      "Advanced": "متقدم"
     },
     "flags": {
       "VIEW_CHANNEL": {
@@ -250,6 +253,130 @@
       "MODERATE_MEMBERS": {
         "label": "تقييد الأعضاء مؤقتًا",
         "description": "إسكات الأعضاء مؤقتًا على مستوى السيرفر"
+      },
+      "CREATE_GUILD_EXPRESSIONS": {
+        "label": "إنشاء التعبيرات",
+        "description": "إضافة رموز تعبيرية وملصقات وأصوات وتعديل ما أضافه"
+      },
+      "MANAGE_GUILD_EXPRESSIONS": {
+        "label": "إدارة التعبيرات",
+        "description": "تعديل وحذف الرموز والملصقات والأصوات التي أضافها أي شخص"
+      },
+      "VIEW_AUDIT_LOG": {
+        "label": "عرض سجل التدقيق",
+        "description": "قراءة سجل التغييرات التي جرت في السيرفر"
+      },
+      "VIEW_GUILD_INSIGHTS": {
+        "label": "عرض إحصاءات السيرفر",
+        "description": "رؤية تحليلات السيرفر وإحصاءات النمو"
+      },
+      "VIEW_CREATOR_MONETIZATION_ANALYTICS": {
+        "label": "عرض تحليلات الربح",
+        "description": "رؤية إحصاءات اشتراكات الأدوار"
+      },
+      "CREATE_INSTANT_INVITE": {
+        "label": "إنشاء دعوة",
+        "description": "دعوة أشخاص جدد إلى السيرفر"
+      },
+      "CHANGE_NICKNAME": {
+        "label": "تغيير الاسم المستعار",
+        "description": "تغيير اسمه المستعار"
+      },
+      "MANAGE_NICKNAMES": {
+        "label": "إدارة الأسماء المستعارة",
+        "description": "تغيير الأسماء المستعارة للأعضاء الآخرين"
+      },
+      "SEND_MESSAGES_IN_THREADS": {
+        "label": "إرسال رسائل في السلاسل",
+        "description": "النشر داخل السلاسل"
+      },
+      "CREATE_PUBLIC_THREADS": {
+        "label": "إنشاء سلاسل عامة",
+        "description": "بدء سلاسل عامة وسلاسل إعلانات"
+      },
+      "CREATE_PRIVATE_THREADS": {
+        "label": "إنشاء سلاسل خاصة",
+        "description": "بدء سلاسل بالدعوة فقط"
+      },
+      "USE_EXTERNAL_STICKERS": {
+        "label": "استخدام ملصقات خارجية",
+        "description": "استخدام ملصقات مخصصة من سيرفرات أخرى"
+      },
+      "PIN_MESSAGES": {
+        "label": "تثبيت الرسائل",
+        "description": "تثبيت الرسائل وإلغاء تثبيتها"
+      },
+      "BYPASS_SLOWMODE": {
+        "label": "تجاوز الوضع البطيء",
+        "description": "إرسال الرسائل دون انتظار الوضع البطيء"
+      },
+      "MANAGE_THREADS": {
+        "label": "إدارة السلاسل",
+        "description": "أرشفة السلاسل وحذفها ورؤية كل السلاسل الخاصة"
+      },
+      "SEND_TTS_MESSAGES": {
+        "label": "إرسال رسائل منطوقة",
+        "description": "إرسال رسائل ‎/tts تُقرأ بصوت عالٍ"
+      },
+      "SEND_VOICE_MESSAGES": {
+        "label": "إرسال رسائل صوتية",
+        "description": "تسجيل الرسائل الصوتية وإرسالها"
+      },
+      "SEND_POLLS": {
+        "label": "إنشاء استطلاعات",
+        "description": "نشر استطلاعات في القنوات"
+      },
+      "STREAM": {
+        "label": "الفيديو",
+        "description": "مشاركة الكاميرا أو الشاشة والبث المباشر"
+      },
+      "USE_SOUNDBOARD": {
+        "label": "استخدام لوحة الأصوات",
+        "description": "تشغيل أصوات لوحة الأصوات في القنوات الصوتية"
+      },
+      "USE_EXTERNAL_SOUNDS": {
+        "label": "استخدام أصوات خارجية",
+        "description": "تشغيل أصوات لوحة الأصوات من سيرفرات أخرى"
+      },
+      "USE_VAD": {
+        "label": "استخدام نشاط الصوت",
+        "description": "التحدث دون الضغط للتحدث"
+      },
+      "PRIORITY_SPEAKER": {
+        "label": "متحدث ذو أولوية",
+        "description": "خفض صوت المتحدثين الآخرين أثناء التحدث"
+      },
+      "DEAFEN_MEMBERS": {
+        "label": "كتم سماع الأعضاء",
+        "description": "منع الأعضاء الآخرين من السماع في القنوات الصوتية"
+      },
+      "SET_VOICE_CHANNEL_STATUS": {
+        "label": "تعيين حالة القناة الصوتية",
+        "description": "تغيير الحالة المعروضة على القناة الصوتية"
+      },
+      "REQUEST_TO_SPEAK": {
+        "label": "طلب التحدث",
+        "description": "طلب التحدث في قنوات المنصة"
+      },
+      "USE_APPLICATION_COMMANDS": {
+        "label": "استخدام أوامر التطبيقات",
+        "description": "استخدام أوامر الشرطة المائلة وأوامر القائمة"
+      },
+      "USE_EMBEDDED_ACTIVITIES": {
+        "label": "استخدام الأنشطة",
+        "description": "بدء الأنشطة والانضمام إليها"
+      },
+      "USE_EXTERNAL_APPS": {
+        "label": "استخدام تطبيقات خارجية",
+        "description": "السماح لتطبيقات المستخدم بنشر ردود عامة"
+      },
+      "CREATE_EVENTS": {
+        "label": "إنشاء فعاليات",
+        "description": "جدولة الفعاليات وتعديل ما أنشأه"
+      },
+      "MANAGE_EVENTS": {
+        "label": "إدارة الفعاليات",
+        "description": "تعديل وحذف الفعاليات التي أنشأها أي شخص"
       }
     }
   },
@@ -267,5 +394,147 @@
     "networkError": "تعذّر الوصول إلى Discord. تحقّق من الرابط وحاول مجددًا.",
     "fallbackAuthor": "Webhook",
     "nothingToSend": "لا يوجد محتوى للإرسال بعد."
+  },
+  "permissionsTool": {
+    "valueLabel": "قيمة الصلاحيات",
+    "hexLabel": "سداسي عشري",
+    "copyValue": "نسخ القيمة",
+    "selected_zero": "لم تُحدَّد أي صلاحية",
+    "selected_one": "صلاحية واحدة محددة",
+    "selected_two": "صلاحيتان محددتان",
+    "selected_few": "{{count}} صلاحيات محددة",
+    "selected_many": "{{count}} صلاحية محددة",
+    "selected_other": "{{count}} صلاحية محددة",
+    "presetsLabel": "ابدأ من قالب جاهز",
+    "presets": {
+      "basicBot": "بوت أساسي",
+      "moderator": "مشرف",
+      "musicBot": "بوت موسيقى",
+      "readOnly": "قراءة فقط",
+      "admin": "مسؤول"
+    },
+    "clearAll": "مسح الكل",
+    "searchLabel": "البحث في الصلاحيات",
+    "searchPlaceholder": "ابحث، مثلًا: مهلة أو سلاسل",
+    "noResults": "لا توجد صلاحية تطابق «{{query}}».",
+    "groupCount": "{{selected}} من {{total}}",
+    "selectAll": "تحديد الكل",
+    "clearGroup": "مسح",
+    "sensitive": "حساسة",
+    "bit": "البت {{bit}}",
+    "summaryHeading": "الصلاحيات المحددة",
+    "noneSelected": "لم تحدد شيئًا بعد. اختر قالبًا جاهزًا أو حدد الصلاحيات التي تحتاجها.",
+    "adminNotice": "صلاحية المسؤول تمنح كل الصلاحيات وتتجاوز إعدادات القنوات. امنحها فقط للبوتات التي تثق بها تمامًا.",
+    "sensitiveNotice_zero": "لا توجد صلاحيات حساسة محددة.",
+    "sensitiveNotice_one": "صلاحية حساسة واحدة محددة. امنحها فقط للبوتات والأدوار التي تثق بها.",
+    "sensitiveNotice_two": "صلاحيتان حساستان محددتان. امنحهما فقط للبوتات والأدوار التي تثق بها.",
+    "sensitiveNotice_few": "{{count}} صلاحيات حساسة محددة. امنحها فقط للبوتات والأدوار التي تثق بها.",
+    "sensitiveNotice_many": "{{count}} صلاحية حساسة محددة. امنحها فقط للبوتات والأدوار التي تثق بها.",
+    "sensitiveNotice_other": "{{count}} صلاحية حساسة محددة. امنحها فقط للبوتات والأدوار التي تثق بها.",
+    "unknownBits": "تتضمن بتات لا يعرّفها Discord: {{bits}}",
+    "inviteHeading": "رابط دعوة البوت",
+    "clientIdLabel": "معرّف التطبيق",
+    "clientIdHint": "تجده في بوابة المطورين ضمن المعلومات العامة.",
+    "clientIdInvalid": "معرّف التطبيق يتكون من 17 إلى 20 رقمًا.",
+    "scopesLabel": "النطاقات",
+    "scopeBot": "بوت",
+    "scopeBotHint": "ينضم إلى السيرفر بهذه الصلاحيات",
+    "scopeCommands": "أوامر الشرطة المائلة",
+    "scopeCommandsHint": "يسمح للتطبيق بإضافة أوامره",
+    "scopesRequired": "اختر نطاقًا واحدًا على الأقل.",
+    "copyInvite": "نسخ الرابط",
+    "openInvite": "فتح",
+    "inviteEmpty": "أدخل معرّف التطبيق لإنشاء رابط الدعوة."
+  },
+  "webhookTool": {
+    "destinationHeading": "الوجهة",
+    "messageHeading": "الرسالة",
+    "usernamePlaceholder": "اسم الـWebhook نفسه",
+    "avatarPlaceholder": "صورة الـWebhook نفسها",
+    "identityHint": "اترك الاسم والصورة فارغين للنشر باسم الـWebhook نفسه.",
+    "sendHeading": "الإرسال"
+  },
+  "sender": {
+    "heading": "الإرسال إلى Webhook",
+    "urlLabel": "رابط الـWebhook",
+    "urlPlaceholder": "https://discord.com/api/webhooks/…",
+    "showUrl": "إظهار الرابط",
+    "hideUrl": "إخفاء الرابط",
+    "privacyNote": "يُرسَل مباشرةً من متصفحك إلى Discord. لا يُحفظ الرابط ولا يُرسَل إلى Discord Utils أبدًا، وتُعطّل الإشارات حتى لا يُزعج أحد.",
+    "checking": "جارٍ التحقق من الـWebhook...",
+    "postsAs": "ينشر باسم {{name}}",
+    "unnamed": "Webhook بلا اسم",
+    "channel": "القناة {{id}}",
+    "invalidUrl": "هذا ليس رابط Discord Webhook صالحًا.",
+    "notFound": "حُذف هذا الـWebhook أو أن الرابط خاطئ.",
+    "lookupFailed": "تعذّر الوصول إلى Discord للتحقق من هذا الـWebhook.",
+    "silent": "إرسال بصمت",
+    "silentHint": "دون إشعارات على الهاتف أو سطح المكتب.",
+    "send": "إرسال الرسالة",
+    "sending": "جارٍ الإرسال...",
+    "sent": "تم الإرسال. تحقّق من قناتك.",
+    "deleteSent": "حذف الرسالة المرسلة",
+    "deleting": "جارٍ الحذف...",
+    "deleted": "تم حذف الرسالة.",
+    "deleteFailed": "تعذّر حذف الرسالة. ربما حُذفت بالفعل.",
+    "rejected": "رفض Discord الرسالة (الحالة {{status}}).",
+    "rateLimited": "تمهّل. حاول مجددًا بعد {{seconds}} ث.",
+    "rateLimitedShort": "تمهّل وحاول مجددًا بعد قليل.",
+    "networkError": "تعذّر الوصول إلى Discord. تحقّق من اتصالك وحاول مجددًا.",
+    "fixIssues": "أصلح المشكلات أعلاه قبل الإرسال.",
+    "attachments_zero": "لا توجد صور مرفوعة.",
+    "attachments_one": "ستُرفق صورة مرفوعة واحدة.",
+    "attachments_two": "ستُرفق صورتان مرفوعتان.",
+    "attachments_few": "ستُرفق {{count}} صور مرفوعة.",
+    "attachments_many": "ستُرفق {{count}} صورة مرفوعة.",
+    "attachments_other": "ستُرفق {{count}} صورة مرفوعة.",
+    "interactiveWarning": "الأزرار التفاعلية تعمل فقط مع Webhooks يملكها بوت. قد يرفض Discord هذه الرسالة."
+  },
+  "jsonPanel": {
+    "lines_zero": "بلا أسطر",
+    "lines_one": "سطر واحد",
+    "lines_two": "سطران",
+    "lines_few": "{{count}} أسطر",
+    "lines_many": "{{count}} سطرًا",
+    "lines_other": "{{count}} سطر"
+  },
+  "embedTool": {
+    "loadExample": "تحميل مثال",
+    "clear": "مسح"
+  },
+  "embedStudio": {
+    "ready": "جاهز للإرسال",
+    "issues_zero": "لا توجد مشكلات",
+    "issues_one": "مشكلة واحدة",
+    "issues_two": "مشكلتان",
+    "issues_few": "{{count}} مشكلات",
+    "issues_many": "{{count}} مشكلة",
+    "issues_other": "{{count}} مشكلة",
+    "copyJson": "نسخ JSON",
+    "outputAria": "المخرجات",
+    "sendTab": "الإرسال إلى Webhook",
+    "jsonTab": "JSON",
+    "messageSection": "الرسالة",
+    "messageHint": "نص عادي يظهر فوق الـEmbed. اختياري.",
+    "messagePlaceholder": "اكتب رسالة…",
+    "authorSection": "الكاتب",
+    "authorName": "الاسم",
+    "bodySection": "المحتوى",
+    "titleLink": "رابط العنوان",
+    "descriptionPlaceholder": "عن ماذا يتحدث هذا الـEmbed؟",
+    "accentColor": "اللون المميز",
+    "noColor": "بلا لون",
+    "fieldsSection": "الحقول",
+    "fieldsHint": "{{count}} من {{max}} · الحقول المضمّنة تظهر جنبًا إلى جنب، حتى ثلاثة في الصف.",
+    "fieldName": "الاسم",
+    "fieldValue": "القيمة",
+    "noFields": "لا توجد حقول بعد. أضف حقلًا لعرض معلومات قصيرة في شبكة.",
+    "imagesSection": "الصور",
+    "imagesHint": "ارفع من جهازك أو الصق رابطًا.",
+    "largeImage": "صورة كبيرة",
+    "addImage": "ارفع صورة أو الصق رابطًا",
+    "changeImage": "تغيير أو إزالة",
+    "footerText": "النص",
+    "timestampHint": "يضيف وقت الإرسال بجانب التذييل."
   }
 }

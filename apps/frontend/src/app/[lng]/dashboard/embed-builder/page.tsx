@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from '@discord-utils/shared';
-import { EmbedBuilderDemo } from '@/components/landing/builders/embed-builder-demo';
+import { EmbedStudio } from '@/components/dashboard/embed-builder/embed-studio';
 import { buildLanguageAlternates } from '@/i18n/paths';
 import { getT } from '@/i18n/server';
 
@@ -35,7 +35,7 @@ export default async function EmbedBuilderPage({ params }: { params: Promise<{ l
         </h1>
         <p className="text-sm text-[#867e8e]">{t('toolPages.embedBuilderSubtitle')}</p>
       </header>
-      <EmbedBuilderDemo />
+      <EmbedStudio />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from '@discord-utils/shared';
-import { WebhookDemo } from '@/components/landing/builders/webhook-demo';
+import { WebhooksWorkspace } from '@/components/dashboard/webhooks/webhooks-workspace';
 import { buildLanguageAlternates } from '@/i18n/paths';
 import { getT } from '@/i18n/server';
 
@@ -43,7 +43,7 @@ export default async function WebhooksPage({ params }: { params: Promise<{ lng: 
         </div>
         <p className="text-sm text-[#867e8e]">{t('toolPages.webhooksSubtitle')}</p>
       </header>
-      <WebhookDemo />
+      <WebhooksWorkspace />
     </div>
   );
 }
