@@ -22,6 +22,34 @@ import { BOT_AUTHOR, Field } from '@/components/landing/builders/builder-ui';
 
 const INITIAL_KEYS = ['VIEW_CHANNEL', 'SEND_MESSAGES', 'EMBED_LINKS', 'READ_MESSAGE_HISTORY'];
 const CLIENT_ID_PATTERN = /^\d{17,20}$/;
+const FEATURED_KEYS = new Set([
+  'ADMINISTRATOR',
+  'VIEW_CHANNEL',
+  'MANAGE_CHANNELS',
+  'MANAGE_GUILD',
+  'MANAGE_ROLES',
+  'MANAGE_WEBHOOKS',
+  'VIEW_AUDIT_LOG',
+  'KICK_MEMBERS',
+  'BAN_MEMBERS',
+  'MODERATE_MEMBERS',
+  'MANAGE_MESSAGES',
+  'SEND_MESSAGES',
+  'EMBED_LINKS',
+  'ATTACH_FILES',
+  'READ_MESSAGE_HISTORY',
+  'MENTION_EVERYONE',
+  'ADD_REACTIONS',
+  'USE_APPLICATION_COMMANDS',
+  'CONNECT',
+  'SPEAK',
+  'MUTE_MEMBERS',
+  'MOVE_MEMBERS',
+]);
+const FEATURED_FLAGS = PERMISSION_FLAGS.filter((flag) => FEATURED_KEYS.has(flag.key));
+const FEATURED_GROUPS = PERMISSION_GROUPS.filter((group) =>
+  FEATURED_FLAGS.some((flag) => flag.group === group),
+);
 
 export function PermissionsDemo() {
   const { t } = useT('builders');
@@ -105,13 +133,13 @@ export function PermissionsDemo() {
           <p className="-mt-3 text-xs text-[#f27474]">{t('permissions.bitfieldError')}</p>
         ) : null}
 
-        {PERMISSION_GROUPS.map((group) => (
+        {FEATURED_GROUPS.map((group) => (
           <fieldset key={group}>
             <legend className="text-xs font-medium text-white/50">
               {t(`permissions.groups.${group}`, { defaultValue: group })}
             </legend>
             <div className="mt-2 flex flex-wrap gap-2">
-              {PERMISSION_FLAGS.filter((flag) => flag.group === group).map((flag) => {
+              {FEATURED_FLAGS.filter((flag) => flag.group === group).map((flag) => {
                 const on = activeKeys.has(flag.key);
                 const flagLabel = t(`permissions.flags.${flag.key}.label`, {
                   defaultValue: flag.label,

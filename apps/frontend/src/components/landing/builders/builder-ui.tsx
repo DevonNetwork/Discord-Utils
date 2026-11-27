@@ -1,6 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Danger, TickCircle } from 'iconsax-reactjs';
 import { useT } from 'next-i18next/client';
 import type { ValidationIssue } from '@/lib/discord-payloads';
@@ -70,24 +71,107 @@ export function ValidationStatus({ issues }: { issues: readonly ValidationIssue[
   );
 }
 
-export function JsonPanel({ value, label }: { value: unknown; label: string }) {
+export function JsonPanel({
+  value,
+  label,
+  collapsible = false,
+}: {
+  value: unknown;
+  label: string;
+  collapsible?: boolean;
+}) {
   const { t } = useT('builders');
+  const [open, setOpen] = useState(!collapsible);
+  const bodyId = useId();
   const json = JSON.stringify(value, null, 2);
+  const lineCount = json.split('\n').length;
 
   return (
     <div className="overflow-hidden rounded-xl bg-[#111116]">
       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-        <span dir="ltr" className="font-mono text-xs text-white/45">
-          {label}
-        </span>
+        {collapsible ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen((current) => !current)}
+            className="-mx-1.5 flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-start transition-colors hover:bg-white/[0.04]"
+          >
+            <ChevronRight
+              aria-hidden="true"
+              size={15}
+              className={`shrink-0 text-white/45 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none rtl:-scale-x-100 ${
+                open ? 'rotate-90 rtl:-rotate-90' : ''
+              }`}
+            />
+            <span dir="ltr" className="truncate font-mono text-xs text-white/60">
+              {label}
+            </span>
+            <span className="shrink-0 text-[11px] text-white/35 tabular-nums">
+              {t('jsonPanel.lines', { count: lineCount })}
+            </span>
+          </button>
+        ) : (
+          <span dir="ltr" className="font-mono text-xs text-white/45">
+            {label}
+          </span>
+        )}
         <CopyButton value={json} label={t('chat.copyLabel', { label })} />
       </div>
-      <pre
-        dir="ltr"
-        className="max-h-64 overflow-y-auto px-4 pb-4 text-left whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-[#aab1ff]"
-      >
-        <code>{json}</code>
-      </pre>
+      {open ? (
+        <pre
+          id={bodyId}
+          dir="ltr"
+          className="max-h-80 overflow-y-auto px-4 pb-4 text-left whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-[#aab1ff]"
+        >
+          <code>{json}</code>
+        </pre>
+      ) : null}
+    </div>
+  );
+}
+
+export interface SegmentedOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+export function SegmentedControl<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly SegmentedOption<T>[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-grid grid-flow-col gap-1 rounded-[10px] bg-[#0d0e12] p-1"
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(option.value)}
+            className={`h-8 cursor-pointer rounded-md px-3.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
+              selected
+                ? 'bg-[#24252e] text-white'
+                : 'text-[#949ba4] hover:bg-white/[0.04] hover:text-[#f2f3f5]'
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -186,7 +186,9 @@ export function ChatMessage({
             </DiscordTooltip>
           </span>
         </p>
-        <div className="mt-1">{children}</div>
+        <div dir="auto" className="mt-1 [unicode-bidi:plaintext]">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -221,7 +223,15 @@ export function ChatFrame({
   );
 }
 
-export function CopyButton({ value, label }: { value: string; label: string }) {
+export function CopyButton({
+  value,
+  label,
+  text,
+}: {
+  value: string;
+  label: string;
+  text?: string;
+}) {
   const { t } = useT('common');
   const [copied, setCopied] = useState(false);
 
@@ -247,7 +257,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       ) : (
         <Copy size={14} aria-hidden="true" />
       )}
-      <span>{copied ? t('actions.copied') : t('actions.copy')}</span>
+      <span>{copied ? t('actions.copied') : (text ?? t('actions.copy'))}</span>
     </button>
   );
 }

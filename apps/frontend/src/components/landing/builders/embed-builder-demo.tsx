@@ -48,6 +48,7 @@ import { DiscordTextEditor } from '@/components/ui/discord-text-editor';
 import {
   BOT_AUTHOR,
   JsonPanel,
+  SegmentedControl,
   ToggleChip,
   ValidationStatus,
 } from '@/components/landing/builders/builder-ui';
@@ -71,19 +72,19 @@ const ACTION_BUTTON_STYLE_CLASS: Record<Extract<V2Block, { type: 'action' }>['st
   Link: 'bg-[#4e5058] text-white',
 };
 
-function revokeBlobUrl(url: string) {
+export function revokeBlobUrl(url: string) {
   if (url.startsWith('blob:')) {
     URL.revokeObjectURL(url);
   }
 }
 
-function collectEmbedBlobUrls(draft: EmbedDraft): string[] {
+export function collectEmbedBlobUrls(draft: EmbedDraft): string[] {
   return [draft.authorIconUrl, draft.thumbnailUrl, draft.imageUrl, draft.footerIconUrl].filter(
     (url) => url.startsWith('blob:'),
   );
 }
 
-function collectV2BlockBlobUrls(block: V2Block): string[] {
+export function collectV2BlockBlobUrls(block: V2Block): string[] {
   switch (block.type) {
     case 'section':
       return block.thumbnailUrl.startsWith('blob:') ? [block.thumbnailUrl] : [];
@@ -96,7 +97,7 @@ function collectV2BlockBlobUrls(block: V2Block): string[] {
   }
 }
 
-const INITIAL_EMBED: EmbedDraft = {
+export const INITIAL_EMBED: EmbedDraft = {
   content: 'Patch notes are live 🎉',
   color: '#5865F2',
   url: 'https://discord.com',
@@ -121,7 +122,7 @@ function newId(): string {
   return `block-${blockCounter}`;
 }
 
-const INITIAL_V2: ComponentsV2Draft = {
+export const INITIAL_V2: ComponentsV2Draft = {
   accentColor: '#5865F2',
   blocks: [
     {
@@ -246,7 +247,15 @@ function UrlPopover({
   );
 }
 
-function PreviewImage({ src, alt, className }: { src: string; alt: string; className: string }) {
+export function PreviewImage({
+  src,
+  alt,
+  className,
+}: {
+  src: string;
+  alt: string;
+  className: string;
+}) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!isMediaUrl(src) || failedSrc === src) return null;
 
@@ -1092,7 +1101,7 @@ function BlockBody({ block, onChange }: { block: V2Block; onChange: (block: V2Bl
   }
 }
 
-function ComponentsV2Editor({
+export function ComponentsV2Editor({
   draft,
   onChange,
 }: {
@@ -1210,7 +1219,7 @@ function LinkButtonPreview({ label, emoji }: { label: string; emoji?: string | n
   );
 }
 
-function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | null }) {
+export function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | null }) {
   const { t } = useT('builders');
   const language = useAppLanguage();
   const intlLocale = LANGUAGE_METADATA[language].intlLocale;
@@ -1276,7 +1285,13 @@ function ClassicEmbedPreview({ draft, now }: { draft: EmbedDraft; now: number | 
   );
 }
 
-function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: number | null }) {
+export function ComponentsV2Preview({
+  draft,
+  now,
+}: {
+  draft: ComponentsV2Draft;
+  now: number | null;
+}) {
   const { t } = useT('builders');
 
   return (
@@ -1354,6 +1369,8 @@ function ComponentsV2Preview({ draft, now }: { draft: ComponentsV2Draft; now: nu
   );
 }
 
+export const EMPTY_V2: ComponentsV2Draft = { accentColor: '#5865F2', blocks: [] };
+
 export function EmbedBuilderDemo() {
   const { t } = useT('builders');
   const now = useNow();
@@ -1391,13 +1408,16 @@ export function EmbedBuilderDemo() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-4">
-        <div className="flex gap-2" role="group" aria-label={t('embed.messageFormatAria')}>
-          <ToggleChip pressed={mode === 'classic'} onClick={() => setMode('classic')}>
-            {t('embed.classicEmbed')}
-          </ToggleChip>
-          <ToggleChip pressed={mode === 'v2'} onClick={() => setMode('v2')}>
-            {t('embed.componentsV2')}
-          </ToggleChip>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl
+            label={t('embed.messageFormatAria')}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'classic', label: t('embed.classicEmbed') },
+              { value: 'v2', label: t('embed.componentsV2') },
+            ]}
+          />
         </div>
 
         {mode === 'classic' ? (

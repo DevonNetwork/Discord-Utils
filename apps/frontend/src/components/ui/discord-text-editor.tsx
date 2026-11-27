@@ -237,6 +237,7 @@ export function DiscordTextEditor({
 
       {preview ? (
         <div
+          dir="auto"
           className="min-h-[6rem] px-3.5 py-3"
           style={{ minHeight: `${rows * 1.5 + 1.5}rem` }}
           aria-live="polite"
@@ -257,8 +258,9 @@ export function DiscordTextEditor({
           maxLength={maxLength}
           placeholder={placeholder}
           onKeyDown={onKeyDown}
+          dir="auto"
           onChange={(event) => onChange(event.target.value)}
-          className="block w-full resize-y rounded-b-md bg-transparent px-3.5 py-3 text-sm leading-relaxed text-white placeholder:text-white/35"
+          className="block w-full resize-y rounded-b-md bg-transparent px-3.5 py-3 text-sm leading-relaxed text-white [unicode-bidi:plaintext] placeholder:text-white/35"
         />
       )}
       {maxLength !== undefined ? (
