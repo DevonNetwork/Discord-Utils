@@ -20,6 +20,8 @@
     "webhooksDescription": "Build, inspect, and test official Discord webhook payloads with structured validation.",
     "markdownTitle": "Markdown",
     "markdownDescription": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting.",
+    "commandsTitle": "Slash Commands",
+    "commandsDescription": "Build Discord slash and context menu commands with a live preview and export registration-ready JSON.",
     "settingsTitle": "Settings",
     "settingsDescription": "Your Discord profile, language, Local Mode, and the devices signed in to your account."
   },
@@ -65,6 +67,10 @@
     "markdown": {
       "label": "Markdown",
       "summary": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting."
+    },
+    "commands": {
+      "label": "Slash Commands",
+      "summary": "Design slash and context menu commands, preview them, and export registration-ready JSON."
     },
     "settings": {
       "label": "Settings",
@@ -311,6 +317,8 @@
     "embedBuilderSubtitle": "Compose classic embeds or Components V2 with optional accent color, emoji, media uploads, and nested response embeds. Preview live and copy validated JSON.",
     "markdownHeading": "Markdown",
     "markdownSubtitle": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting. Use the toolbar for bold, italic, underline, strike, preview, and emoji.",
+    "commandsHeading": "Slash Commands",
+    "commandsSubtitle": "Design a slash or right-click command, see how it looks in Discord, and copy JSON ready to register.",
     "permissionsHeading": "Permissions",
     "permissionsSubtitle": "Calculate and inspect Discord role and bot permission bitfields with clear flag explanations. Paste a number to decode it, or click flags to build one.",
     "webhooksHeading": "Webhooks",

@@ -95,6 +95,16 @@ export function WebhookGlyph(props: NavIconProps) {
   );
 }
 
+export function SlashCommandGlyph(props: NavIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
+      <rect x="2.25" y="3.5" width="15.5" height="13" rx="3" opacity={0.34} />
+      <path d="M10.94 6.18C11.39 6.33 11.63 6.81 11.48 7.26L9.48 13.26C9.33 13.71 8.85 13.95 8.4 13.8C7.95 13.65 7.71 13.17 7.86 12.72L9.86 6.72C10.01 6.27 10.49 6.03 10.94 6.18Z" />
+      <rect x="12.25" y="11.5" width="3" height="1.75" rx="0.875" />
+    </svg>
+  );
+}
+
 export function MarkdownGlyph(props: NavIconProps) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>

@@ -54,6 +54,10 @@ describe('dashboard navigation helpers', () => {
       section: 'Developer',
       page: 'Markdown',
     });
+    expect(resolveDashboardBreadcrumb('/dashboard/commands')).toEqual({
+      section: 'Developer',
+      page: 'Slash Commands',
+    });
     expect(resolveDashboardBreadcrumb('/dashboard/unknown')).toEqual({
       section: 'Workspace',
       page: 'Overview',

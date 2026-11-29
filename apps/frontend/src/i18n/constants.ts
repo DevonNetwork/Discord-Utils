@@ -8,6 +8,7 @@ export const I18N_NAMESPACES = [
   'dashboard',
   'quests',
   'builders',
+  'commands',
 ] as const;
 
 export type I18nNamespace = (typeof I18N_NAMESPACES)[number];

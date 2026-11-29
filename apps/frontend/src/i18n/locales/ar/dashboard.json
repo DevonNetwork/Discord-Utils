@@ -20,6 +20,8 @@
     "webhooksDescription": "أنشئ وافحص واختبر حمولات Discord Webhook الرسمية مع تحقق منظم.",
     "markdownTitle": "Markdown",
     "markdownDescription": "عاين تنسيقات Discord وكتل الأكواد والنصوص المخفية والعناوين قبل النشر.",
+    "commandsTitle": "أوامر السلاش",
+    "commandsDescription": "أنشئ أوامر السلاش وقوائم السياق في Discord مع معاينة مباشرة وصدّر JSON جاهزًا للتسجيل.",
     "settingsTitle": "الإعدادات",
     "settingsDescription": "ملفك في Discord واللغة والوضع المحلي والأجهزة المسجّل دخولها إلى حسابك."
   },
@@ -65,6 +67,10 @@
     "markdown": {
       "label": "Markdown",
       "summary": "عاين تنسيقات Discord وكتل الأكواد والنصوص المخفية والعناوين قبل النشر."
+    },
+    "commands": {
+      "label": "أوامر السلاش",
+      "summary": "صمّم أوامر السلاش وقوائم السياق، وعاينها، وصدّر JSON جاهزًا للتسجيل."
     },
     "settings": {
       "label": "الإعدادات",
@@ -343,6 +349,8 @@
     "embedBuilderSubtitle": "صمّم بطاقات Embed الكلاسيكية أو Components V2 مع لون مميز وإيموجي ورفع وسائط وبطاقات رد متداخلة. عاين مباشرة وانسخ JSON صالحًا.",
     "markdownHeading": "Markdown",
     "markdownSubtitle": "عاين تنسيقات Discord وكتل الأكواد والنصوص المخفية والعناوين قبل النشر. استخدم شريط الأدوات للخط العريض والمائل والتسطير والشطب والمعاينة والإيموجي.",
+    "commandsHeading": "أوامر السلاش",
+    "commandsSubtitle": "صمّم أمر سلاش أو أمر نقر بالزر الأيمن، وشاهد شكله في Discord، وانسخ JSON جاهزًا للتسجيل.",
     "permissionsHeading": "الصلاحيات",
     "permissionsSubtitle": "احسب وافحص حقول البت لصلاحيات الرتب والبوتات مع شرح واضح لكل صلاحية. الصق رقمًا لفك تشفيره أو اختر الصلاحيات لبناء رقم جديد.",
     "webhooksHeading": "Webhooks",

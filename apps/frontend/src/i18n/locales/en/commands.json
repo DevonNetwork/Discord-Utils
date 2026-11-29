@@ -1,0 +1,159 @@
+{
+  "kindAria": "Command type",
+  "kinds": {
+    "slash": "Slash command",
+    "user": "User menu",
+    "message": "Message menu"
+  },
+  "ready": "Ready to register",
+  "issues_one": "{{count}} issue",
+  "issues_other": "{{count}} issues",
+  "loadExample": "Load example",
+  "clear": "Clear",
+  "copyJson": "Copy JSON",
+  "command": {
+    "heading": "Command",
+    "slashHint": "What people type after the slash, and the line shown next to it.",
+    "contextHint": "Shown under Apps when someone right-clicks. Spaces and capitals are allowed.",
+    "name": "Name",
+    "contextPlaceholder": "Report Message",
+    "description": "Description",
+    "descriptionPlaceholder": "Check if the bot is online"
+  },
+  "options": {
+    "heading": "Options",
+    "hint_one": "{{count}} of {{max}} on this level",
+    "hint_other": "{{count}} of {{max}} on this level",
+    "empty": "No options yet. Add an option people fill in, or split the command into subcommands like /settings show and /settings reset."
+  },
+  "access": {
+    "heading": "Access",
+    "hint": "Server admins can still change who sees the command in Server Settings → Integrations.",
+    "whoCanUse": "Who can use it by default",
+    "everyone": "Everyone",
+    "adminsOnly": "Admins only",
+    "permissions": {
+      "MANAGE_GUILD": "Members with Manage Server",
+      "MANAGE_MESSAGES": "Members with Manage Messages",
+      "MANAGE_ROLES": "Members with Manage Roles",
+      "MANAGE_CHANNELS": "Members with Manage Channels",
+      "KICK_MEMBERS": "Members with Kick Members",
+      "BAN_MEMBERS": "Members with Ban Members",
+      "MODERATE_MEMBERS": "Members with Timeout Members"
+    },
+    "custom": "Custom bitfield ({{value}})",
+    "contexts": "Where it can be used",
+    "contextLabels": {
+      "guild": "Servers",
+      "botDm": "DMs with the bot",
+      "privateChannel": "Other DMs and group DMs"
+    },
+    "integrations": "Install types",
+    "integrationLabels": {
+      "guildInstall": "Server install",
+      "userInstall": "User install"
+    },
+    "nsfw": "Age-restricted",
+    "nsfwHint": "Only usable in age-restricted channels."
+  },
+  "output": {
+    "aria": "Output",
+    "json": "JSON",
+    "curl": "Register with cURL",
+    "characters": "{{used}}/{{max}} characters",
+    "scopeAria": "Where to register",
+    "guild": "One server",
+    "global": "Everywhere",
+    "guildHint": "Best for testing. Updates appear right away.",
+    "globalHint": "Every server and DM where your app is installed.",
+    "copyCurl": "Copy cURL command",
+    "tokenNote": "Set APPLICATION_ID, GUILD_ID and BOT_TOKEN in your terminal first. Your bot token never leaves your machine."
+  },
+  "types": {
+    "subcommand": "Subcommand",
+    "group": "Group",
+    "string": "Text",
+    "integer": "Whole number",
+    "number": "Number",
+    "boolean": "True / False",
+    "user": "User",
+    "channel": "Channel",
+    "role": "Role",
+    "mentionable": "User or role",
+    "attachment": "File"
+  },
+  "add": {
+    "option": "Add option",
+    "subcommand": "Add subcommand",
+    "group": "Add group"
+  },
+  "option": {
+    "name": "Name",
+    "type": "Type",
+    "description": "Description",
+    "descriptionPlaceholder": "Shown under the option while typing",
+    "untitled": "Untitled",
+    "requiredBadge": "Required",
+    "childCount_one": "{{count}} item",
+    "childCount_other": "{{count}} items",
+    "hasIssues": "Has issues",
+    "moveUpAria": "Move {{name}} up",
+    "moveDownAria": "Move {{name}} down",
+    "removeAria": "Remove {{name}}",
+    "required": "Required",
+    "requiredHint": "The command can't be sent without it.",
+    "minLength": "Min length",
+    "maxLength": "Max length",
+    "minValue": "Min value",
+    "maxValue": "Max value",
+    "noLimit": "No limit",
+    "autocomplete": "Autocomplete",
+    "autocompleteHint": "Your bot suggests values as people type. Replaces fixed choices.",
+    "choices": "Choices",
+    "addChoice": "Add choice",
+    "choicesEmpty": "No choices, so people can type any value.",
+    "choiceNameAria": "Choice {{number}} name",
+    "choiceValueAria": "Choice {{number}} value",
+    "choiceNamePlaceholder": "Shown to people",
+    "choiceValuePlaceholder": "Sent to your bot",
+    "removeChoiceAria": "Remove choice {{number}}",
+    "channelTypes": "Allowed channel types (none selected allows all)",
+    "groupEmpty": "A group holds subcommands, like /settings role add.",
+    "subcommandEmpty": "No options. This subcommand runs as soon as it's picked."
+  },
+  "channelTypes": {
+    "text": "Text",
+    "voice": "Voice",
+    "category": "Category",
+    "announcement": "Announcement",
+    "stage": "Stage",
+    "forum": "Forum",
+    "media": "Media",
+    "publicThread": "Public thread",
+    "privateThread": "Private thread",
+    "announcementThread": "Announcement thread"
+  },
+  "preview": {
+    "slashCaption": "What people see after typing /",
+    "userCaption": "Right-click on a member",
+    "messageCaption": "Right-click on a message",
+    "commandsAria": "Matching commands",
+    "noDescription": "No description",
+    "untitledCommand": "Untitled command",
+    "optionsHeading": "Options",
+    "noOptions": "This command has no options.",
+    "required": "Required",
+    "optional": "Optional",
+    "optionalCount_one": "+{{count}} optional",
+    "optionalCount_other": "+{{count}} optional",
+    "menu": {
+      "profile": "Profile",
+      "mention": "Mention",
+      "message": "Message",
+      "addReaction": "Add Reaction",
+      "reply": "Reply",
+      "copyText": "Copy Text",
+      "apps": "Apps"
+    }
+  }
+}
