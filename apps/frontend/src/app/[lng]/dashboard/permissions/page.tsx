@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from '@discord-utils/shared';
-import { PermissionsDemo } from '@/components/landing/builders/permissions-demo';
+import { PermissionsWorkspace } from '@/components/dashboard/permissions/permissions-workspace';
 import { buildLanguageAlternates } from '@/i18n/paths';
 import { getT } from '@/i18n/server';
 
@@ -43,7 +43,7 @@ export default async function PermissionsPage({ params }: { params: Promise<{ ln
         </div>
         <p className="text-sm text-[#867e8e]">{t('toolPages.permissionsSubtitle')}</p>
       </header>
-      <PermissionsDemo />
+      <PermissionsWorkspace />
     </div>
   );
 }

@@ -158,9 +158,12 @@
     "adminWarning": "> ⚠️ **Administrator** overrides everything above. Only give it to bots you fully trust.",
     "groups": {
       "General": "General",
+      "Membership": "Membership",
       "Text": "Text",
       "Voice": "Voice",
-      "Moderation": "Moderation"
+      "Apps": "Apps",
+      "Events": "Events",
+      "Advanced": "Advanced"
     },
     "flags": {
       "VIEW_CHANNEL": {
@@ -246,6 +249,130 @@
       "MODERATE_MEMBERS": {
         "label": "Timeout Members",
         "description": "Temporarily mute members across the server"
+      },
+      "CREATE_GUILD_EXPRESSIONS": {
+        "label": "Create Expressions",
+        "description": "Add emojis, stickers and soundboard sounds, and edit its own"
+      },
+      "MANAGE_GUILD_EXPRESSIONS": {
+        "label": "Manage Expressions",
+        "description": "Edit and delete emojis, stickers and sounds added by anyone"
+      },
+      "VIEW_AUDIT_LOG": {
+        "label": "View Audit Log",
+        "description": "Read the log of changes made in the server"
+      },
+      "VIEW_GUILD_INSIGHTS": {
+        "label": "View Server Insights",
+        "description": "See server analytics and growth stats"
+      },
+      "VIEW_CREATOR_MONETIZATION_ANALYTICS": {
+        "label": "View Monetization Analytics",
+        "description": "See role subscription insights"
+      },
+      "CREATE_INSTANT_INVITE": {
+        "label": "Create Invite",
+        "description": "Invite new people to the server"
+      },
+      "CHANGE_NICKNAME": {
+        "label": "Change Nickname",
+        "description": "Change its own nickname"
+      },
+      "MANAGE_NICKNAMES": {
+        "label": "Manage Nicknames",
+        "description": "Change the nicknames of other members"
+      },
+      "SEND_MESSAGES_IN_THREADS": {
+        "label": "Send Messages in Threads",
+        "description": "Post messages inside threads"
+      },
+      "CREATE_PUBLIC_THREADS": {
+        "label": "Create Public Threads",
+        "description": "Start public and announcement threads"
+      },
+      "CREATE_PRIVATE_THREADS": {
+        "label": "Create Private Threads",
+        "description": "Start invite-only threads"
+      },
+      "USE_EXTERNAL_STICKERS": {
+        "label": "Use External Stickers",
+        "description": "Use custom stickers from other servers"
+      },
+      "PIN_MESSAGES": {
+        "label": "Pin Messages",
+        "description": "Pin and unpin messages"
+      },
+      "BYPASS_SLOWMODE": {
+        "label": "Bypass Slowmode",
+        "description": "Send messages without waiting for slowmode"
+      },
+      "MANAGE_THREADS": {
+        "label": "Manage Threads",
+        "description": "Archive and delete threads and see every private thread"
+      },
+      "SEND_TTS_MESSAGES": {
+        "label": "Send Text-to-Speech Messages",
+        "description": "Send /tts messages that are read aloud"
+      },
+      "SEND_VOICE_MESSAGES": {
+        "label": "Send Voice Messages",
+        "description": "Record and send voice messages"
+      },
+      "SEND_POLLS": {
+        "label": "Create Polls",
+        "description": "Post polls in channels"
+      },
+      "STREAM": {
+        "label": "Video",
+        "description": "Share camera or screen and go live"
+      },
+      "USE_SOUNDBOARD": {
+        "label": "Use Soundboard",
+        "description": "Play soundboard sounds in voice channels"
+      },
+      "USE_EXTERNAL_SOUNDS": {
+        "label": "Use External Sounds",
+        "description": "Play soundboard sounds from other servers"
+      },
+      "USE_VAD": {
+        "label": "Use Voice Activity",
+        "description": "Talk without push-to-talk"
+      },
+      "PRIORITY_SPEAKER": {
+        "label": "Priority Speaker",
+        "description": "Lower other speakers’ volume while talking"
+      },
+      "DEAFEN_MEMBERS": {
+        "label": "Deafen Members",
+        "description": "Server-deafen other members in voice"
+      },
+      "SET_VOICE_CHANNEL_STATUS": {
+        "label": "Set Voice Channel Status",
+        "description": "Change the status shown on a voice channel"
+      },
+      "REQUEST_TO_SPEAK": {
+        "label": "Request to Speak",
+        "description": "Ask to speak in stage channels"
+      },
+      "USE_APPLICATION_COMMANDS": {
+        "label": "Use Application Commands",
+        "description": "Use slash commands and context menu commands"
+      },
+      "USE_EMBEDDED_ACTIVITIES": {
+        "label": "Use Activities",
+        "description": "Start and join Activities"
+      },
+      "USE_EXTERNAL_APPS": {
+        "label": "Use External Apps",
+        "description": "Let user-installed apps post public responses"
+      },
+      "CREATE_EVENTS": {
+        "label": "Create Events",
+        "description": "Schedule events and edit its own"
+      },
+      "MANAGE_EVENTS": {
+        "label": "Manage Events",
+        "description": "Edit and delete events created by anyone"
       }
     }
   },
@@ -263,5 +390,48 @@
     "networkError": "Could not reach Discord. Check the URL and try again.",
     "fallbackAuthor": "Webhook",
     "nothingToSend": "Nothing to send yet."
+  },
+  "permissionsTool": {
+    "valueLabel": "Permission value",
+    "hexLabel": "Hex",
+    "copyValue": "Copy value",
+    "selected_one": "{{count}} permission selected",
+    "selected_other": "{{count}} permissions selected",
+    "presetsLabel": "Start from a preset",
+    "presets": {
+      "basicBot": "Basic bot",
+      "moderator": "Moderator",
+      "musicBot": "Music bot",
+      "readOnly": "Read only",
+      "admin": "Administrator"
+    },
+    "clearAll": "Clear all",
+    "searchLabel": "Search permissions",
+    "searchPlaceholder": "Search, e.g. timeout or threads",
+    "noResults": "No permission matches “{{query}}”.",
+    "groupCount": "{{selected}} of {{total}}",
+    "selectAll": "Select all",
+    "clearGroup": "Clear",
+    "sensitive": "Sensitive",
+    "bit": "Bit {{bit}}",
+    "summaryHeading": "Selected permissions",
+    "noneSelected": "Nothing selected yet. Pick a preset or tick the permissions you need.",
+    "adminNotice": "Administrator grants every permission and ignores channel overwrites. Only give it to bots you fully trust.",
+    "sensitiveNotice_one": "{{count}} sensitive permission selected. Only give it to bots and roles you trust.",
+    "sensitiveNotice_other": "{{count}} sensitive permissions selected. Only give them to bots and roles you trust.",
+    "unknownBits": "Includes bits Discord does not define: {{bits}}",
+    "inviteHeading": "Bot invite link",
+    "clientIdLabel": "Application ID",
+    "clientIdHint": "Find it in the Developer Portal under General Information.",
+    "clientIdInvalid": "Application IDs are 17 to 20 digits.",
+    "scopesLabel": "Scopes",
+    "scopeBot": "Bot",
+    "scopeBotHint": "Joins the server with these permissions",
+    "scopeCommands": "Slash commands",
+    "scopeCommandsHint": "Lets the app add its commands",
+    "scopesRequired": "Pick at least one scope.",
+    "copyInvite": "Copy link",
+    "openInvite": "Open",
+    "inviteEmpty": "Enter an application ID to build the invite link."
   }
 }
