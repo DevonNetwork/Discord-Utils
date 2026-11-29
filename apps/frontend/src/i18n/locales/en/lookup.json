@@ -1,0 +1,95 @@
+{
+  "modeAria": "Lookup mode",
+  "modes": {
+    "basic": "Basic",
+    "advanced": "Advanced",
+    "basicHint": "Public profile from Discord's official API.",
+    "advancedHint": "Full profile with every badge, read through {{name}}.",
+    "advancedNoAccount": "Advanced reads the full profile through a connected account."
+  },
+  "inputLabel": "Discord user ID or mention",
+  "inputPlaceholder": "User ID, like 175928847299117063",
+  "inputHint": "Paste a user ID or a mention like <@175928847299117063>. Turn on Developer Mode in Discord to copy IDs.",
+  "submit": "Look up",
+  "connectAccount": "Connect an account",
+  "errors": {
+    "invalidId": "That isn't a Discord user ID. IDs are 17 to 20 digits.",
+    "offline": "Couldn't reach the server. Check that the backend is running and try again."
+  },
+  "empty": {
+    "title": "Look up any Discord user",
+    "body": "See their profile card, creation date, badges and assets. Advanced also shows Nitro, boosting, quest and other badges that the public API hides."
+  },
+  "card": {
+    "aria": "Profile of {{name}}",
+    "badges": "Badges",
+    "app": "App",
+    "memberSince": "Discord member since",
+    "about": "About me",
+    "downloadAvatar": "Download avatar",
+    "downloadBanner": "Download banner",
+    "downloadHint": "Click the avatar or banner to download it in full size."
+  },
+  "details": {
+    "heading": "Details",
+    "id": "User ID",
+    "copyId": "Copy user ID",
+    "created": "Account created",
+    "type": "Account type",
+    "user": "User",
+    "bot": "Bot",
+    "system": "Discord system",
+    "publicFlags": "Public flags",
+    "nitro": "Nitro",
+    "nitroSince": "Subscriber since",
+    "boostingSince": "Boosting since",
+    "legacyUsername": "Legacy username",
+    "none": "None",
+    "colors": "Profile colors",
+    "accentColor": "Accent",
+    "themePrimary": "Theme primary",
+    "themeAccent": "Theme accent",
+    "copyColor": "Copy {{label}} color {{value}}"
+  },
+  "premium": {
+    "classic": "Nitro Classic",
+    "nitro": "Nitro",
+    "basic": "Nitro Basic",
+    "unknown": "Nitro"
+  },
+  "badges": {
+    "heading_one": "{{count}} badge",
+    "heading_other": "{{count}} badges",
+    "none": "This user has no profile badges.",
+    "noneBasic": "No public badges. Switch to Advanced to see Nitro, boosting and quest badges.",
+    "openLink": "Open {{name}}",
+    "basicNote": "Basic only sees badges stored in public flags. Nitro, Server Boost, Quest and Orbs badges need Advanced."
+  },
+  "flags": {
+    "STAFF": "Discord Staff",
+    "PARTNER": "Partnered Server Owner",
+    "HYPESQUAD": "HypeSquad Events",
+    "BUG_HUNTER_LEVEL_1": "Discord Bug Hunter",
+    "HYPESQUAD_ONLINE_HOUSE_1": "HypeSquad Bravery",
+    "HYPESQUAD_ONLINE_HOUSE_2": "HypeSquad Brilliance",
+    "HYPESQUAD_ONLINE_HOUSE_3": "HypeSquad Balance",
+    "PREMIUM_EARLY_SUPPORTER": "Early Supporter",
+    "BUG_HUNTER_LEVEL_2": "Discord Bug Hunter (Gold)",
+    "VERIFIED_BOT": "Verified App",
+    "VERIFIED_DEVELOPER": "Early Verified Bot Developer",
+    "CERTIFIED_MODERATOR": "Moderator Programs Alumni",
+    "BOT_HTTP_INTERACTIONS": "Uses HTTP interactions",
+    "ACTIVE_DEVELOPER": "Active Developer"
+  },
+  "collection": {
+    "unlocked": "Unlocked {{date}}",
+    "nextTier": "Next: {{name}}",
+    "nextTierAt": "Next: {{name}} at {{milestone}}",
+    "maxTier": "Highest tier reached",
+    "progressAria": "Progress toward the next {{name}} tier"
+  },
+  "private": {
+    "title": "Private profile.",
+    "body": "Discord only shows the full profile to friends and people in a shared server, so hidden badges, bio and Nitro dates are missing."
+  }
+}

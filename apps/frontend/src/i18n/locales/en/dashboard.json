@@ -10,6 +10,8 @@
     "snowflakeDescription": "Decode any 64-bit Discord Snowflake ID into timestamps and bitfields.",
     "timestampsTitle": "Timestamps",
     "timestampsDescription": "Generate dynamic Discord timestamp tags for any date and time.",
+    "lookupTitle": "User Lookup",
+    "lookupDescription": "Look up any Discord user by ID: profile card, creation date, badges and assets.",
     "embedBuilderTitle": "Embed Builder",
     "embedBuilderDescription": "Compose rich Discord embeds and Components V2 messages with a live Discord preview.",
     "permissionsTitle": "Permissions",
@@ -47,6 +49,10 @@
     "timestamps": {
       "label": "Timestamps",
       "summary": "Generate dynamic Discord timestamp tags that automatically adapt to every member timezone."
+    },
+    "lookup": {
+      "label": "User Lookup",
+      "summary": "Look up any Discord user by ID and see their profile, badges and account age."
     },
     "embed-builder": {
       "label": "Embed Builder",
@@ -322,7 +328,9 @@
     "permissionsHeading": "Permissions",
     "permissionsSubtitle": "Calculate and inspect Discord role and bot permission bitfields with clear flag explanations. Paste a number to decode it, or click flags to build one.",
     "webhooksHeading": "Webhooks",
-    "webhooksSubtitle": "Build, inspect, and test official Discord webhook payloads with structured validation, then send a test to your own channel."
+    "webhooksSubtitle": "Build, inspect, and test official Discord webhook payloads with structured validation, then send a test to your own channel.",
+    "lookupHeading": "User Lookup",
+    "lookupSubtitle": "Paste a user ID to see their profile card, badges and account details. Advanced uses your connected account to show every badge."
   },
   "plannedTool": {
     "heading": "Queued for this workspace",

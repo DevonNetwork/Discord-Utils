@@ -40,6 +40,14 @@ const REQUEST_TIMEOUT_MS = 10_000;
 
 export type { DiscordAccountProfile };
 
+export type DiscordLookupResult<T> =
+  | { status: 'ok'; payload: T }
+  | { status: 'not_found' }
+  | { status: 'private' }
+  | { status: 'unauthorized' }
+  | { status: 'rate_limited'; retryAfter: number }
+  | { status: 'error' };
+
 /**
  * HTTP client for querying personal Discord account endpoints using a
  * user-supplied account token. Never logs tokens or Authorization headers.
@@ -220,6 +228,10 @@ export class DiscordAccountClient {
     });
   }
 
+  async fetchRawUserBadges(token: string, userId: string): Promise<DiscordRawBadge[] | null> {
+    return this.fetchUserBadgesEndpoint(token, userId);
+  }
+
   private async fetchUserBadgesEndpoint(
     token: string,
     userId: string,
@@ -287,6 +299,50 @@ export class DiscordAccountClient {
     }
 
     return null;
+  }
+
+  async fetchUserProfile(token: string, userId: string): Promise<DiscordLookupResult<unknown>> {
+    const url = `${DISCORD_API_BASE}/users/${userId}/profile?with_mutual_guilds=false&with_mutual_friends=false&with_mutual_friends_count=false`;
+    if (this.isDevLogging) {
+      this.logger.debug(`Discord -> GET ${url}`);
+    }
+    const headers = await buildDiscordDesktopHeaders(token, {
+      includeContentType: false,
+      referrerCurrent: 'https://discord.com/channels/@me',
+    });
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch {
+      return { status: 'error' };
+    }
+
+    recordDiscordServerDate(response.headers.get('date'));
+
+    if (response.ok) {
+      try {
+        return { status: 'ok', payload: (await response.json()) as unknown };
+      } catch {
+        return { status: 'error' };
+      }
+    }
+
+    if (response.status === 403) return { status: 'private' };
+    await this.logUnexpectedResponse('GET', url, response, 'lookup user profile');
+    if (response.status === 404) return { status: 'not_found' };
+    if (response.status === 401) return { status: 'unauthorized' };
+    if (response.status === 429) {
+      return {
+        status: 'rate_limited',
+        retryAfter: Number(response.headers.get('retry-after')) || 5,
+      };
+    }
+    return { status: 'error' };
   }
 
   private async fetchUserProfileBadgesEndpoint(

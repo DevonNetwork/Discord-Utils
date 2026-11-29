@@ -21,6 +21,7 @@ import {
   UpdateLanguagePreferenceRequestSchema,
   UpdateLanguagePreferenceResponseSchema,
   UserBadgesResponseSchema,
+  UserLookupResponseSchema,
   type AccountSessionsResponse,
   type AddConnectedAccountResponse,
   type AppLanguage,
@@ -43,6 +44,8 @@ import {
   type SyncBadgesRequest,
   type UpdateLanguagePreferenceResponse,
   type UserBadgesResponse,
+  type UserLookupMode,
+  type UserLookupResponse,
 } from '@discord-utils/shared';
 
 const DEFAULT_API_URL = 'http://localhost:4000/api/v1';
@@ -826,4 +829,38 @@ export async function syncAllUserBadges(
     ...latest,
     newlyUnlocked: [...newlyUnlocked],
   };
+}
+
+export async function lookupDiscordUser(
+  userId: string,
+  mode: UserLookupMode,
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<UserLookupResponse> {
+  const parsedId = SnowflakeIdSchema.parse(userId);
+  const params = new URLSearchParams({ mode });
+  if (mode === 'advanced' && accountId) {
+    params.set('accountId', accountId);
+  }
+
+  const response = await fetch(
+    `${getApiBaseUrl()}/lookup/users/${encodeURIComponent(parsedId)}?${params.toString()}`,
+    {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Lookup failed (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return UserLookupResponseSchema.parse(json);
 }

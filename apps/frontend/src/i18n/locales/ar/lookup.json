@@ -1,0 +1,99 @@
+{
+  "modeAria": "وضع البحث",
+  "modes": {
+    "basic": "أساسي",
+    "advanced": "متقدم",
+    "basicHint": "الملف العام من واجهة Discord الرسمية.",
+    "advancedHint": "الملف الكامل مع كل الشارات، عبر {{name}}.",
+    "advancedNoAccount": "الوضع المتقدم يقرأ الملف الكامل عبر حساب متصل."
+  },
+  "inputLabel": "معرّف مستخدم Discord أو إشارة",
+  "inputPlaceholder": "معرّف المستخدم، مثل 175928847299117063",
+  "inputHint": "الصق معرّف مستخدم أو إشارة مثل <@175928847299117063>. فعّل وضع المطوّر في Discord لنسخ المعرّفات.",
+  "submit": "بحث",
+  "connectAccount": "ربط حساب",
+  "errors": {
+    "invalidId": "هذا ليس معرّف مستخدم Discord. المعرّفات من 17 إلى 20 رقمًا.",
+    "offline": "تعذّر الوصول إلى الخادم. تأكد من تشغيل الخادم الخلفي ثم حاول مجددًا."
+  },
+  "empty": {
+    "title": "ابحث عن أي مستخدم في Discord",
+    "body": "اعرض بطاقة ملفه وتاريخ إنشاء حسابه وشاراته وصوره. الوضع المتقدم يعرض أيضًا شارات Nitro والتعزيز والمهام وغيرها التي تخفيها الواجهة العامة."
+  },
+  "card": {
+    "aria": "ملف {{name}}",
+    "badges": "الشارات",
+    "app": "تطبيق",
+    "memberSince": "عضو في Discord منذ",
+    "about": "نبذة عني",
+    "downloadAvatar": "تنزيل الصورة الرمزية",
+    "downloadBanner": "تنزيل البانر",
+    "downloadHint": "انقر على الصورة الرمزية أو البانر لتنزيله بالحجم الكامل."
+  },
+  "details": {
+    "heading": "التفاصيل",
+    "id": "معرّف المستخدم",
+    "copyId": "نسخ معرّف المستخدم",
+    "created": "تاريخ إنشاء الحساب",
+    "type": "نوع الحساب",
+    "user": "مستخدم",
+    "bot": "بوت",
+    "system": "نظام Discord",
+    "publicFlags": "العلامات العامة",
+    "nitro": "Nitro",
+    "nitroSince": "مشترك منذ",
+    "boostingSince": "يعزّز منذ",
+    "legacyUsername": "اسم المستخدم القديم",
+    "none": "لا يوجد",
+    "colors": "ألوان الملف الشخصي",
+    "accentColor": "اللون المميز",
+    "themePrimary": "لون السمة الأساسي",
+    "themeAccent": "لون السمة الثانوي",
+    "copyColor": "نسخ لون {{label}} {{value}}"
+  },
+  "premium": {
+    "classic": "Nitro Classic",
+    "nitro": "Nitro",
+    "basic": "Nitro Basic",
+    "unknown": "Nitro"
+  },
+  "badges": {
+    "heading_zero": "لا شارات",
+    "heading_one": "شارة واحدة",
+    "heading_two": "شارتان",
+    "heading_few": "{{count}} شارات",
+    "heading_many": "{{count}} شارة",
+    "heading_other": "{{count}} شارة",
+    "none": "لا يملك هذا المستخدم شارات في ملفه.",
+    "noneBasic": "لا توجد شارات عامة. انتقل إلى الوضع المتقدم لرؤية شارات Nitro والتعزيز والمهام.",
+    "openLink": "فتح {{name}}",
+    "basicNote": "الوضع الأساسي يرى فقط الشارات المخزنة في العلامات العامة. شارات Nitro وتعزيز الخادم والمهام وOrbs تحتاج الوضع المتقدم."
+  },
+  "flags": {
+    "STAFF": "فريق Discord",
+    "PARTNER": "مالك خادم شريك",
+    "HYPESQUAD": "فعاليات HypeSquad",
+    "BUG_HUNTER_LEVEL_1": "صائد أخطاء Discord",
+    "HYPESQUAD_ONLINE_HOUSE_1": "HypeSquad Bravery",
+    "HYPESQUAD_ONLINE_HOUSE_2": "HypeSquad Brilliance",
+    "HYPESQUAD_ONLINE_HOUSE_3": "HypeSquad Balance",
+    "PREMIUM_EARLY_SUPPORTER": "داعم مبكر",
+    "BUG_HUNTER_LEVEL_2": "صائد أخطاء Discord (ذهبي)",
+    "VERIFIED_BOT": "تطبيق موثّق",
+    "VERIFIED_DEVELOPER": "مطوّر بوت موثّق مبكر",
+    "CERTIFIED_MODERATOR": "خريج برامج الإشراف",
+    "BOT_HTTP_INTERACTIONS": "يستخدم تفاعلات HTTP",
+    "ACTIVE_DEVELOPER": "مطوّر نشط"
+  },
+  "collection": {
+    "unlocked": "فُتحت في {{date}}",
+    "nextTier": "التالي: {{name}}",
+    "nextTierAt": "التالي: {{name}} عند {{milestone}}",
+    "maxTier": "وصل إلى أعلى مستوى",
+    "progressAria": "التقدّم نحو المستوى التالي من {{name}}"
+  },
+  "private": {
+    "title": "ملف شخصي خاص.",
+    "body": "لا يعرض ديسكورد الملف الكامل إلا للأصدقاء والأعضاء في خادم مشترك، لذا لا تظهر الشارات المخفية والنبذة وتواريخ Nitro."
+  }
+}

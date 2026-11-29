@@ -14,6 +14,7 @@ import { BadgesModule } from './modules/badges/badges.module';
 import { HealthModule } from './modules/health/health.module';
 import { QuestsModule } from './modules/quests/quests.module';
 import { RemoteAuthModule } from './modules/remote-auth/remote-auth.module';
+import { LookupModule } from './modules/lookup/lookup.module';
 import { SnowflakeModule } from './modules/snowflake/snowflake.module';
 
 @Module({
@@ -41,6 +42,7 @@ import { SnowflakeModule } from './modules/snowflake/snowflake.module';
     BadgesModule,
     HealthModule,
     SnowflakeModule,
+    LookupModule,
   ],
   providers: [
     {

@@ -10,6 +10,8 @@
     "snowflakeDescription": "فك تشفير أي معرّف Discord بحجم 64 بت إلى الطابع الزمني وحقول البت.",
     "timestampsTitle": "الطوابع الزمنية",
     "timestampsDescription": "أنشئ رموز الطوابع الزمنية الديناميكية لـ Discord لأي تاريخ ووقت.",
+    "lookupTitle": "البحث عن مستخدم",
+    "lookupDescription": "ابحث عن أي مستخدم في Discord بالمعرّف: بطاقة الملف وتاريخ الإنشاء والشارات والصور.",
     "embedBuilderTitle": "منشئ Embed",
     "embedBuilderDescription": "صمّم بطاقات Embed ورسائل Components V2 مع معاينة حية لـ Discord.",
     "permissionsTitle": "الصلاحيات",
@@ -47,6 +49,10 @@
     "timestamps": {
       "label": "الطوابع الزمنية",
       "summary": "أنشئ رموز طوابع زمنية ديناميكية لـ Discord تتكيف تلقائيًا مع المنطقة الزمنية لكل عضو."
+    },
+    "lookup": {
+      "label": "البحث عن مستخدم",
+      "summary": "ابحث عن أي مستخدم في Discord بالمعرّف واعرض ملفه وشاراته وعمر حسابه."
     },
     "embed-builder": {
       "label": "منشئ Embed",
@@ -354,7 +360,9 @@
     "permissionsHeading": "الصلاحيات",
     "permissionsSubtitle": "احسب وافحص حقول البت لصلاحيات الرتب والبوتات مع شرح واضح لكل صلاحية. الصق رقمًا لفك تشفيره أو اختر الصلاحيات لبناء رقم جديد.",
     "webhooksHeading": "Webhooks",
-    "webhooksSubtitle": "أنشئ وافحص واختبر حمولات Discord Webhook الرسمية مع تحقق منظم، ثم أرسل اختبارًا إلى قناتك مباشرة."
+    "webhooksSubtitle": "أنشئ وافحص واختبر حمولات Discord Webhook الرسمية مع تحقق منظم، ثم أرسل اختبارًا إلى قناتك مباشرة.",
+    "lookupHeading": "البحث عن مستخدم",
+    "lookupSubtitle": "الصق معرّف مستخدم لعرض بطاقة ملفه وشاراته وتفاصيل حسابه. الوضع المتقدم يستخدم حسابك المتصل لعرض كل الشارات."
   },
   "plannedTool": {
     "heading": "قيد الإعداد لمساحة العمل هذه",

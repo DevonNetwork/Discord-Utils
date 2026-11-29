@@ -105,6 +105,23 @@ export function SlashCommandGlyph(props: NavIconProps) {
   );
 }
 
+export function UserLookupGlyph(props: NavIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
+      <circle cx="8.5" cy="6.75" r="3.25" opacity={0.4} />
+      <path
+        opacity={0.4}
+        d="M2.75 15.5C2.75 12.738 5.324 10.75 8.5 10.75C9.18 10.75 9.832 10.84 10.44 11.008C9.98 11.6 9.75 12.33 9.75 13.125C9.75 14.25 10.21 15.268 10.953 16H3.25C2.974 16 2.75 15.776 2.75 15.5Z"
+      />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M13.875 10.5C12.425 10.5 11.25 11.675 11.25 13.125C11.25 14.575 12.425 15.75 13.875 15.75C14.377 15.75 14.846 15.609 15.244 15.365L16.47 16.59C16.763 16.883 17.237 16.883 17.53 16.59C17.823 16.297 17.823 15.823 17.53 15.53L16.305 14.304C16.359 14.216 16.5 13.698 16.5 13.125C16.5 11.675 15.325 10.5 13.875 10.5ZM12.75 13.125C12.75 12.504 13.254 12 13.875 12C14.496 12 15 12.504 15 13.125C15 13.746 14.496 14.25 13.875 14.25C13.254 14.25 12.75 13.746 12.75 13.125Z"
+      />
+    </svg>
+  );
+}
+
 export function MarkdownGlyph(props: NavIconProps) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
