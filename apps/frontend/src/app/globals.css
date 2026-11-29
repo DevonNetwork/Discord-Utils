@@ -496,6 +496,68 @@
   }
 }
 
+.du-hljs .hljs-comment,
+.du-hljs .hljs-quote {
+  color: #93a1a1;
+  font-style: italic;
+}
+
+.du-hljs .hljs-keyword,
+.du-hljs .hljs-selector-tag,
+.du-hljs .hljs-addition {
+  color: #859900;
+}
+
+.du-hljs .hljs-number,
+.du-hljs .hljs-string,
+.du-hljs .hljs-meta .hljs-string,
+.du-hljs .hljs-literal,
+.du-hljs .hljs-doctag,
+.du-hljs .hljs-regexp {
+  color: #2aa198;
+}
+
+.du-hljs .hljs-title,
+.du-hljs .hljs-section,
+.du-hljs .hljs-name,
+.du-hljs .hljs-selector-id,
+.du-hljs .hljs-selector-class {
+  color: #268bd2;
+}
+
+.du-hljs .hljs-attribute,
+.du-hljs .hljs-attr,
+.du-hljs .hljs-variable,
+.du-hljs .hljs-template-variable,
+.du-hljs .hljs-class .hljs-title,
+.du-hljs .hljs-type {
+  color: #b58900;
+}
+
+.du-hljs .hljs-symbol,
+.du-hljs .hljs-bullet,
+.du-hljs .hljs-subst,
+.du-hljs .hljs-meta,
+.du-hljs .hljs-meta .hljs-keyword,
+.du-hljs .hljs-selector-attr,
+.du-hljs .hljs-selector-pseudo,
+.du-hljs .hljs-link {
+  color: #cb4b16;
+}
+
+.du-hljs .hljs-built_in,
+.du-hljs .hljs-deletion {
+  color: #dc322f;
+}
+
+.du-hljs .hljs-emphasis {
+  font-style: italic;
+}
+
+.du-hljs .hljs-strong {
+  font-weight: 700;
+}
+
 @keyframes du-tooltip-in {
   from {
     opacity: 0;

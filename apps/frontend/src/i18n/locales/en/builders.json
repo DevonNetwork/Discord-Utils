@@ -145,6 +145,78 @@
       "maskedLink": "Masked link"
     }
   },
+  "markdownMode": {
+    "aria": "Markdown mode",
+    "basic": "Basic",
+    "advanced": "Advanced",
+    "basicHint": "Standard Discord formatting.",
+    "advancedHint": "Adds ANSI colored code blocks."
+  },
+  "ansi": {
+    "heading": "ANSI color studio",
+    "hint": "Color text for an ```ansi code block. Colors show as you type: select text and pick a style, or pick a style and keep typing.",
+    "clearStyles": "Clear styles",
+    "copyBlock": "Copy ANSI block",
+    "insert": "Insert into message",
+    "textColor": "Text color",
+    "backgroundColor": "Background color",
+    "noColor": "No text color",
+    "noBackground": "No background",
+    "bold": "Bold",
+    "underline": "Underline",
+    "textLabel": "Text to color",
+    "placeholder": "Type the text you want to color…",
+    "brushHint": "New text uses the selected style. Select text to restyle it.",
+    "empty": "Nothing to preview yet.",
+    "mobileNote": "ANSI colors show on Discord desktop and web. Mobile shows plain text.",
+    "colors": {
+      "gray": "Gray",
+      "red": "Red",
+      "green": "Green",
+      "yellow": "Yellow",
+      "blue": "Blue",
+      "pink": "Pink",
+      "cyan": "Cyan",
+      "white": "White"
+    },
+    "backgrounds": {
+      "darkBlue": "Dark blue",
+      "orange": "Orange",
+      "marbleBlue": "Marble blue",
+      "greyishTurquoise": "Greyish turquoise",
+      "gray": "Gray",
+      "indigo": "Indigo",
+      "lightGray": "Light gray",
+      "white": "White"
+    },
+    "templates": "Templates",
+    "templateNames": {
+      "status": "Status board",
+      "logs": "Log output",
+      "changelog": "Changelog",
+      "rainbow": "Rainbow"
+    },
+    "toolbar": "Text formatting",
+    "rainbow": "Rainbow (selection or all text)",
+    "resetSelection": "Remove style from selection",
+    "undo": "Undo",
+    "redo": "Redo",
+    "import": "Import an ANSI block",
+    "importLabel": "Paste an ```ansi block or raw ANSI text",
+    "importHint": "Escaped codes like \\u001b[31m work too.",
+    "importError": "Nothing to import. Paste some ANSI text first.",
+    "importSubmit": "Import",
+    "selectionCount_one": "{{count}} character selected",
+    "selectionCount_other": "{{count}} characters selected",
+    "outputAria": "Output view",
+    "views": {
+      "preview": "Discord preview",
+      "raw": "Raw message"
+    },
+    "length": "{{chars}} / {{limit}}",
+    "nitroOnly": "Over 2,000 characters. Only Nitro users can send this (4,000 limit). Color codes count toward the limit.",
+    "tooLong": "Over 4,000 characters. Discord won't send this. Shorten the text or use fewer style changes."
+  },
   "permissions": {
     "bitfield": "Bitfield",
     "bitfieldError": "Use a whole number that fits in 64 bits.",

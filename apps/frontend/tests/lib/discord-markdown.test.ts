@@ -38,6 +38,18 @@ describe('parseDiscordInline', () => {
     ]);
   });
 
+  it('parses static and animated custom emoji', () => {
+    expect(
+      parseDiscordInline('hi <:wawa:1224165545222471712> <a:spin:123456789012345678>'),
+    ).toEqual([
+      { type: 'text', value: 'hi ' },
+      { type: 'emoji', id: '1224165545222471712', name: 'wawa', animated: false },
+      { type: 'text', value: ' ' },
+      { type: 'emoji', id: '123456789012345678', name: 'spin', animated: true },
+    ]);
+    expect(parseDiscordInline('<:bad:12>')).toEqual([{ type: 'text', value: '<:bad:12>' }]);
+  });
+
   it('parses Discord timestamps with a default style', () => {
     expect(parseDiscordInline('<t:1700000000:R> <t:1700000000>')).toEqual([
       { type: 'timestamp', unixSeconds: 1700000000, style: 'R' },

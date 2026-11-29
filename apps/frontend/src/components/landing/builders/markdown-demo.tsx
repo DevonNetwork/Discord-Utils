@@ -7,7 +7,7 @@ import { DiscordTextEditor } from '@/components/ui/discord-text-editor';
 import { DiscordMarkdown } from '@/components/landing/discord-markdown-view';
 import { Field, ToggleChip } from '@/components/landing/builders/builder-ui';
 
-const SAMPLE = [
+export const MARKDOWN_SAMPLE = [
   '# Weekly recap',
   '-# Posted by the mod team',
   '**Bold**, *italic*, __underline__, ~~strike~~ and ||a spoiler||.',
@@ -42,10 +42,22 @@ const CHEAT_SHEET = [
   { syntax: '[label](https://…)', key: 'maskedLink' },
 ] as const;
 
-export function MarkdownDemo() {
+export function MarkdownDemo({
+  source: controlledSource,
+  onSourceChange,
+}: {
+  source?: string;
+  onSourceChange?: (source: string) => void;
+} = {}) {
   const { t } = useT('builders');
   const now = useNow();
-  const [source, setSource] = useState(SAMPLE);
+  const [localSource, setLocalSource] = useState(MARKDOWN_SAMPLE);
+  const source = controlledSource ?? localSource;
+  const setSource = (next: string | ((current: string) => string)) => {
+    const value = typeof next === 'function' ? next(source) : next;
+    if (onSourceChange) onSourceChange(value);
+    else setLocalSource(value);
+  };
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">

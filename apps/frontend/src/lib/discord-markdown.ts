@@ -5,7 +5,8 @@ export type MarkdownInline =
   | { type: 'bold' | 'italic' | 'underline' | 'strike' | 'spoiler'; children: MarkdownInline[] }
   | { type: 'code'; value: string }
   | { type: 'link'; href: string; children: MarkdownInline[] }
-  | { type: 'timestamp'; unixSeconds: number; style: DiscordTimestampStyle };
+  | { type: 'timestamp'; unixSeconds: number; style: DiscordTimestampStyle }
+  | { type: 'emoji'; id: string; name: string; animated: boolean };
 
 export type MarkdownBlock =
   | { type: 'paragraph'; children: MarkdownInline[] }
@@ -27,6 +28,7 @@ const WRAPPERS: readonly { delimiter: string; type: WrapType }[] = [
 ];
 
 const TIMESTAMP_PATTERN = /^<t:(-?\d{1,13})(?::([tTdDfFR]))?>/;
+const CUSTOM_EMOJI_PATTERN = /^<(a?):([\w~]{1,32}):(\d{17,20})>/;
 const LINK_PATTERN = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/;
 const HEADING_PATTERN = /^(#{1,3}) (.+)$/;
 const SUBTEXT_PATTERN = /^-# (.+)$/;
@@ -90,6 +92,13 @@ export function parseDiscordInline(source: string): MarkdownInline[] {
         style: (timestamp[2] as DiscordTimestampStyle | undefined) ?? 'f',
       });
       position += timestamp[0].length;
+      continue;
+    }
+
+    const emoji = CUSTOM_EMOJI_PATTERN.exec(rest);
+    if (emoji?.[2] && emoji[3]) {
+      nodes.push({ type: 'emoji', id: emoji[3], name: emoji[2], animated: emoji[1] === 'a' });
+      position += emoji[0].length;
       continue;
     }
 

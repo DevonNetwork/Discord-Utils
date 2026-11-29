@@ -145,6 +145,82 @@
       "maskedLink": "رابط مخفي بنص"
     }
   },
+  "markdownMode": {
+    "aria": "وضع التنسيق",
+    "basic": "أساسي",
+    "advanced": "متقدم",
+    "basicHint": "تنسيق Discord العادي.",
+    "advancedHint": "يضيف كتل أكواد ANSI ملوّنة."
+  },
+  "ansi": {
+    "heading": "استوديو ألوان ANSI",
+    "hint": "لوّن النص لكتلة كود ```ansi. تظهر الألوان أثناء الكتابة: حدّد نصًا واختر نمطًا، أو اختر نمطًا وتابع الكتابة.",
+    "clearStyles": "مسح الأنماط",
+    "copyBlock": "نسخ كتلة ANSI",
+    "insert": "إدراج في الرسالة",
+    "textColor": "لون النص",
+    "backgroundColor": "لون الخلفية",
+    "noColor": "بلا لون للنص",
+    "noBackground": "بلا خلفية",
+    "bold": "عريض",
+    "underline": "تسطير",
+    "textLabel": "النص المراد تلوينه",
+    "placeholder": "اكتب النص الذي تريد تلوينه…",
+    "brushHint": "النص الجديد يستخدم النمط المختار. حدّد نصًا لتغيير نمطه.",
+    "empty": "لا يوجد ما يُعرض بعد.",
+    "mobileNote": "تظهر ألوان ANSI في Discord على سطح المكتب والويب. يظهر النص عاديًا على الجوال.",
+    "colors": {
+      "gray": "رمادي",
+      "red": "أحمر",
+      "green": "أخضر",
+      "yellow": "أصفر",
+      "blue": "أزرق",
+      "pink": "وردي",
+      "cyan": "سماوي",
+      "white": "أبيض"
+    },
+    "backgrounds": {
+      "darkBlue": "أزرق داكن",
+      "orange": "برتقالي",
+      "marbleBlue": "أزرق رخامي",
+      "greyishTurquoise": "فيروزي رمادي",
+      "gray": "رمادي",
+      "indigo": "نيلي",
+      "lightGray": "رمادي فاتح",
+      "white": "أبيض"
+    },
+    "templates": "القوالب",
+    "templateNames": {
+      "status": "لوحة الحالة",
+      "logs": "سجل الأحداث",
+      "changelog": "سجل التغييرات",
+      "rainbow": "قوس قزح"
+    },
+    "toolbar": "تنسيق النص",
+    "rainbow": "قوس قزح (للتحديد أو كل النص)",
+    "resetSelection": "إزالة النمط من التحديد",
+    "undo": "تراجع",
+    "redo": "إعادة",
+    "import": "استيراد كتلة ANSI",
+    "importLabel": "الصق كتلة ```ansi أو نص ANSI خام",
+    "importHint": "الرموز المهرّبة مثل \\u001b[31m تعمل أيضًا.",
+    "importError": "لا يوجد ما يُستورد. الصق نص ANSI أولًا.",
+    "importSubmit": "استيراد",
+    "selectionCount_zero": "لم يُحدَّد أي حرف",
+    "selectionCount_one": "حرف واحد محدد",
+    "selectionCount_two": "حرفان محددان",
+    "selectionCount_few": "{{count}} أحرف محددة",
+    "selectionCount_many": "{{count}} حرفًا محددًا",
+    "selectionCount_other": "{{count}} حرف محدد",
+    "outputAria": "عرض المخرجات",
+    "views": {
+      "preview": "معاينة ديسكورد",
+      "raw": "الرسالة الخام"
+    },
+    "length": "{{chars}} / {{limit}}",
+    "nitroOnly": "أكثر من 2,000 حرف. يمكن لمستخدمي Nitro فقط إرسالها (حد 4,000). رموز الألوان تُحتسب ضمن الحد.",
+    "tooLong": "أكثر من 4,000 حرف. لن يرسلها ديسكورد. اختصر النص أو قلّل تغييرات النمط."
+  },
   "permissions": {
     "bitfield": "حقل البت (Bitfield)",
     "bitfieldError": "استخدم عددًا صحيحًا يقع ضمن نطاق 64 بت.",

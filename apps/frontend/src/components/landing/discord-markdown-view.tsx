@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import Image from 'next/image';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   parseDiscordMarkdown,
   type MarkdownBlock,
   type MarkdownInline,
 } from '@/lib/discord-markdown';
+import { ANSI_BACKGROUNDS, ANSI_COLORS, parseAnsi, type AnsiSegment } from '@/lib/discord-ansi';
 import { buildDiscordTimestampFormats } from '@/lib/timestamp-utils';
 import { TimestampPill } from '@/components/landing/discord-chat';
 
@@ -26,6 +28,26 @@ function Spoiler({ children }: { children: ReactNode }) {
       {children}
     </button>
   );
+}
+
+export function AnsiSegments({ segments }: { segments: readonly AnsiSegment[] }) {
+  return segments.map((segment, index) => {
+    const color = ANSI_COLORS.find((item) => item.key === segment.style.color)?.hex;
+    const background = ANSI_BACKGROUNDS.find((item) => item.key === segment.style.background)?.hex;
+    return (
+      <span
+        key={index}
+        style={{
+          color,
+          backgroundColor: background,
+          fontWeight: segment.style.bold ? 700 : undefined,
+          textDecoration: segment.style.underline ? 'underline' : undefined,
+        }}
+      >
+        {segment.text}
+      </span>
+    );
+  });
 }
 
 function renderInline(nodes: MarkdownInline[], now: number | null, keyPrefix = ''): ReactNode[] {
@@ -72,6 +94,20 @@ function renderInline(nodes: MarkdownInline[], now: number | null, keyPrefix = '
           >
             {renderInline(node.children, now, `${key}-`)}
           </a>
+        );
+      case 'emoji':
+        return (
+          <Image
+            key={key}
+            src={`https://cdn.discordapp.com/emojis/${node.id}.${node.animated ? 'gif' : 'webp'}?size=48`}
+            alt={`:${node.name}:`}
+            title={`:${node.name}:`}
+            width={22}
+            height={22}
+            unoptimized
+            draggable={false}
+            className="inline-block size-[1.375em] object-contain align-[-0.3em]"
+          />
         );
       case 'timestamp': {
         const ms = node.unixSeconds * 1000;
@@ -142,13 +178,40 @@ function renderBlocks(blocks: MarkdownBlock[], now: number | null, keyPrefix = '
         return (
           <pre
             key={key}
-            className="overflow-x-auto rounded-md bg-[#111116] p-3 font-mono text-[13px] leading-relaxed text-[#dbdee1]"
+            dir="ltr"
+            className="overflow-x-auto rounded-md bg-[#111116] p-3 text-left font-mono text-[13px] leading-relaxed text-[#dbdee1]"
           >
-            <code>{block.value}</code>
+            {block.language.toLowerCase() === 'ansi' ? (
+              <code>
+                <AnsiSegments segments={parseAnsi(block.value)} />
+              </code>
+            ) : (
+              <HighlightedCode code={block.value} language={block.language} />
+            )}
           </pre>
         );
     }
   });
+}
+
+function HighlightedCode({ code, language }: { code: string; language: string }) {
+  const [highlighted, setHighlighted] = useState<{ key: string; html: string | null } | null>(null);
+  const key = `${language}\u0000${code}`;
+
+  useEffect(() => {
+    if (!language.trim()) return;
+    let cancelled = false;
+    void import('@/lib/code-highlight').then(({ highlightCode }) => {
+      if (!cancelled) setHighlighted({ key, html: highlightCode(code, language) });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [code, language, key]);
+
+  const html = highlighted?.key === key ? highlighted.html : null;
+  if (html === null) return <code>{code}</code>;
+  return <code className="du-hljs" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export function DiscordMarkdown({ source, now }: { source: string; now: number | null }) {
