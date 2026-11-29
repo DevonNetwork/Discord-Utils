@@ -60,5 +60,23 @@
     "unexpectedError": "An unexpected error occurred while rendering this view.",
     "notFoundTitle": "Page not found",
     "notFoundDescription": "The utility or route you requested does not exist in this workspace."
+  },
+  "datePicker": {
+    "placeholder": "Pick a date and time",
+    "dialogLabel": "Choose date and time",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "time": "Time",
+    "hour": "Hour",
+    "minute": "Minute",
+    "am": "AM",
+    "pm": "PM",
+    "done": "Done",
+    "presets": {
+      "inOneHour": "In 1 hour",
+      "tonight": "Tonight 8 PM",
+      "tomorrowNoon": "Tomorrow noon",
+      "nextWeek": "Next week"
+    }
   }
 }

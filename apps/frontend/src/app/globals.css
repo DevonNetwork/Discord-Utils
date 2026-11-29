@@ -495,3 +495,19 @@
     backdrop-filter: none;
   }
 }
+
+@keyframes du-tooltip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.du-tooltip {
+  animation: du-tooltip-in 120ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-tooltip {
+    animation: none;
+  }
+}

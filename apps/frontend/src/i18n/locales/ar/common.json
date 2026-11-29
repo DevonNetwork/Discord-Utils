@@ -60,5 +60,23 @@
     "unexpectedError": "تعذّر عرض هذه الصفحة بسبب خطأ غير متوقع.",
     "notFoundTitle": "الصفحة غير موجودة",
     "notFoundDescription": "الأداة أو المسار الذي طلبته غير موجود في مساحة العمل هذه."
+  },
+  "datePicker": {
+    "placeholder": "اختر التاريخ والوقت",
+    "dialogLabel": "اختيار التاريخ والوقت",
+    "previousMonth": "الشهر السابق",
+    "nextMonth": "الشهر التالي",
+    "time": "الوقت",
+    "hour": "الساعة",
+    "minute": "الدقيقة",
+    "am": "ص",
+    "pm": "م",
+    "done": "تم",
+    "presets": {
+      "inOneHour": "بعد ساعة",
+      "tonight": "الليلة 8 مساءً",
+      "tomorrowNoon": "غدًا ظهرًا",
+      "nextWeek": "الأسبوع القادم"
+    }
   }
 }

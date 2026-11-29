@@ -5,6 +5,7 @@ import { LANGUAGE_METADATA } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
 import { useAppLanguage } from '@/components/i18n/localized-link';
 import { CheckGlyph, CopyGlyph } from '@/components/icons/nav-icons';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import {
   buildDiscordTimestampFormats,
   toLocalDateTimeInputValue,
@@ -84,13 +85,11 @@ export function TimestampBuilder() {
           </div>
         </div>
 
-        <input
+        <DateTimePicker
           id="timestamp-datetime-input"
-          dir="ltr"
-          type="datetime-local"
-          value={inputValue}
-          onChange={(event) => setInputValue(event.target.value)}
-          className="mt-3 h-11 w-full max-w-sm rounded-lg bg-[#19191d] px-4 font-mono text-sm text-white outline-none transition-colors [color-scheme:dark] focus:bg-[#1e1e23]"
+          value={parsedDate}
+          onChange={(next) => setInputValue(toLocalDateTimeInputValue(next))}
+          className="mt-3 max-w-sm"
         />
 
         {!parsedDate ? (
