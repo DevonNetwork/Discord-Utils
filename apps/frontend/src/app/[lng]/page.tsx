@@ -1,19 +1,22 @@
 import { Category } from 'iconsax-reactjs';
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from '@discord-utils/shared';
-import { LocalizedLink } from '@/components/i18n/localized-link';
+import { AuthLink } from '@/components/auth-link';
 import { DiscordMark } from '@/components/icons/ui-icons';
-import { BuildersSection } from '@/components/landing/builders/builders-section';
+import { BuildersGallery } from '@/components/landing/builders-gallery';
+import { HeroDiscordWindow } from '@/components/landing/hero-discord-window';
+import { BackToTop, HeroArt, HeroText, LandingMotion } from '@/components/landing/motion';
+import { StaticPreview } from '@/components/landing/static-preview';
 import { HeroStarfield } from '@/components/landing/hero-starfield';
 import { ProtectionSection } from '@/components/landing/protection-section';
 import { QuestShowcase } from '@/components/landing/quest-showcase';
 import { SupportCta } from '@/components/landing/support-cta';
+import { LookupShowcase } from '@/components/landing/lookup-showcase';
+import { LANDING_TOOL_COUNT, ToolIndex } from '@/components/landing/tool-index';
 import { ToolsShowcase } from '@/components/landing/tools-showcase';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { getT } from '@/i18n/server';
-
-const HERO_VIDEO_URL =
-  'https://cdn.discordapp.com/assets/content/fbd6cf99b9be35ba1d953fd30b81a35c9bd8edf7808b576ef6fc7c65cbc1d9a6.webm';
+import { getShowcaseProfile } from '@/lib/showcase-profile';
 
 interface HomePageProps {
   params: Promise<{ lng: string }>;
@@ -22,72 +25,89 @@ interface HomePageProps {
 export default async function HomePage({ params }: HomePageProps) {
   const { lng } = await params;
   const language = isSupportedLanguage(lng) ? lng : DEFAULT_LANGUAGE;
-  const { t } = await getT('landing', { lng: language });
+  const [{ t }, showcaseProfile] = await Promise.all([
+    getT('landing', { lng: language }),
+    getShowcaseProfile(),
+  ]);
 
   return (
-    <div className="min-h-dvh overflow-hidden bg-black text-white">
+    <div className="min-h-dvh overflow-x-clip bg-black text-white">
       <SiteHeader showSignIn showNavLinks language={language} />
 
-      <main>
-        <div className="relative">
-          <HeroStarfield className="pointer-events-none absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,black_75%,transparent)]" />
+      <LandingMotion>
+        <BackToTop />
+        <main>
+          <div className="relative">
+            <HeroStarfield className="pointer-events-none absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,black_75%,transparent)]" />
 
-          <section className="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-center pb-16">
-            <video
-              aria-hidden="true"
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="auto"
-              src={HERO_VIDEO_URL}
-              className="du-fade-in du-hero-video pointer-events-none order-last mt-10 w-full object-cover lg:absolute lg:inset-x-0 lg:top-1/2 lg:mt-0 lg:-translate-y-1/2"
-              style={{ animationDelay: '200ms' }}
-            />
+            <section className="relative mx-auto grid w-full max-w-6xl items-center gap-16 px-6 pt-14 pb-24 lg:min-h-[calc(100dvh-4.5rem)] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 lg:pt-6 lg:pb-20">
+              <HeroText className="relative z-10">
+                <h1
+                  className="max-w-xl text-[clamp(2.5rem,5.5vw,4rem)] font-semibold leading-[1.04] tracking-[-0.04em]"
+                  style={{ textWrap: 'balance' }}
+                >
+                  {t('hero.titleBefore')}
+                  <span className="text-[#949cf7]">{t('hero.titleHighlight')}</span>
+                </h1>
 
-            <div className="relative z-10 mx-auto w-full max-w-6xl px-6">
-              <h1
-                className="du-fade-in max-w-xl text-[clamp(2.5rem,6vw,4rem)] font-semibold leading-[1.08] tracking-[-0.04em]"
-                style={{ textWrap: 'balance' }}
-              >
-                {t('hero.titleBefore')}
-                <span className="text-[#5865f2]">{t('hero.titleHighlight')}</span>
-              </h1>
+                <div>
+                  <p className="mt-5 max-w-md text-[17px] leading-relaxed text-white/65">
+                    {t('hero.subtitle', { count: LANDING_TOOL_COUNT })}
+                  </p>
+                </div>
 
-              <p
-                className="du-fade-in mt-5 max-w-md text-base leading-relaxed text-white/60"
-                style={{ animationDelay: '80ms' }}
-              >
-                {t('hero.subtitle')}
-              </p>
+                <div className="mt-9 flex flex-wrap gap-3">
+                  <AuthLink
+                    className="du-btn du-btn-primary du-btn-lg"
+                    signedOut={
+                      <>
+                        <DiscordMark className="size-4" />
+                        <span>{t('hero.signInCta')}</span>
+                      </>
+                    }
+                    signedIn={
+                      <>
+                        <DiscordMark className="size-4" />
+                        <span>{t('hero.dashboardCta')}</span>
+                      </>
+                    }
+                  />
+                  <a href="#all-tools" className="du-btn du-btn-neutral du-btn-lg">
+                    <Category size={16} variant="Bulk" aria-hidden="true" />
+                    <span>{t('hero.exploreCta')}</span>
+                  </a>
+                </div>
 
-              <div
-                className="du-fade-in mt-9 flex flex-wrap gap-3"
-                style={{ animationDelay: '160ms' }}
-              >
-                <LocalizedLink href="/login" className="du-btn du-btn-primary du-btn-lg">
-                  <DiscordMark className="size-4" />
-                  <span>{t('hero.signInCta')}</span>
-                </LocalizedLink>
-                <a href="#quests" className="du-btn du-btn-neutral du-btn-lg">
-                  <Category size={16} variant="Bulk" aria-hidden="true" />
-                  <span>{t('hero.exploreCta')}</span>
-                </a>
-              </div>
-            </div>
-          </section>
-        </div>
+                <div>
+                  <p className="mt-6 max-w-md text-[13px] leading-relaxed text-white/45">
+                    {t('hero.disclaimer')}
+                  </p>
+                </div>
+              </HeroText>
 
-        <QuestShowcase language={language} />
+              <HeroArt className="relative">
+                <StaticPreview>
+                  <HeroDiscordWindow language={language} profile={showcaseProfile} />
+                </StaticPreview>
+              </HeroArt>
+            </section>
+          </div>
 
-        <ProtectionSection language={language} />
+          <ToolIndex language={language} />
 
-        <ToolsShowcase language={language} />
+          <LookupShowcase language={language} profile={showcaseProfile} />
 
-        <BuildersSection />
+          <QuestShowcase language={language} />
 
-        <SupportCta language={language} />
-      </main>
+          <ProtectionSection language={language} />
+
+          <ToolsShowcase language={language} profile={showcaseProfile} />
+
+          <BuildersGallery language={language} />
+
+          <SupportCta language={language} />
+        </main>
+      </LandingMotion>
 
       <SiteFooter language={language} />
     </div>

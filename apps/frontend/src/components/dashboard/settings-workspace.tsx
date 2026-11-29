@@ -17,6 +17,7 @@ import { cancelAllActiveQuestCompletions } from '@/lib/quest-completion-store';
 import { useDashboardAuth } from './dashboard-auth-context';
 import { SessionsPanel } from './settings/sessions-panel';
 import { UserAvatar } from './user-avatar';
+import { useIntroEnabled } from '@/lib/intro-preference';
 
 export function SettingsWorkspace() {
   const { t } = useT('dashboard');
@@ -105,6 +106,7 @@ function PreferencesPanel() {
       <div className="divide-y divide-white/[0.05] px-5 pb-1">
         <LanguageRow />
         <LocalModeRow />
+        <IntroRow />
       </div>
     </section>
   );
@@ -112,9 +114,9 @@ function PreferencesPanel() {
 
 interface SettingRowProps {
   labelId: string;
-  descriptionId: string;
+  descriptionId?: string;
   label: string;
-  description: string;
+  description?: string;
   control: ReactNode;
   children?: ReactNode;
 }
@@ -134,9 +136,11 @@ function SettingRow({
           <p id={labelId} className="text-sm font-medium text-[#f2f3f5]">
             {label}
           </p>
-          <p id={descriptionId} className="text-[13px] leading-relaxed text-[#867e8e]">
-            {description}
-          </p>
+          {description ? (
+            <p id={descriptionId} className="text-[13px] leading-relaxed text-[#867e8e]">
+              {description}
+            </p>
+          ) : null}
         </div>
         <div className="shrink-0">{control}</div>
       </div>
@@ -206,6 +210,39 @@ function LanguageRow() {
             );
           })}
         </div>
+      }
+    />
+  );
+}
+
+function IntroRow() {
+  const { t } = useT('dashboard');
+  const [enabled, setEnabled] = useIntroEnabled();
+  const skip = !enabled;
+  const labelId = useId();
+
+  return (
+    <SettingRow
+      labelId={labelId}
+      label={t('settings.intro.heading')}
+      control={
+        <button
+          type="button"
+          role="switch"
+          aria-checked={skip}
+          aria-labelledby={labelId}
+          onClick={() => setEnabled(skip)}
+          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-150 active:scale-[0.97] ${
+            skip ? 'bg-[#23a55a]' : 'bg-[#2b2d36]'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`inline-block size-4 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.4)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              skip ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'
+            }`}
+          />
+        </button>
       }
     />
   );

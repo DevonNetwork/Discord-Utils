@@ -54,7 +54,6 @@
     "soon": "قريبًا"
   },
   "states": {
-    "loadingApp": "جارٍ تحميل Discord-Utils...",
     "runtimeError": "خطأ في التشغيل",
     "somethingWentWrong": "حدث خطأ غير متوقع",
     "unexpectedError": "تعذّر عرض هذه الصفحة بسبب خطأ غير متوقع.",
@@ -78,5 +77,6 @@
       "tomorrowNoon": "غدًا ظهرًا",
       "nextWeek": "الأسبوع القادم"
     }
-  }
+  },
+  "backToTop": "العودة إلى الأعلى"
 }

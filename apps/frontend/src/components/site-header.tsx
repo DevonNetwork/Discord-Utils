@@ -1,4 +1,5 @@
 import { DEFAULT_LANGUAGE, type AppLanguage } from '@discord-utils/shared';
+import { AuthNavButton } from '@/components/auth-nav-button';
 import { LanguageSwitcher } from '@/components/i18n/language-switcher';
 import { LocalizedLink } from '@/components/i18n/localized-link';
 import { getT } from '@/i18n/server';
@@ -28,7 +29,7 @@ export async function SiteHeader({
   const { t } = await getT('common', { lng: language });
 
   return (
-    <header className="sticky top-0 z-30 bg-transparent">
+    <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-black/65 backdrop-blur-xl">
       <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-6">
         <div className="flex min-w-0 items-center gap-8">
           <LocalizedLink
@@ -58,11 +59,7 @@ export async function SiteHeader({
 
         <div className="flex items-center gap-2.5">
           <LanguageSwitcher />
-          {showSignIn ? (
-            <LocalizedLink href="/login" className="du-btn du-btn-primary">
-              {t('nav.signIn')}
-            </LocalizedLink>
-          ) : null}
+          {showSignIn ? <AuthNavButton /> : null}
         </div>
       </div>
     </header>

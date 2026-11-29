@@ -393,6 +393,9 @@
       "loadFailed": "Couldn't load your sessions. Check your connection and try again.",
       "retry": "Try again",
       "revokeFailed": "Couldn't sign out that session. Try again."
+    },
+    "intro": {
+      "heading": "Skip landing intro"
     }
   }
 }

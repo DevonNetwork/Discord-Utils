@@ -54,7 +54,6 @@
     "soon": "Soon"
   },
   "states": {
-    "loadingApp": "Loading Discord-Utils...",
     "runtimeError": "Runtime Error",
     "somethingWentWrong": "Something went wrong",
     "unexpectedError": "An unexpected error occurred while rendering this view.",
@@ -78,5 +77,6 @@
       "tomorrowNoon": "Tomorrow noon",
       "nextWeek": "Next week"
     }
-  }
+  },
+  "backToTop": "Back to top"
 }

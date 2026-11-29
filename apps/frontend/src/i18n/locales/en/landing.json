@@ -1,67 +1,51 @@
 {
   "hero": {
-    "titleBefore": "Your Discord toolkit, ",
+    "titleBefore": "Every Discord tool you need, ",
     "titleHighlight": "in one place",
-    "subtitle": "Track Discord Quests, fix common Discord issues, and keep simple coding utilities in one place.",
+    "subtitle": "Quests, user lookups, badges, embeds, webhooks and slash commands. {{count}} tools behind one Discord sign-in, and some you can try right on this page.",
     "signInCta": "Sign in with Discord",
-    "exploreCta": "Explore tools"
+    "exploreCta": "See every tool",
+    "disclaimer": "A personal, educational project. Not affiliated with or endorsed by Discord.",
+    "dashboardCta": "Open dashboard"
   },
   "quests": {
-    "headingBefore": "Browse the latest Quests, ",
-    "headingHighlight": "finish them fast",
-    "subtitle": "Every live Discord Quest in one list, with progress tracking and one-click completion.",
+    "headingBefore": "Every live Quest, ",
+    "headingHighlight": "one list.",
+    "subtitle": "Start any Quest, or press Complete All and they run one after another. This is the real Quests page, running in your browser.",
     "openQuests": "Open Quests",
-    "promotedBy": "Promoted by",
-    "ends": "Ends {{date}}",
-    "claim": "Claim",
-    "orbsCount": "{{count}} Orbs",
-    "rewardAlt": "Quest reward",
-    "bannerAlt": "{{name}} banner",
     "modesHeadingBefore": "Two ways to ",
-    "modesHeadingHighlight": "complete them",
-    "modesSubtitle": "Run Quests from your own browser or let the server handle it. Switch any time.",
-    "items": {
-      "dune": {
-        "name": "Dune: Part Three Quest",
-        "logotypeAlt": "Only in Theaters 12.18 Filmed for IMAX",
-        "description": "Watch the video to win 240 Orbs!",
-        "secondaryLabel": "Join Server",
-        "primaryLabel": "Watch 30s+"
-      },
-      "nintendo": {
-        "name": "Power Up Your Play Quest",
-        "logotypeAlt": "The power to be epic on the go",
-        "description": "Watch the video to win 240 Orbs!",
-        "secondaryLabel": "Learn More",
-        "primaryLabel": "Watch 29s"
-      }
-    }
+    "modesHeadingHighlight": "run Quests",
+    "modesSubtitle": "Choose where Quest requests come from. You can switch any time in Settings or the Quests toolbar."
   },
   "questModes": {
-    "clickToSwitch": "Click to switch modes.",
-    "diagramCaption": "Where your Quest requests go",
     "local": {
       "label": "Local Mode",
-      "tagline": "The default. Your browser talks to Discord directly.",
-      "diagramSummary": "Straight from your browser to Discord. The Discord Utils server stays out of the way.",
+      "diagramSummary": "Your browser calls Discord directly. The Discord Utils server is not in the path.",
       "points": [
-        "Quest requests leave from your own IP, so Discord sees you where you really are.",
-        "Region-specific Quests show up exactly as they do in your Discord app.",
-        "Your token lives only in browser memory for the session, never in browser storage.",
-        "Only play-quest heartbeats are relayed, because browsers cannot send desktop headers."
+        "Requests come from your IP, so you see the same Quests as your Discord app, including region-locked ones.",
+        "Your token is kept in this tab’s memory only. It is never written to browser storage.",
+        "Play Quests are the exception: their heartbeats go through the server, because browsers can’t send Discord’s desktop headers."
       ]
     },
     "server": {
       "label": "Server Mode",
-      "tagline": "The Discord Utils backend makes the requests for you.",
-      "diagramSummary": "Your browser asks Discord Utils, and the backend talks to Discord for you.",
+      "diagramSummary": "Your browser asks Discord Utils, and the server makes the Discord requests.",
       "points": [
-        "Quests are fetched and completed by the backend instead of your browser.",
-        "Your token stays encrypted on the server with AES-256-GCM.",
-        "Nothing is handed to the browser, and in-memory tokens are cleared on switch.",
-        "Switch back to Local Mode any time from Settings or the Quests toolbar."
+        "Your token is stored on the server, encrypted with AES-256-GCM, and is not sent back to the browser.",
+        "Discord sees the server’s connection instead of yours.",
+        "Switching to Server Mode clears the token from browser memory."
       ]
-    }
+    },
+    "flow": {
+      "browser": "Your browser",
+      "browserDetail": "Your IP and region",
+      "server": "Discord Utils server",
+      "serverDetail": "Encrypted token",
+      "discordDetail": "Official API"
+    },
+    "switchAria": "Quest mode",
+    "defaultBadge": "Default",
+    "logTitle": "Requests"
   },
   "security": {
     "headingBefore": "Built to keep your account ",
@@ -88,6 +72,19 @@
         "title": "Always-fresh quests",
         "body": "Live quests come straight from Discord, and expired ones are filtered out before you can enroll."
       }
+    },
+    "art": {
+      "oauthPrompt": "Discord Utils wants to access your Discord account",
+      "authorize": "Authorize",
+      "scamName": "Discord Utils Support",
+      "scamMessage": "Hi! Send me your token so I can verify your account.",
+      "scamWarning": "Scam. Discord Utils never DMs you for a token or password.",
+      "cooldown": "Cooldown between each quest",
+      "live1": "Power Up Your Play",
+      "live2": "Dune: Part Three",
+      "expired": "Summer Game Fest",
+      "hidden": "Expired",
+      "live": "Live"
     }
   },
   "tools": {
@@ -95,46 +92,16 @@
     "headingHighlight": "big answers",
     "subtitle": "Try them right here. No sign-in needed.",
     "snowflake": {
-      "eyebrow": "Snowflake decoder",
       "titleBefore": "Look up ",
       "titleHighlight": "any",
       "titleAfter": " Discord ID.",
-      "intro": "Every user, server, channel and message on Discord has an ID called a Snowflake. It looks random, but it is a 64-bit number with a timestamp built into it.",
-      "steps": [
-        {
-          "title": "Paste an ID",
-          "body": "Turn on Developer Mode in Discord, right-click anything, and choose Copy ID."
-        },
-        {
-          "title": "Read the bits",
-          "body": "The first 42 bits are milliseconds since Discord's epoch, 1 January 2015. The rest identify which server made it."
-        },
-        {
-          "title": "Know its age",
-          "body": "See exactly when an account, server or message was created, down to the second."
-        }
-      ]
+      "intro": "Every user, server, channel and message on Discord has an ID called a Snowflake. It looks random, but it is a 64-bit number with a timestamp built into it."
     },
     "timestamps": {
-      "eyebrow": "Timestamp builder",
       "titleBefore": "Smart ",
       "titleHighlight": "Timestamps",
       "titleAfter": ".",
-      "intro": "Writing \"8 PM\" in a server with members around the world causes confusion. Discord timestamps show every reader the time in their own time zone.",
-      "steps": [
-        {
-          "title": "Pick a moment",
-          "body": "Choose the date and time of your event in your own time zone."
-        },
-        {
-          "title": "Choose a style",
-          "body": "Relative (\"in 2 hours\"), short time, full date and more. Seven styles in total."
-        },
-        {
-          "title": "Paste the code",
-          "body": "Copy the <t:…> code into any message. Discord turns it into a live, local time."
-        }
-      ]
+      "intro": "Writing \"8 PM\" in a server with members around the world causes confusion. Discord timestamps show every reader the time in their own time zone."
     },
     "snowflakeDemo": {
       "label": "Discord ID",
@@ -143,7 +110,6 @@
       "empty": "Paste a Discord ID and I will decode it.",
       "createdPrefix": "That ID was created ",
       "createdSuffix": ".",
-      "ageLine": "It is <age>{{age}}</age>, made by worker {{worker}}, process {{process}}, increment {{increment}}.",
       "examples": {
         "sampleUser": "Sample user",
         "duneQuest": "Dune quest",
@@ -154,7 +120,13 @@
         "worker": "Worker",
         "process": "Process",
         "increment": "Increment"
-      }
+      },
+      "stats": {
+        "age": "Age"
+      },
+      "timelineHeading": "Where it sits in Discord history",
+      "epoch": "Discord epoch · Jan 1, 2015",
+      "now": "Now"
     },
     "timestampDemo": {
       "messageBefore": "Game night starts ",
@@ -162,34 +134,15 @@
       "timezoneHint": "Everyone in the server sees this in their own time zone.",
       "pickLabel": "Pick a date and time",
       "styleLabel": "Style",
-      "copyCode": "Copy timestamp code"
-    }
-  },
-  "builders": {
-    "headingBefore": "Build for Discord, ",
-    "headingHighlight": "see it first",
-    "subtitle": "Every builder renders a real Discord chat preview as you type.",
-    "tablistLabel": "Builders",
-    "tabs": {
-      "embeds": {
-        "label": "Embed Builder",
-        "title": "Embed Builder",
-        "description": "Compose rich Discord embeds visually and export clean, schema-validated JSON payloads. Switch between classic embeds and the new Components V2 containers."
-      },
-      "permissions": {
-        "label": "Permissions",
-        "title": "Permissions",
-        "description": "Calculate and inspect Discord role and bot permission bitfields with clear flag explanations. Paste a number to decode it, or click flags to build one."
-      },
-      "webhooks": {
-        "label": "Webhooks",
-        "title": "Webhooks",
-        "description": "Build, inspect, and test official Discord webhook payloads with structured validation, then send a test to your own channel."
-      },
-      "markdown": {
-        "label": "Markdown",
-        "title": "Markdown",
-        "description": "Preview Discord formatting syntax, code blocks, spoilers, and headings before posting."
+      "copyCode": "Copy timestamp code",
+      "worldHeading": "Same message, around the world",
+      "cities": {
+        "losAngeles": "Los Angeles",
+        "newYork": "New York",
+        "london": "London",
+        "cairo": "Cairo",
+        "tokyo": "Tokyo",
+        "sydney": "Sydney"
       }
     }
   },
@@ -197,7 +150,89 @@
     "headingBefore": "Need help or have a ",
     "headingHighlight": "question?",
     "subtitle": "Join our Discord server for support, questions and feature requests.",
-    "joinServer": "Join {{label}}",
-    "tryTools": "Try the tools"
+    "tryTools": "Try the tools",
+    "online": "{{value}} Online",
+    "members": "{{value}} Members",
+    "established": "Est. {{date}}",
+    "goToServer": "Go to Server"
+  },
+  "toolIndex": {
+    "headingBefore": "One dashboard. ",
+    "headingAfter": "Every tool.",
+    "subtitle": "Everyday fixes and builder tools live side by side, so you stop collecting single-purpose sites. All {{count}} open with one Discord sign-in.",
+    "cta": "Sign in with Discord",
+    "groups": {
+      "everyday": "For everyday Discord",
+      "build": "For building on Discord"
+    }
+  },
+  "heroArt": {
+    "memberSince": "Member since"
+  },
+  "lookupShowcase": {
+    "headingBefore": "Look up anyone. ",
+    "headingAfter": "See the whole profile.",
+    "subtitle": "Paste a user ID and get the profile card Discord shows, plus what it hides: every badge, tier progress, Nitro and boosting dates, and when the account was made.",
+    "cta": "Open User Lookup",
+    "advancedLocked": "Advanced lookup reads the full profile through your own Discord account. Sign in and connect an account to use it."
+  },
+  "buildersGallery": {
+    "headingBefore": "Build for Discord, ",
+    "headingAfter": "see it before you post.",
+    "subtitle": "Embeds, slash commands, webhooks, colored text and permissions, each with a live Discord preview while you work.",
+    "open": "Open",
+    "embed": {
+      "title": "Embed Builder",
+      "body": "Classic embeds and Components V2, exported as valid JSON."
+    },
+    "commands": {
+      "title": "Slash Commands",
+      "body": "Design commands and options, then copy the registration payload."
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "body": "Send test messages with any name and avatar."
+    },
+    "markdown": {
+      "title": "Markdown & ANSI",
+      "body": "Formatting, highlighted code and colored text."
+    },
+    "permissions": {
+      "title": "Permissions",
+      "body": "Flip flags, get the bitfield, or decode one."
+    },
+    "art": {
+      "time": "Today at 9:41",
+      "embedContent": "Patch notes are live",
+      "embedTitle": "Server update 1.4",
+      "embedBody": "New Quest tracker, faster timestamps and a cleaner dashboard.",
+      "fieldAdded": "Added",
+      "fieldAddedValue": "Local Mode for Quests",
+      "fieldFixed": "Fixed",
+      "fieldFixedValue": "Expired Quests hidden",
+      "buttonPrimary": "Read more",
+      "buttonSecondary": "Dismiss",
+      "cmdHeader": "Discord Utils",
+      "cmdGiveaway": "Start a giveaway",
+      "cmdPoll": "Ask the server a question",
+      "cmdTicket": "Open a support ticket",
+      "webhookName": "Deploy Bot",
+      "webhookTitle": "Deploy succeeded",
+      "ansiOnline": "● ONLINE",
+      "ansiPlayers": "24/50 players",
+      "ansiWarn": "WARN",
+      "ansiRestart": "restart in 5 min",
+      "ansiError": "ERROR",
+      "ansiMissing": "missing MANAGE_ROLES",
+      "permManageMessages": "Manage Messages",
+      "permEmbedLinks": "Embed Links",
+      "permMentionEveryone": "Mention @everyone",
+      "permAdministrator": "Administrator"
+    }
+  },
+  "intro": {
+    "skip": "Skip intro",
+    "line1": "Behind every great work,",
+    "line2": "there are great developers."
   }
 }
