@@ -573,3 +573,23 @@
     animation: none;
   }
 }
+
+@keyframes du-progress-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.du-progress-sheen {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: du-progress-sheen 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-progress-sheen {
+    display: none;
+  }
+}

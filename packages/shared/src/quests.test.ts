@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  resolveOrbTheme,
   buildDiscordQuestAssetUrl,
   countActiveQuestFilters,
   DiscordQuestRewardType,
@@ -521,5 +522,15 @@ describe('Discord quests schemas and normalization helpers', () => {
       PLAY_QUEST.id,
       completedExpired.id,
     ]);
+  });
+});
+
+describe('resolveOrbTheme', () => {
+  it('matches Discord reward artwork tiers by Orbs amount', () => {
+    expect(resolveOrbTheme(200)).toBe('teal');
+    expect(resolveOrbTheme(700)).toBe('purple');
+    expect(resolveOrbTheme(840)).toBe('purple');
+    expect(resolveOrbTheme(1200)).toBe('pink');
+    expect(resolveOrbTheme(null)).toBe('teal');
   });
 });

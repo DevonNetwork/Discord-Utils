@@ -214,8 +214,14 @@ export type QuestRewardCategory = z.infer<typeof QuestRewardCategorySchema>;
 export const QuestTaskCategorySchema = z.enum(['play', 'watch_video', 'launch_activity']);
 export type QuestTaskCategory = z.infer<typeof QuestTaskCategorySchema>;
 
-export const QuestOrbThemeSchema = z.enum(['purple', 'teal']);
+export const QuestOrbThemeSchema = z.enum(['teal', 'purple', 'pink']);
 export type QuestOrbTheme = z.infer<typeof QuestOrbThemeSchema>;
+
+export function resolveOrbTheme(orbQuantity: number | null): QuestOrbTheme {
+  if (orbQuantity !== null && orbQuantity >= 1000) return 'pink';
+  if (orbQuantity !== null && orbQuantity >= 500) return 'purple';
+  return 'teal';
+}
 
 export const QuestSortOptionSchema = z.enum([
   'suggested',
@@ -569,7 +575,7 @@ export function normalizeDiscordQuest(quest: DiscordQuest, suggestedRank = 0): N
   const orbQuantity = rewardCategory === 'orbs' ? (primaryReward.orb_quantity ?? null) : null;
   const premiumOrbQuantity =
     rewardCategory === 'orbs' ? (primaryReward.premium_orb_quantity ?? null) : null;
-  const orbTheme: QuestOrbTheme = orbQuantity !== null && orbQuantity >= 500 ? 'purple' : 'teal';
+  const orbTheme = resolveOrbTheme(orbQuantity);
 
   const rewardNameWithArticle =
     primaryReward.messages.name_with_article?.trim() || primaryReward.messages.name;

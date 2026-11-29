@@ -568,84 +568,40 @@ export function QuestRewardArtwork({ quest, size = 'card' }: QuestRewardArtworkP
   return <OrbsTile theme={quest.orbTheme} className={dimensions} />;
 }
 
-function OrbsTile({ theme, className }: { theme: QuestOrbTheme; className: string }) {
-  const isPurple = theme === 'purple';
-  const bgId = isPurple ? 'orb-bg-purple' : 'orb-bg-teal';
-  const ringId = isPurple ? 'orb-ring-purple' : 'orb-ring-teal';
-  const glowId = isPurple ? 'orb-glow-purple' : 'orb-glow-teal';
+const DISCORD_ORB_REWARD_VIDEOS: Record<QuestOrbTheme, string> = {
+  teal: 'https://cdn.discordapp.com/assets/content/d4fc1c99b3e3044530f08ede0156d1d43a13bf78f0f539e240b63f2d4dad3554.webm',
+  purple:
+    'https://cdn.discordapp.com/assets/content/864e5841fd9af8da3c50ad6d6220bee54e8c2da2d36d3c85d0a5ae95cdbf095e.webm',
+  pink: 'https://cdn.discordapp.com/assets/content/926d445a2ed98a4feaf27f2eda8553aeca4d16f70bd6c2adc90f891c1805eade.webm',
+};
 
+function OrbsTile({ theme, className }: { theme: QuestOrbTheme; className: string }) {
+  const video = DISCORD_ORB_REWARD_VIDEOS[theme];
+  const poster = `${video}?format=webp`;
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden ring-1 ring-inset ring-white/[0.14] ${className}`}
+      className={`relative shrink-0 overflow-hidden bg-[#111216] ring-1 ring-inset ring-white/[0.14] ${className}`}
     >
-      <svg viewBox="0 0 80 80" className="h-full w-full" aria-hidden="true">
-        <defs>
-          {isPurple ? (
-            <>
-              <linearGradient id={bgId} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#7c2ae8" />
-                <stop offset="52%" stopColor="#4f16b8" />
-                <stop offset="100%" stopColor="#1b0947" />
-              </linearGradient>
-              <radialGradient id={glowId} cx="50%" cy="48%" r="48%">
-                <stop offset="0%" stopColor="#f0abfc" stopOpacity="0.95" />
-                <stop offset="45%" stopColor="#8b5cf6" stopOpacity="0.52" />
-                <stop offset="100%" stopColor="#1b0947" stopOpacity="0" />
-              </radialGradient>
-              <linearGradient id={ringId} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#e9d5ff" />
-                <stop offset="50%" stopColor="#a855f7" />
-                <stop offset="100%" stopColor="#38bdf8" />
-              </linearGradient>
-            </>
-          ) : (
-            <>
-              <linearGradient id={bgId} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#14b8a6" />
-                <stop offset="50%" stopColor="#0e7490" />
-                <stop offset="100%" stopColor="#0b2240" />
-              </linearGradient>
-              <radialGradient id={glowId} cx="50%" cy="48%" r="48%">
-                <stop offset="0%" stopColor="#a5f3fc" stopOpacity="0.95" />
-                <stop offset="48%" stopColor="#06b6d4" stopOpacity="0.5" />
-                <stop offset="100%" stopColor="#0b2240" stopOpacity="0" />
-              </radialGradient>
-              <linearGradient id={ringId} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#cffafe" />
-                <stop offset="50%" stopColor="#22d3ee" />
-                <stop offset="100%" stopColor="#3b82f6" />
-              </linearGradient>
-            </>
-          )}
-        </defs>
-        <rect width="80" height="80" fill={`url(#${bgId})`} />
-        <rect width="80" height="80" fill={`url(#${glowId})`} />
-        <circle cx="17" cy="20" r="2.2" fill="#ffffff" opacity="0.45" />
-        <circle cx="64" cy="58" r="2.8" fill="#ffffff" opacity="0.35" />
-        <circle cx="60" cy="18" r="1.6" fill="#ffffff" opacity="0.55" />
-        <polygon
-          points="40,14 62,27 62,53 40,66 18,53 18,27"
-          fill={isPurple ? '#241059' : '#082640'}
-          fillOpacity="0.82"
-          stroke={`url(#${ringId})`}
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        <polygon
-          points="40,21 56,30.5 56,49.5 40,59 24,49.5 24,30.5"
-          fill={isPurple ? '#5821c4' : '#0b528c'}
-          fillOpacity="0.65"
-        />
-        <path
-          d="M40 24.5L44.6 35.4L55.5 40L44.6 44.6L40 55.5L35.4 44.6L24.5 40L35.4 35.4L40 24.5Z"
-          fill="#ffffff"
-        />
-        <path
-          d="M40 31.5L42.5 37.5L48.5 40L42.5 42.5L40 48.5L37.5 42.5L31.5 40L37.5 37.5L40 31.5Z"
-          fill={isPurple ? '#f0abfc' : '#67e8f9'}
-          opacity="0.72"
-        />
-      </svg>
+      <video
+        aria-hidden="true"
+        src={video}
+        poster={poster}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        className="h-full w-full object-cover motion-reduce:hidden"
+      />
+      <Image
+        src={poster}
+        alt=""
+        aria-hidden="true"
+        fill
+        unoptimized
+        sizes="80px"
+        className="hidden object-cover motion-reduce:block"
+      />
     </div>
   );
 }

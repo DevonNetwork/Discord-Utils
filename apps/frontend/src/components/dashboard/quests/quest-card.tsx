@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { NormalizedQuest } from '@discord-utils/shared';
+import { LoaderCircle } from 'lucide-react';
+import { LANGUAGE_METADATA, type NormalizedQuest } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
 import { useAppLanguage } from '@/components/i18n/localized-link';
 import { CheckGlyph } from '@/components/icons/nav-icons';
+import { useNow } from '@/components/landing/discord-chat';
 import {
   formatLocalizedQuestDuration,
   getLocalizedQuestDescription,
@@ -37,6 +39,7 @@ interface QuestCardProps {
   onOpenPreview: (quest: NormalizedQuest) => void;
   onCopyQuestId: (quest: NormalizedQuest) => void;
   onHideQuest: (quest: NormalizedQuest) => void;
+  layout?: 'grid' | 'list';
 }
 
 export function QuestCard({
@@ -51,7 +54,9 @@ export function QuestCard({
   onOpenPreview,
   onCopyQuestId,
   onHideQuest,
+  layout = 'grid',
 }: QuestCardProps) {
+  const isList = layout === 'list';
   const { t } = useT('quests');
   const language = useAppLanguage();
   const translateQuest = (key: string, options: Record<string, unknown>) => t(key, options);
@@ -110,6 +115,18 @@ export function QuestCard({
         )
       : displayedPercent / 100;
 
+  const now = useNow();
+  const remainingSeconds = Math.max(0, quest.taskTargetSeconds - displayedProgressSeconds);
+  const remainingLabel = formatLocalizedQuestDuration(remainingSeconds, translateQuest);
+  const etaLabel =
+    now !== null && remainingSeconds > 0
+      ? new Intl.DateTimeFormat(LANGUAGE_METADATA[language].intlLocale, {
+          hour: 'numeric',
+          minute: '2-digit',
+        }).format(now + remainingSeconds * 1000)
+      : null;
+  const barRatio = Math.max(displayedProgressRatio, isCompleting && !isDone ? 0.02 : 0);
+
   const progressStatusLabel = isClaimed
     ? t('card.rewardClaimed')
     : isCompleted
@@ -137,9 +154,15 @@ export function QuestCard({
         : localizedPrimaryCta;
 
   return (
-    <article className="flex flex-col rounded-[12px] bg-[#111216]">
-      <div className="relative h-[146px] shrink-0">
-        <div className="absolute inset-0 overflow-hidden rounded-t-[11px] bg-[#181920]">
+    <article className={`flex flex-col rounded-[12px] bg-[#111216] ${isList ? 'md:flex-row' : ''}`}>
+      <div
+        className={`relative h-[146px] shrink-0 ${isList ? 'md:h-auto md:min-h-[168px] md:w-[300px]' : ''}`}
+      >
+        <div
+          className={`absolute inset-0 overflow-hidden bg-[#181920] ${
+            isList ? 'rounded-t-[11px] md:rounded-e-none md:rounded-s-[11px]' : 'rounded-t-[11px]'
+          }`}
+        >
           <div className="absolute inset-0">
             <QuestBannerMedia quest={quest} />
           </div>
@@ -239,124 +262,175 @@ export function QuestCard({
         </div>
       </div>
 
-      <div className="flex flex-1 items-start gap-3.5 px-4 pt-3.5 pb-3.5">
-        <QuestRewardArtwork quest={quest} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-1 items-start gap-3.5 px-4 pt-3.5 pb-3.5">
+          <QuestRewardArtwork quest={quest} />
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-bold uppercase leading-[1.3] tracking-[0.025em] text-[#949cf7]">
-            {localizedEyebrow}
-          </p>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-bold uppercase leading-[1.3] tracking-[0.025em] text-[#949cf7]">
+              {localizedEyebrow}
+            </p>
 
-          {quest.rewardCategory === 'orbs' ? (
-            <h2 className="mt-1 flex items-center gap-1.5 text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#f2f3f5]">
-              <span>{t('card.claim')}</span>
-              <DiscordOrbInlineGlyph className="h-[15px] w-[15px] shrink-0 text-[#f2f3f5]" />
-              <span dir="ltr" className="truncate">
-                {quest.rewardName}
-              </span>
-            </h2>
-          ) : (
-            <h2 className="mt-1 line-clamp-1 text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#f2f3f5]">
-              {localizedRewardHeading}
-            </h2>
-          )}
+            {quest.rewardCategory === 'orbs' ? (
+              <h2 className="mt-1 flex items-center gap-1.5 text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#f2f3f5]">
+                <span>{t('card.claim')}</span>
+                <DiscordOrbInlineGlyph className="h-[15px] w-[15px] shrink-0 text-[#f2f3f5]" />
+                <span dir="ltr" className="truncate">
+                  {quest.rewardName}
+                </span>
+              </h2>
+            ) : (
+              <h2 className="mt-1 line-clamp-1 text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#f2f3f5]">
+                {localizedRewardHeading}
+              </h2>
+            )}
 
-          <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.45] text-[#949ba4]">
-            {localizedDescription.before}
-            {localizedDescription.highlight ? (
-              <span className="font-medium text-[#00a8fc]">{localizedDescription.highlight}</span>
-            ) : null}
-            {localizedDescription.after}
-          </p>
-        </div>
-      </div>
-
-      {showProgressBar ? (
-        <div className="px-4 pb-3">
-          <div className="flex items-center justify-between gap-2 text-[11.5px]">
-            <span
-              className={`inline-flex items-center gap-1.5 font-medium ${
-                isDone ? 'text-[#46d984]' : 'text-[#dbdee1]'
-              }`}
-            >
-              {isCompleting && !isDone ? (
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[#5865f2] motion-reduce:animate-none"
-                />
+            <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.45] text-[#949ba4]">
+              {localizedDescription.before}
+              {localizedDescription.highlight ? (
+                <span className="font-medium text-[#00a8fc]">{localizedDescription.highlight}</span>
               ) : null}
-              <span>{progressStatusLabel}</span>
-            </span>
-            <span
-              dir={language === 'ar' ? 'rtl' : 'ltr'}
-              className="font-mono text-[#949ba4] tabular-nums"
-            >
-              {formatLocalizedQuestDuration(displayedProgressSeconds, translateQuest)} /{' '}
-              {formatLocalizedQuestDuration(quest.taskTargetSeconds, translateQuest)} ·{' '}
-              {displayedPercent}%
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-label={t('card.progressAria', { name: quest.questName })}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={displayedPercent}
-            className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]"
-          >
-            <div
-              className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none rtl:origin-right ${
-                isDone ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
-              }`}
-              style={{ transform: `scaleX(${displayedProgressRatio})` }}
-            />
+              {localizedDescription.after}
+            </p>
           </div>
         </div>
-      ) : null}
 
-      <div className="mt-auto grid grid-cols-2 gap-2.5 px-4 pb-4 pt-0.5">
-        <button
-          type="button"
-          onClick={() => onSecondaryAction(quest)}
-          className="du-btn du-btn-neutral w-full px-3 text-[13px]"
+        {showProgressBar ? (
+          <div className="px-4 pb-3.5">
+            <div
+              className={`rounded-[10px] px-3 py-2.5 ring-1 transition-colors duration-300 ${
+                isDone
+                  ? 'bg-[#23a55a]/[0.06] ring-[#23a55a]/15'
+                  : isCompleting
+                    ? 'bg-[#5865f2]/[0.06] ring-[#5865f2]/20'
+                    : 'bg-white/[0.025] ring-white/[0.05]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span
+                  className={`inline-flex min-w-0 items-center gap-1.5 text-[12px] font-semibold ${
+                    isDone ? 'text-[#46d984]' : 'text-[#dbdee1]'
+                  }`}
+                >
+                  {isDone ? (
+                    <CheckGlyph className="h-3 w-3 shrink-0" />
+                  ) : isCompleting ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 animate-spin text-[#949cf7] motion-reduce:animate-none"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full bg-[#80848e]"
+                    />
+                  )}
+                  <span className="truncate">{progressStatusLabel}</span>
+                </span>
+                <span
+                  className={`rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums ${
+                    isDone ? 'bg-[#23a55a]/15 text-[#46d984]' : 'bg-[#5865f2]/15 text-[#c9cdfb]'
+                  }`}
+                >
+                  {displayedPercent}%
+                </span>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-label={t('card.progressAria', { name: quest.questName })}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={displayedPercent}
+                className="relative mt-2.5 h-2.5 rounded-full bg-black/40 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]"
+              >
+                <div className="absolute inset-0 overflow-hidden rounded-full">
+                  <div
+                    className={`relative h-full w-full origin-left overflow-hidden rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none rtl:origin-right ${
+                      isDone ? 'bg-[#23a55a]' : 'bg-[#5865f2]'
+                    }`}
+                    style={{ transform: `scaleX(${barRatio})` }}
+                  >
+                    {isCompleting && !isDone ? (
+                      <span aria-hidden="true" className="du-progress-sheen absolute inset-0" />
+                    ) : null}
+                  </div>
+                  {[0.25, 0.5, 0.75].map((mark) => (
+                    <span
+                      key={mark}
+                      aria-hidden="true"
+                      className="absolute inset-y-0 w-px bg-black/35"
+                      style={{ insetInlineStart: `${mark * 100}%` }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-2 flex items-center justify-between gap-3 text-[11.5px] text-[#949ba4]">
+                <span dir={language === 'ar' ? 'rtl' : 'ltr'} className="font-mono tabular-nums">
+                  {formatLocalizedQuestDuration(displayedProgressSeconds, translateQuest)} /{' '}
+                  {formatLocalizedQuestDuration(quest.taskTargetSeconds, translateQuest)}
+                </span>
+                <span className="truncate">
+                  {isDone
+                    ? null
+                    : isCompleting && etaLabel
+                      ? t('card.eta', { time: etaLabel })
+                      : t('card.timeLeft', { time: remainingLabel })}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        <div
+          className={`mt-auto grid grid-cols-2 gap-2.5 px-4 pb-4 pt-0.5 ${isList ? 'md:max-w-md md:self-end' : ''}`}
         >
-          <span className="truncate">{localizedSecondaryCta}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onSecondaryAction(quest)}
+            className="du-btn du-btn-neutral w-full px-3 text-[13px]"
+          >
+            <span className="truncate">{localizedSecondaryCta}</span>
+          </button>
 
-        {isDone ? (
-          <button
-            type="button"
-            onClick={() => onOpenPreview(quest)}
-            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#23a55a]/20 px-3 text-[13px] font-medium text-[#46d984] transition-[background-color,transform] duration-150 hover:bg-[#23a55a]/30 active:scale-[0.98]"
-          >
-            <CheckGlyph className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{isClaimed ? t('card.claimed') : t('card.completed')}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onPrimaryAction(quest)}
-            disabled={isActionDisabled}
-            aria-busy={isCompleting}
-            title={
-              isQueued
-                ? t('card.queuedTooltip', { position: queuePosition })
-                : isBatchActive && !isCompleting
-                  ? t('card.batchDisabledTooltip')
-                  : undefined
-            }
-            className={`du-btn du-btn-primary w-full gap-1.5 px-3 text-[13px] ${
-              isCompleting ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
-            }`}
-          >
-            {!isQueued && quest.taskCategory === 'launch_activity' ? (
-              <GamepadLaunchGlyph className="h-4 w-4 shrink-0" />
-            ) : !isQueued && quest.taskCategory === 'watch_video' ? (
-              <PlayTriangleGlyph className="h-3.5 w-3.5 shrink-0" />
-            ) : null}
-            <span className="truncate">{actionButtonLabel}</span>
-          </button>
-        )}
+          {isDone ? (
+            <button
+              type="button"
+              onClick={() => onOpenPreview(quest)}
+              className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#23a55a]/20 px-3 text-[13px] font-medium text-[#46d984] transition-[background-color,transform] duration-150 hover:bg-[#23a55a]/30 active:scale-[0.98]"
+            >
+              <CheckGlyph className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                {isClaimed ? t('card.claimed') : t('card.completed')}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onPrimaryAction(quest)}
+              disabled={isActionDisabled}
+              aria-busy={isCompleting}
+              title={
+                isQueued
+                  ? t('card.queuedTooltip', { position: queuePosition })
+                  : isBatchActive && !isCompleting
+                    ? t('card.batchDisabledTooltip')
+                    : undefined
+              }
+              className={`du-btn du-btn-primary w-full gap-1.5 px-3 text-[13px] ${
+                isCompleting ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
+              }`}
+            >
+              {!isQueued && quest.taskCategory === 'launch_activity' ? (
+                <GamepadLaunchGlyph className="h-4 w-4 shrink-0" />
+              ) : !isQueued && quest.taskCategory === 'watch_video' ? (
+                <PlayTriangleGlyph className="h-3.5 w-3.5 shrink-0" />
+              ) : null}
+              <span className="truncate">{actionButtonLabel}</span>
+            </button>
+          )}
+        </div>
       </div>
     </article>
   );

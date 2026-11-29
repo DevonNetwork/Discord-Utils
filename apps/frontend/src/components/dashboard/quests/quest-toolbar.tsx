@@ -23,6 +23,9 @@ import {
   QUEST_SORT_OPTIONS,
   QUEST_TASK_FILTER_OPTIONS,
 } from './static-quests';
+import { Tooltip } from '@/components/ui/tooltip';
+import type { QuestView } from '@/lib/quest-view-preference';
+import { LayoutGrid, List } from 'lucide-react';
 
 interface QuestToolbarProps {
   sortBy: QuestSortOption;
@@ -48,6 +51,8 @@ interface QuestToolbarProps {
   completeAllCooldownSeconds?: number | null;
   isSingleCompletionActive?: boolean;
   onToggleCompleteAll?: () => void;
+  view?: QuestView;
+  onViewChange?: (view: QuestView) => void;
 }
 
 export function QuestToolbar({
@@ -74,6 +79,8 @@ export function QuestToolbar({
   completeAllCooldownSeconds = null,
   isSingleCompletionActive = false,
   onToggleCompleteAll,
+  view = 'grid',
+  onViewChange,
 }: QuestToolbarProps) {
   const { t } = useT(['quests', 'common']);
   const [openMenu, setOpenMenu] = useState<'sort' | 'filters' | null>(null);
@@ -116,31 +123,46 @@ export function QuestToolbar({
       </h1>
 
       <div ref={controlsRef} className="relative flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={executionMode === 'local'}
-          aria-label={t('toolbar.localMode')}
-          onClick={() => onExecutionModeChange(executionMode === 'local' ? 'server' : 'local')}
-          title={
-            executionMode === 'local' ? t('toolbar.localModeTitle') : t('toolbar.serverModeTitle')
-          }
-          className={`flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
-            executionMode === 'local'
-              ? 'bg-[#14201a] text-[#e7fff0] hover:bg-[#192921]'
-              : 'bg-[#1b1c22] text-[#dbdee1] hover:bg-[#23252d] hover:text-white'
-          }`}
+        <div
+          role="radiogroup"
+          aria-label={t('toolbar.modeAria')}
+          className="relative flex h-[34px] items-center rounded-[9px] bg-[#16171d] p-[3px] ring-1 ring-white/[0.06]"
         >
-          <span
-            aria-hidden="true"
-            className={`h-2 w-2 rounded-full transition-colors ${
-              executionMode === 'local' ? 'bg-[#22ff73]' : 'bg-[#80848e]'
-            }`}
-          />
-          <span>
-            {executionMode === 'local' ? t('toolbar.localMode') : t('toolbar.serverMode')}
-          </span>
-        </button>
+          {(['local', 'server'] as const).map((mode) => {
+            const active = executionMode === mode;
+            const isLocal = mode === 'local';
+            return (
+              <Tooltip
+                key={mode}
+                content={t(isLocal ? 'toolbar.localModeHint' : 'toolbar.serverModeHint')}
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    if (!active) onExecutionModeChange(mode);
+                  }}
+                  className={`flex h-7 cursor-pointer items-center gap-2 rounded-[7px] px-2.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 ${
+                    active
+                      ? isLocal
+                        ? 'bg-[#14231b] text-[#e7fff0] shadow-[inset_0_0_0_1px_rgba(34,255,115,0.3)]'
+                        : 'bg-[#1d2045] text-white shadow-[inset_0_0_0_1px_rgba(88,101,242,0.5)]'
+                      : 'text-[#949ba4] hover:text-[#dbdee1]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`size-2 rounded-full transition-colors ${
+                      active ? (isLocal ? 'bg-[#22ff73]' : 'bg-[#949cf7]') : 'bg-[#4e5058]'
+                    }`}
+                  />
+                  {t(isLocal ? 'toolbar.localMode' : 'toolbar.serverMode')}
+                </button>
+              </Tooltip>
+            );
+          })}
+        </div>
 
         {onToggleCompleteAll ? (
           <button
@@ -401,6 +423,39 @@ export function QuestToolbar({
             </div>
           ) : null}
         </div>
+
+        {onViewChange ? (
+          <div
+            role="radiogroup"
+            aria-label={t('toolbar.viewAria')}
+            className="flex h-[34px] items-center rounded-[9px] bg-[#16171d] p-[3px] ring-1 ring-white/[0.06]"
+          >
+            {(['grid', 'list'] as const).map((option) => {
+              const active = view === option;
+              const Icon = option === 'grid' ? LayoutGrid : List;
+              return (
+                <Tooltip
+                  key={option}
+                  align="end"
+                  content={t(option === 'grid' ? 'toolbar.gridViewHint' : 'toolbar.listViewHint')}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={t(option === 'grid' ? 'toolbar.gridView' : 'toolbar.listView')}
+                    onClick={() => onViewChange(option)}
+                    className={`flex size-7 cursor-pointer items-center justify-center rounded-[7px] transition-colors duration-150 ${
+                      active ? 'bg-[#24252e] text-white' : 'text-[#949ba4] hover:text-[#dbdee1]'
+                    }`}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
     </header>
   );

@@ -3,8 +3,6 @@
     "heading": "Available Quests",
     "localMode": "Local Mode",
     "serverMode": "Server Mode",
-    "localModeTitle": "Local Mode is on: quest requests go directly from your browser using your own IP. Click to switch to Server Mode.",
-    "serverModeTitle": "Server Mode is active: quest requests run through the backend server. Click to switch to Local Mode.",
     "completeAll": "Complete All",
     "stopAll": "Stop All",
     "stopCompleteAllAria": "Stop Complete All queue",
@@ -43,7 +41,15 @@
       "play": "Play a Game",
       "watch_video": "Watch a Video",
       "launch_activity": "Launch Activity"
-    }
+    },
+    "modeAria": "Quest mode",
+    "localModeHint": "Local Mode: your browser sends Quest requests to Discord directly, from your own IP. Your token stays in this tab’s memory.",
+    "serverModeHint": "Server Mode: the Discord Utils server sends Quest requests for you. Your token is stored encrypted on the server.",
+    "viewAria": "Layout",
+    "gridView": "Grid view",
+    "listView": "List view",
+    "gridViewHint": "Grid: cards side by side, best for browsing artwork.",
+    "listViewHint": "List: one Quest per row, easier to scan progress."
   },
   "levelStrip": {
     "ariaLabel": "Your Quest level",
@@ -203,7 +209,9 @@
       "seconds": "{{seconds}}s",
       "minutes": "{{minutes}}m",
       "minutesSeconds": "{{minutes}}m {{seconds}}s"
-    }
+    },
+    "timeLeft": "{{time}} left",
+    "eta": "Done around {{time}}"
   },
   "modal": {
     "closeDialog": "Close quest dialog",

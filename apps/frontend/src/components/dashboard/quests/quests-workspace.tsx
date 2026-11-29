@@ -57,6 +57,7 @@ import { QuestDetailModal } from './quest-detail-modal';
 import { QuestToolbar } from './quest-toolbar';
 import { STATIC_NORMALIZED_QUESTS } from './static-quests';
 import { QuestLevelStrip } from './quest-level-strip';
+import { useQuestView } from '@/lib/quest-view-preference';
 
 interface ActiveToast {
   message: string;
@@ -94,6 +95,11 @@ export function QuestsWorkspace() {
   const { t } = useT(['quests', 'common']);
   const { activeConnectedAccount, connectedAccounts, isLoadingAccounts, openAddAccountModal } =
     useDashboardAuth();
+  const [questView, setQuestView] = useQuestView();
+  const questGridClass =
+    questView === 'list'
+      ? 'flex flex-col gap-3'
+      : 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3';
 
   const preferences = useSyncExternalStore(
     subscribeQuestPreferences,
@@ -739,6 +745,8 @@ export function QuestsWorkspace() {
         completeAllCooldownSeconds={cooldownRemainingSeconds}
         isSingleCompletionActive={hasActiveCompletionForAccount && !isCompleteAllActive}
         onToggleCompleteAll={handleToggleCompleteAll}
+        view={questView}
+        onViewChange={setQuestView}
       />
 
       <QuestLevelStrip />
@@ -908,10 +916,7 @@ export function QuestsWorkspace() {
       ) : visibleQuests.length > 0 ? (
         <div className="space-y-6">
           {activeQuests.length > 0 ? (
-            <section
-              aria-label={t('states.availableGridAria')}
-              className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
-            >
+            <section aria-label={t('states.availableGridAria')} className={questGridClass}>
               {activeQuests.map((quest) => (
                 <QuestCard
                   key={quest.id}
@@ -926,6 +931,7 @@ export function QuestsWorkspace() {
                   onOpenPreview={handleOpenPreview}
                   onCopyQuestId={handleCopyQuestId}
                   onHideQuest={handleHideQuest}
+                  layout={questView}
                 />
               ))}
             </section>
@@ -945,10 +951,7 @@ export function QuestsWorkspace() {
                 </span>
               </div>
 
-              <div
-                aria-label={t('states.completedGridAria')}
-                className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
-              >
+              <div aria-label={t('states.completedGridAria')} className={questGridClass}>
                 {completedQuests.map((quest) => (
                   <QuestCard
                     key={quest.id}
@@ -960,6 +963,7 @@ export function QuestsWorkspace() {
                     onOpenPreview={handleOpenPreview}
                     onCopyQuestId={handleCopyQuestId}
                     onHideQuest={handleHideQuest}
+                    layout={questView}
                   />
                 ))}
               </div>
