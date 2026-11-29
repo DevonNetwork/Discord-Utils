@@ -80,7 +80,7 @@ function makeSampleQuest(
       id: questId,
       config_version: 2,
       starts_at: '2026-10-14T17:00:00+00:00',
-      expires_at: '2026-11-29T00:00:00+00:00',
+      expires_at: '2099-01-01T00:00:00+00:00',
       features: [],
       application: { id: '545364944258990091', name: 'Discord' },
       assets: {},
