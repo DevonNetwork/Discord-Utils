@@ -3,24 +3,13 @@
     "title": "Sign in with Discord",
     "description": "Sign in to Discord-Utils with your Discord account."
   },
-  "eyebrow": "DISCORD UTILS",
-  "heading": "Sign in with Discord.",
+  "heading": "Sign in with Discord",
   "subtitle": "Connect your Discord account to access your utilities and saved preferences in one place.",
   "cta": {
     "continue": "Continue with Discord",
-    "confirming": "Waiting for confirmation...",
     "redirecting": "Redirecting to Discord..."
   },
   "footnote": "Fast, password-free sign-in using your Discord account.",
-  "stageAriaLabel": "Discord brand stage",
-  "consent": {
-    "title": "Connect with Discord",
-    "subtitle": "One-step account sign-in",
-    "body": "You will be redirected to Discord to authorize Discord-Utils and return directly to your dashboard.",
-    "approve": "Continue",
-    "redirecting": "Redirecting to Discord...",
-    "cancel": "Cancel"
-  },
   "errors": {
     "access_denied": "Discord sign-in was cancelled. Click Continue with Discord to try again.",
     "invalid_state": "Your sign-in request expired or could not be verified. Please try again.",

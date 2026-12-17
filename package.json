@@ -10,8 +10,8 @@
   },
   "scripts": {
     "dev": "turbo run dev",
-    "dev:frontend": "turbo run dev --filter=@discord-utils/frontend",
-    "dev:backend": "turbo run dev --filter=@discord-utils/backend",
+    "dev:frontend": "pnpm --filter @discord-utils/shared build && pnpm --filter @discord-utils/frontend dev",
+    "dev:backend": "pnpm --filter @discord-utils/shared build && pnpm --filter @discord-utils/backend dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

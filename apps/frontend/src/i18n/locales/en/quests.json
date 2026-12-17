@@ -71,13 +71,9 @@
     "stopQueue": "Stop queue"
   },
   "banners": {
-    "staticWithAccountsBefore": "Showing static preview quests because no token account is currently active. Select a connected token account from ",
-    "switchAccountHighlight": "Switch account",
-    "staticWithAccountsMid": " in the sidebar or ",
-    "addAccountHighlight": "Add account",
-    "staticWithAccountsAfter": " to load live quests.",
-    "staticNoAccountsBefore": "Showing static preview quests. Connect a Discord account token via ",
-    "staticNoAccountsAfter": " to load live quests from Discord.",
+    "noAccountHeading": "No Quests to show yet",
+    "noAccountBody": "Connect your Discord account to see the Quests available to you, track your progress and claim rewards.",
+    "noActiveAccountBody": "Pick an account from the switcher in the sidebar, or add a new one, to see your Quests.",
     "addAccount": "Add account"
   },
   "states": {

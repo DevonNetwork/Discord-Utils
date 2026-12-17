@@ -71,13 +71,9 @@
     "stopQueue": "إيقاف الطابور"
   },
   "banners": {
-    "staticWithAccountsBefore": "تُعرض مهام تجريبية لأنه لا يوجد حساب توكن نشط حاليًا. اختر حسابًا مرتبطًا من ",
-    "switchAccountHighlight": "تبديل الحسابات",
-    "staticWithAccountsMid": " في الشريط الجانبي أو ",
-    "addAccountHighlight": "إضافة حساب",
-    "staticWithAccountsAfter": " لتحميل المهام الحية.",
-    "staticNoAccountsBefore": "تُعرض مهام تجريبية. اربط توكن حساب Discord عبر ",
-    "staticNoAccountsAfter": " لتحميل المهام الحية من Discord.",
+    "noAccountHeading": "لا توجد مهام لعرضها بعد",
+    "noAccountBody": "اربط حساب Discord الخاص بك لترى المهام المتاحة لك، وتتابع تقدمك، وتحصل على مكافآتك.",
+    "noActiveAccountBody": "اختر حسابًا من مبدّل الحسابات في الشريط الجانبي، أو أضف حسابًا جديدًا، لترى مهامك.",
     "addAccount": "إضافة حساب"
   },
   "states": {

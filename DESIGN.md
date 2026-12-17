@@ -170,7 +170,7 @@ Discord-Utils should feel like a room you walk into from Discord without noticin
 
 Density is app-like and compact: 13 to 14px body text, 36px controls, 40px nav rows, tight 4 to 16px internal gaps. Depth comes from stepped dark tones, never from borders or decorative effects. Color is rationed: blurple marks the one thing to do next, lavender marks focus and live selection, and green and red only report status. The marketing page is the one place the system raises its voice, using a pure black ground, a starfield, a looping Discord video and large tight display type, but it still speaks with the same buttons and the same blurple.
 
-The previous hairline-grid world (1px rails, corner ticks, iridescent gradient-border buttons, violet light-ray stages) is retired. Remnants survive only on `/login` and are legacy, not reference.
+The previous hairline-grid world (1px rails, corner ticks, iridescent gradient-border buttons, violet light-ray stages) is retired and no longer used anywhere.
 
 **Key Characteristics:**
 
@@ -201,8 +201,8 @@ A near-monochrome cool-charcoal ramp carrying one saturated brand blue, one lave
 
 ### Neutral
 
-- **Void Black** (`void-black`): landing page ground only, so the starfield and hero video read as space.
-- **Canvas** (`canvas`): dashboard and login body, header chrome at 90% with a 12px blur.
+- **Void Black** (`void-black`): landing and login page ground only, so the starfield and hero video read as space.
+- **Canvas** (`canvas`): dashboard body, header chrome at 90% with a 12px blur.
 - **Rail** (`rail`): sidebar, profile panel, session error card. The base "panel" tone.
 - **Well** (`well`) and **Card** (`card`): quest cards, inset wells, compact inputs. One step below Rail.
 - **Raised** (`raised`): modals, popovers, menus, media fallbacks. One step above Rail.
@@ -247,6 +247,7 @@ A near-monochrome cool-charcoal ramp carrying one saturated brand blue, one lave
 ## Layout
 
 - **Landing:** centered `72rem` container with 24px side padding, sections 96px tall in padding, hero filling the viewport below the 72px header. Content is left-aligned inside the container; section heads pair a text block on the left with one neutral action on the right from `md` up.
+- **Login:** one centered Rail card (max 27rem, 36px padding) on the black starfield, below the 72px header. No marketing art or product previews, and one button that goes straight to Discord.
 - **Dashboard:** full-bleed app shell. Resizable sidebar (default 328px, min 220px, max 480px, collapses to 72px, width persisted), content column with 20/32/40px horizontal padding at base/`sm`/`lg` and 28 to 32px top padding. Below `lg` the sidebar becomes an off-canvas drawer (328px, max 88vw) behind a 56px top bar.
 - **Rhythm:** 4px base. Common gaps: 4 and 8px inside controls, 16px inside cards, 24px between dashboard blocks, 48px between a landing section head and its grid.
 - **Grids:** two-column card grids at `md`, six-column bento on the landing protection section at `lg` (3+3, then 2+2+2).
@@ -352,7 +353,7 @@ Quest cards, chat messages, embeds, webhook previews and markdown previews repro
 
 ### Don't:
 
-- **Don't** bring back the retired hairline grid, corner ticks, iridescent gradient-border buttons or violet light-ray stages outside the legacy `/login` page.
+- **Don't** bring back the retired hairline grid, corner ticks, iridescent gradient-border buttons or violet light-ray stages.
 - **Don't** use Discord Blurple for anything that is not an action, a "New" chip or a deliberate headline accent.
 - **Don't** fill buttons or chips with Lavender Signal.
 - **Don't** add drop shadows to cards or panels that sit on the page plane.

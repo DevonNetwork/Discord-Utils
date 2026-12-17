@@ -193,7 +193,12 @@
     "latestLiveSubtitle": "The newest Quests on your active account.",
     "latestSampleSubtitle": "Sample Quests. Connect an account to see your own.",
     "viewAll": "View all",
-    "noActiveQuests": "No active Quests right now. Check back soon."
+    "noActiveQuests": "No active Quests right now. Check back soon.",
+    "questsNotLoaded": "Load your 3 newest Quests here. Discord is only contacted when you press the button.",
+    "showLatest": "Show latest Quests",
+    "questsLoadFailed": "Could not load your Quests.",
+    "retryQuests": "Try again",
+    "fullDetails": "See every Quest and its details on the Quests page"
   },
   "accountLevel": {
     "badgeAlt": "Level {{level}} badge",
@@ -330,7 +335,7 @@
     "webhooksHeading": "Webhooks",
     "webhooksSubtitle": "Build, inspect, and test official Discord webhook payloads with structured validation, then send a test to your own channel.",
     "lookupHeading": "User Lookup",
-    "lookupSubtitle": "Paste a user ID to see their profile card, badges and account details. Advanced uses your connected account to show every badge."
+    "lookupSubtitle": "Paste a user ID to see their profile card, badges and account details. Basic uses your own bot token. Advanced uses your connected account to show every badge."
   },
   "plannedTool": {
     "heading": "Queued for this workspace",

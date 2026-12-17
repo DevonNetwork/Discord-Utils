@@ -5,6 +5,7 @@
 Discord-Utils is built strictly for personal and educational purposes.
 
 - **Allowed personal-account tooling:** Features that accept a user-supplied Discord account token to inspect or interact with the user's own account data (such as fetching and completing their available Discord Quests) are permitted for personal/educational use. Any stored user token must be encrypted at rest (AES-256-GCM), transmitted only over authenticated backend endpoints, and never logged, persisted in browser storage (`localStorage`, `sessionStorage`, IndexedDB, cookies), or committed to version control. When Local Mode is active, the owner-authenticated `POST /api/v1/accounts/:id/local-token` endpoint returns the decrypted token with `Cache-Control: no-store` strictly into transient browser JavaScript memory so Discord requests originate from the user's own IP, and the frontend clears it immediately on logout, account removal, or switching to Server Mode.
+- **User-supplied bot tokens:** Each signed-in user can save one bot token for Basic user lookups. It is encrypted at rest (AES-256-GCM), used only for its owner's requests, never logged or returned to the browser, and deleted when the owner removes it.
 - **Disallowed abuse:** Spam/raid tools, credential harvesting from other users, scraping other users' private data, or bypassing Discord API rate limits remain out of scope and are not allowed.
 - **Minimal OAuth2 scopes:** Official Discord OAuth2 or Bot API features must request only the permissions they actually need.
 

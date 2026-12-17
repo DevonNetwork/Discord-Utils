@@ -3,9 +3,44 @@
   "modes": {
     "basic": "Basic",
     "advanced": "Advanced",
-    "basicHint": "Public profile from Discord's official API.",
+    "basicHint": "Public profile from Discord's official API, through your own bot.",
     "advancedHint": "Full profile with every badge, read through {{name}}.",
     "advancedNoAccount": "Advanced reads the full profile through a connected account."
+  },
+  "banWarning": {
+    "basic": {
+      "title": "Warning: this can get you banned.",
+      "risk": "Discord can shut down your bot and ban the account that owns it if it decides your lookups break its rules. Looking up lots of people or collecting their data makes that more likely.",
+      "control": "A bot token gives full control of that bot. Don't use one you rely on, and never paste your Discord account token here."
+    },
+    "advanced": {
+      "title": "Warning: this can get your Discord account banned.",
+      "risk": "Advanced reads profiles with your own account token. Discord's rules don't allow that, and it can ban your account for it.",
+      "loss": "A ban can be permanent. Don't use Advanced with an account you can't afford to lose."
+    }
+  },
+  "botToken": {
+    "label": "Bot token",
+    "placeholder": "Paste your bot token",
+    "portal": "Open Developer Portal",
+    "show": "Show",
+    "hide": "Hide",
+    "showAria": "Show bot token",
+    "save": "Save bot",
+    "replace": "Replace",
+    "remove": "Remove",
+    "savedNote": "Token saved and encrypted",
+    "loadError": "Couldn't load your saved bot. Check that the backend is running and reload the page.",
+    "add": "Add a bot",
+    "addTitle": "Add a Bot",
+    "replaceTitle": "Replace Your Bot",
+    "description": "Basic lookup reads public profiles through your own Discord bot.",
+    "note": "We check the token with Discord, then save it encrypted in our database. You can remove it any time. Never paste your Discord account token here.",
+    "checking": "Checking...",
+    "errors": {
+      "invalid": "That doesn't look like a bot token. Copy it from the Bot tab in the Developer Portal.",
+      "account": "That is your Discord account token, not a bot token. We cleared it and didn't send it. If you shared it anywhere, change your Discord password now."
+    }
   },
   "inputLabel": "Discord user ID or mention",
   "inputPlaceholder": "User ID, like 175928847299117063",
