@@ -17,7 +17,10 @@ export class DiscordBotClient {
   async fetchUser(userId: string): Promise<DiscordLookupResult<unknown>> {
     const token = this.configService.get('DISCORD_BOT_TOKEN', { infer: true });
     if (!token) return { status: 'unauthorized' };
+    return this.fetchUserWithToken(userId, token);
+  }
 
+  async fetchUserWithToken(userId: string, token: string): Promise<DiscordLookupResult<unknown>> {
     let response: Response;
     try {
       response = await fetch(`${DISCORD_API_BASE}/users/${userId}`, {

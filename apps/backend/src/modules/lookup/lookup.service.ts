@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -14,13 +15,13 @@ import {
   DiscordLookupProfilePayloadSchema,
   DiscordUserProfileBadgesPayloadSchema,
   DiscordLookupUserPayloadSchema,
-  type UserLookupMode,
   type UserLookupResponse,
 } from '@discord-utils/shared';
 import type { Types } from 'mongoose';
 import { AccountsService } from '../accounts/accounts.service';
 import { DiscordAccountClient, type DiscordLookupResult } from '../accounts/discord-account.client';
 import { DiscordBotClient } from './discord-bot.client';
+import { LookupBotTokenService } from './lookup-bot-token.service';
 
 const CACHE_TTL_MS = 60_000;
 const CACHE_MAX_ENTRIES = 500;
@@ -38,6 +39,7 @@ export class LookupService {
     private readonly botClient: DiscordBotClient,
     private readonly accountsService: AccountsService,
     private readonly accountClient: DiscordAccountClient,
+    private readonly botTokenService: LookupBotTokenService,
   ) {}
 
   async lookupPublicUser(userId: string, now: number = Date.now()): Promise<UserLookupResponse> {
@@ -49,25 +51,34 @@ export class LookupService {
     return value;
   }
 
-  async lookupUser(
+  async lookupBasicUser(
     ownerUserId: Types.ObjectId,
     userId: string,
-    mode: UserLookupMode,
-    accountId?: string,
     now: number = Date.now(),
   ): Promise<UserLookupResponse> {
-    const cacheKey =
-      mode === 'basic'
-        ? `basic:${userId}`
-        : `advanced:${ownerUserId.toString()}:${accountId ?? ''}:${userId}`;
+    const botToken = await this.botTokenService.resolveToken(ownerUserId);
+    const cacheKey = `own-bot:${ownerUserId.toString()}:${userId}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > now) return cached.value;
 
-    const value =
-      mode === 'basic'
-        ? await this.lookupBasic(userId)
-        : await this.lookupAdvanced(ownerUserId, userId, accountId);
+    const value = this.toBasicResponse(
+      this.unwrap(await this.botClient.fetchUserWithToken(userId, botToken), 'ownBot'),
+    );
+    this.remember(cacheKey, value, now);
+    return value;
+  }
 
+  async lookupAdvancedUser(
+    ownerUserId: Types.ObjectId,
+    userId: string,
+    accountId?: string,
+    now: number = Date.now(),
+  ): Promise<UserLookupResponse> {
+    const cacheKey = `advanced:${ownerUserId.toString()}:${accountId ?? ''}:${userId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiresAt > now) return cached.value;
+
+    const value = await this.lookupAdvanced(ownerUserId, userId, accountId);
     this.remember(cacheKey, value, now);
     return value;
   }
@@ -83,11 +94,14 @@ export class LookupService {
   private async lookupBasic(userId: string): Promise<UserLookupResponse> {
     if (!this.botClient.isConfigured()) {
       throw new ServiceUnavailableException(
-        'Basic lookup needs DISCORD_BOT_TOKEN on the server. Use Advanced with a connected account instead.',
+        'The public profile preview needs DISCORD_BOT_TOKEN on the server.',
       );
     }
-    const result = this.unwrap(await this.botClient.fetchUser(userId), 'bot');
-    const parsed = DiscordLookupUserPayloadSchema.safeParse(result);
+    return this.toBasicResponse(this.unwrap(await this.botClient.fetchUser(userId), 'serverBot'));
+  }
+
+  private toBasicResponse(payload: unknown): UserLookupResponse {
+    const parsed = DiscordLookupUserPayloadSchema.safeParse(payload);
     if (!parsed.success) throw new BadGatewayException('Discord returned an unexpected user.');
     return buildBasicLookupResponse(parsed.data);
   }
@@ -131,7 +145,10 @@ export class LookupService {
     };
   }
 
-  private unwrap(result: DiscordLookupResult<unknown>, source: 'bot' | 'account'): unknown {
+  private unwrap(
+    result: DiscordLookupResult<unknown>,
+    source: 'serverBot' | 'ownBot' | 'account',
+  ): unknown {
     switch (result.status) {
       case 'ok':
         return result.payload;
@@ -140,6 +157,11 @@ export class LookupService {
       case 'private':
         throw new ForbiddenException('This profile is private to your connected account.');
       case 'unauthorized':
+        if (source === 'ownBot') {
+          throw new ConflictException(
+            'Discord no longer accepts your saved bot token. Replace it with a fresh one from the Bot tab in the Developer Portal.',
+          );
+        }
         throw new ServiceUnavailableException(
           source === 'account'
             ? 'Your connected account token is no longer valid. Reconnect the account.'
