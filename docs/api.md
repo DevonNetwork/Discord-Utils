@@ -9,7 +9,11 @@ All routes are served by the backend under `/api/v1`. With the default config th
 | `GET`    | `/health`                            | none    | Service status, version, environment and uptime                                  |
 | `GET`    | `/snowflake/:id`                     | none    | Decode a Discord Snowflake ID                                                    |
 | `GET`    | `/lookup/showcase`                   | public  | Basic lookup of `SHOWCASE_USER_ID` for the landing page                          |
-| `GET`    | `/lookup/users/:id`                  | session | Look up a Discord user (Basic: bot token; Advanced: connected account profile)   |
+| `GET`    | `/lookup/users/:id`                  | session | Advanced lookup: full profile read through a connected account                   |
+| `GET`    | `/lookup/users/:id/basic`            | session | Basic lookup: public user read with your saved bot token                         |
+| `GET`    | `/lookup/bot-token`                  | session | Show the bot saved for Basic lookups (never the token)                           |
+| `PUT`    | `/lookup/bot-token`                  | session | Check and save your bot token, encrypted                                         |
+| `DELETE` | `/lookup/bot-token`                  | session | Delete your saved bot token                                                      |
 | `GET`    | `/auth/discord`                      | none    | Start Discord sign-in                                                            |
 | `GET`    | `/auth/discord/callback`             | none    | Finish sign-in, set the session cookie, redirect                                 |
 | `GET`    | `/auth/me`                           | session | Current user and session summary                                                 |
@@ -46,7 +50,15 @@ Public, no session. Returns the Basic lookup (same shape as `/lookup/users/:id`)
 
 ### `GET /lookup/users/:id`
 
-Accepts `?mode=basic|advanced` (default `basic`) and an optional `?accountId=`. Basic mode calls Discord's official `GET /users/:id` with `DISCORD_BOT_TOKEN` and returns the public user plus badges decoded from `public_flags`; it returns `503` when no bot token is configured. Advanced mode uses the signed-in owner's connected account to read the full profile, so it also returns every profile badge (Nitro, Server Boost, Quests and others) along with bio, pronouns, Nitro and boosting dates. Advanced also reads Discord's `GET /users/:id/badges` and returns the user's owned badges in `collection`, each with its tiers, current tier, milestone text and unlock dates; if that call fails, `collection` is empty and the profile still returns. Basic mode always returns an empty `collection`. When Discord refuses the profile to the connected account (`403`, no shared server or friendship), Advanced falls back to the Basic lookup and sets `privateProfile: true`. Discord often answers with `200` and a stripped profile instead; that is also flagged when the badge list is empty despite badge-bearing public flags, Nitro has no start date, or the `badges` field is missing, and public-flag badges are filled in; without `DISCORD_BOT_TOKEN` it returns `403` instead. It returns `404` when no account is connected. Results are cached in memory for 60 seconds. Tokens never appear in responses or logs. Limited to 20 requests per minute.
+Advanced lookup. Accepts an optional `?accountId=`. Uses the signed-in owner's connected account to read the full profile, so it also returns every profile badge (Nitro, Server Boost, Quests and others) along with bio, pronouns, Nitro and boosting dates. Advanced also reads Discord's `GET /users/:id/badges` and returns the user's owned badges in `collection`, each with its tiers, current tier, milestone text and unlock dates; if that call fails, `collection` is empty and the profile still returns. When Discord refuses the profile to the connected account (`403`, no shared server or friendship), it falls back to the public user read with `DISCORD_BOT_TOKEN` and sets `privateProfile: true`. Discord often answers with `200` and a stripped profile instead; that is also flagged when the badge list is empty despite badge-bearing public flags, Nitro has no start date, or the `badges` field is missing, and public-flag badges are filled in; without `DISCORD_BOT_TOKEN` it returns `403` instead. It returns `404` when no account is connected. Results are cached in memory for 60 seconds. Tokens never appear in responses or logs. Limited to 20 requests per minute.
+
+### `GET /lookup/users/:id/basic`
+
+Basic lookup. Calls Discord's official `GET /users/:id` with the signed-in user's saved bot token and returns the public user plus badges decoded from `public_flags`, with an empty `collection`. `DISCORD_BOT_TOKEN` is never used here. Returns `404` when no bot token is saved and `409` when Discord no longer accepts it. Results are cached per owner for 60 seconds. Limited to 20 requests per minute.
+
+### `GET | PUT | DELETE /lookup/bot-token`
+
+Manages the one bot token each user can save for Basic lookups. `PUT` takes `{ "botToken": "..." }`, checks it against Discord's `GET /users/@me`, and stores it in `lookup_bot_tokens` encrypted with AES-256-GCM. Malformed, rejected or non-bot tokens return `400` and nothing is stored. All three return `{ "bot": { "id", "username", "avatarUrl", "savedAt" } | null }`. The token is never returned or logged. `PUT` is limited to 10 requests per minute.
 
 ### `GET /auth/discord`
 

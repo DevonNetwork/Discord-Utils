@@ -84,11 +84,12 @@ Sign-in uses Discord's OAuth2 authorization code flow.
 
 Core auth collections:
 
-| Collection | Holds                                                                                  |
-| ---------- | -------------------------------------------------------------------------------------- |
-| `users`    | Discord profile data for each person who has signed in                                 |
-| `oauth`    | Discord access and refresh tokens, encrypted with AES-256-GCM                          |
-| `sessions` | One row per login. Logging out flips `isActive` to `false` instead of deleting the row |
+| Collection          | Holds                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `users`             | Discord profile data for each person who has signed in                                 |
+| `oauth`             | Discord access and refresh tokens, encrypted with AES-256-GCM                          |
+| `lookup_bot_tokens` | Each user's own bot token for Basic lookups, encrypted with AES-256-GCM                |
+| `sessions`          | One row per login. Logging out flips `isActive` to `false` instead of deleting the row |
 
 Badge progress is stored separately per connected Discord account:
 
