@@ -18,6 +18,7 @@ import {
   resolveNextTenureBadgeUnlock,
   resolveNitroBadgeIds,
   sanitizeDiscordBadgeIconUrl,
+  isSameDiscordBadge,
   selectOverviewProfileBadges,
   SyncBadgesRequestSchema,
   UserBadgesResponseSchema,
@@ -187,6 +188,62 @@ describe('badge progression', () => {
     expect(overviewBadges.length).toBeGreaterThanOrEqual(4);
     expect(overviewBadges.some((item) => item.name === 'Gifting')).toBe(true);
     expect(overviewBadges.some((item) => item.name === 'Legacy Username')).toBe(true);
+  });
+
+  it('lists a badge once when the profile and the collection name it differently', () => {
+    const parsed = parseDiscordUserBadgesPayload({
+      badges: ['Nitro', 'Game Time', 'Gifting', 'Server Booster', 'Account Age', 'Quests', 'Orbs']
+        .map((name, index) => ({
+          badge_id: index + 1,
+          name,
+          owned: true,
+          simple_icon_url: `https://cdn.discordapp.com/assets/content/${index}.png`,
+        }))
+        .concat({
+          badge_id: 99,
+          name: 'Streaming',
+          owned: false,
+          simple_icon_url: 'https://cdn.discordapp.com/assets/content/99.png',
+        }),
+    });
+    const profile = parseDiscordUserProfileBadgesPayload({
+      badges: [
+        { id: 'premium_tenure_12_month_v2', description: 'Subscriber since 2025', icon: 'a' },
+        { id: 'gifting_tier_2', description: '2 gifts given', icon: 'b' },
+        { id: 'guild_booster_lvl4', description: 'Server boosting since 2026', icon: 'c' },
+        { id: 'quest_completed', description: 'Completed a Quest', icon: 'd' },
+        { id: 'orb_profile_badge', description: 'Collected the Orb Profile Badge', icon: 'e' },
+        { id: 'some_new_id', description: 'Member since 2016', icon: 'f' },
+        { id: 'staff', description: 'Discord Staff', icon: 'g' },
+      ],
+    });
+    const badges = selectOverviewProfileBadges(
+      buildDiscordBadgesSnapshot({ rawBadges: parsed?.badges, profile }),
+    );
+    expect(badges.map((badge) => badge.name)).toEqual([
+      'Nitro',
+      'Game Time',
+      'Gifting',
+      'Server Booster',
+      'Account Age',
+      'Quests',
+      'Orbs',
+      'Discord Staff',
+    ]);
+
+    const profileOnly = buildDiscordBadgesSnapshot({ rawBadges: null, profile });
+    expect(selectOverviewProfileBadges(profileOnly)).toHaveLength(7);
+  });
+
+  it('keeps separate badges with similar names apart', () => {
+    const collection = (name: string) => ({ badgeId: '1', name, infoLabel: null });
+    const bugHunterGold = { id: 'bug_hunter_level_2', description: 'Discord Bug Hunter' };
+    expect(isSameDiscordBadge(bugHunterGold, collection('Bug Hunter Gold'))).toBe(true);
+    expect(isSameDiscordBadge(bugHunterGold, collection('Quests'))).toBe(false);
+    const quest = { id: 'quest_completed', description: 'Completed a Quest' };
+    expect(isSameDiscordBadge(quest, collection('Quests'))).toBe(true);
+    expect(isSameDiscordBadge(quest, collection('Orbs'))).toBe(false);
+    expect(isSameDiscordBadge(quest, collection('Game Time'))).toBe(false);
   });
 
   it('does not treat Gifting badge as a Nitro subscription', () => {

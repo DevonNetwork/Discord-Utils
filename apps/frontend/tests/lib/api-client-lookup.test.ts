@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { ApiClientError, lookupDiscordUser } from '@/lib/api-client';
+import {
+  ApiClientError,
+  lookupAdvancedDiscordUser,
+  lookupBasicDiscordUser,
+  saveBotToken,
+} from '@/lib/api-client';
 
 const RESPONSE = {
   mode: 'advanced',
@@ -22,7 +27,9 @@ const RESPONSE = {
   profile: null,
 };
 
-describe('lookupDiscordUser', () => {
+const BOT_TOKEN = `${'a'.repeat(26)}.${'b'.repeat(6)}.${'c'.repeat(38)}`;
+
+describe('user lookup requests', () => {
   let fetchMock: Mock<typeof fetch>;
 
   beforeEach(() => {
@@ -34,27 +41,44 @@ describe('lookupDiscordUser', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sends mode and account with the session cookie', async () => {
+  it('sends the account with the session cookie in advanced mode', async () => {
     fetchMock.mockResolvedValue(Response.json(RESPONSE));
 
-    const result = await lookupDiscordUser('175928847299117063', 'advanced', 'acc1');
+    const result = await lookupAdvancedDiscordUser('175928847299117063', 'acc1');
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(String(url)).toMatch(
-      /\/lookup\/users\/175928847299117063\?mode=advanced&accountId=acc1$/,
-    );
+    expect(String(url)).toMatch(/\/lookup\/users\/175928847299117063\?accountId=acc1$/);
     expect(init?.credentials).toBe('include');
     expect(result.user.username).toBe('mod');
   });
 
-  it('omits the account in basic mode', async () => {
+  it('never sends the bot token in basic lookups', async () => {
     fetchMock.mockResolvedValue(Response.json({ ...RESPONSE, mode: 'basic' }));
-    await lookupDiscordUser('175928847299117063', 'basic', 'acc1');
-    expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/\?mode=basic$/);
+    await lookupBasicDiscordUser('175928847299117063');
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toMatch(/\/lookup\/users\/175928847299117063\/basic$/);
+    expect(init?.method).toBe('GET');
+    expect(init?.body).toBeUndefined();
   });
 
-  it('rejects invalid IDs before calling the API', async () => {
-    await expect(lookupDiscordUser('abc', 'basic')).rejects.toThrow();
+  it('saves the bot token through the request body, never the URL', async () => {
+    const bot = {
+      id: '218779355461976064',
+      username: 'helper',
+      avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      savedAt: '2026-12-18T00:00:00.000Z',
+    };
+    fetchMock.mockResolvedValue(Response.json({ bot }));
+    await expect(saveBotToken(BOT_TOKEN)).resolves.toEqual({ bot });
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toMatch(/\/lookup\/bot-token$/);
+    expect(init?.method).toBe('PUT');
+    expect(init?.body).toBe(JSON.stringify({ botToken: BOT_TOKEN }));
+  });
+
+  it('rejects invalid IDs and tokens before calling the API', async () => {
+    await expect(lookupBasicDiscordUser('abc')).rejects.toThrow();
+    await expect(saveBotToken('nope')).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -71,7 +95,7 @@ describe('lookupDiscordUser', () => {
         { status: 404 },
       ),
     );
-    const error = await lookupDiscordUser('175928847299117063', 'basic').catch(
+    const error = await lookupBasicDiscordUser('175928847299117063').catch(
       (caught: unknown) => caught,
     );
     expect(error).toBeInstanceOf(ApiClientError);

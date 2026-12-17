@@ -888,6 +888,49 @@ function normalizeBadgeNameForDedup(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
+function badgeWords(value: string): Set<string> {
+  return new Set(
+    value
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+      .map((word) => (word.length > 3 ? word.replace(/s$/, '') : word)),
+  );
+}
+
+/**
+ * Whether a profile badge and a badge from the account's collection are the same badge. Discord
+ * names them differently in the two responses (`quest_completed` / "Completed a Quest" on the
+ * profile is "Quests" in the collection).
+ */
+export function isSameDiscordBadge(
+  profileBadge: { id: string; description: string },
+  collectionBadge: Pick<DiscordUserBadge, 'badgeId' | 'name' | 'infoLabel'>,
+): boolean {
+  const profileId = profileBadge.id.toLowerCase();
+  if (profileId === collectionBadge.badgeId?.toLowerCase()) return true;
+
+  const named = { name: collectionBadge.name, info_label: collectionBadge.infoLabel };
+  const kind = resolveProfileBadgeKind(profileId);
+  if (kind === 'nitro') return isNitroSubscriptionRawBadge(named);
+  if (kind === 'boost') return isServerBoostRawBadge(named);
+
+  const collectionName = normalizeBadgeNameForDedup(collectionBadge.name);
+  if (!collectionName) return false;
+  const label = PROFILE_BADGE_LABELS[profileId];
+  if (
+    collectionName === normalizeBadgeNameForDedup(label ?? '') ||
+    collectionName === normalizeBadgeNameForDedup(profileBadge.description)
+  ) {
+    return true;
+  }
+  // Labelled badges have a fixed name, so only Quests and Orbs are matched loosely.
+  if (label && profileId !== 'quest_completed' && profileId !== 'orb') return false;
+
+  const profileWords = badgeWords(`${profileBadge.id} ${profileBadge.description}`);
+  return [...badgeWords(collectionBadge.name)].every((word) => profileWords.has(word));
+}
+
 export interface BuildDiscordBadgesSnapshotInput {
   rawBadges?: readonly DiscordRawBadge[] | null;
   profile?: DiscordUserProfileBadgesPayload | null;
@@ -928,11 +971,13 @@ export function buildDiscordBadgesSnapshot(
   let hasNitroInBadges = false;
   let hasBoostInBadges = false;
   const seenNormalizedNames = new Set<string>();
+  const ownedCollection: DiscordUserBadge[] = [];
 
   for (const raw of input.rawBadges ?? []) {
     const normalized = normalizeRawDiscordBadge(raw);
     normalizedBadges.push(normalized);
     seenNormalizedNames.add(normalizeBadgeNameForDedup(normalized.name));
+    if (normalized.owned) ownedCollection.push(normalized);
 
     if (raw.owned && isNitroSubscriptionRawBadge(raw)) {
       hasNitroInBadges = true;
@@ -998,6 +1043,16 @@ export function buildDiscordBadgesSnapshot(
           continue;
         }
         hasBoostInBadges = true;
+      }
+
+      // The collection lists every current badge, so a profile badge we have no name for is one it
+      // already covers under a different identifier.
+      const isUnnamed = kind === 'other' && !PROFILE_BADGE_LABELS[lowerId];
+      if (
+        ownedCollection.some((badge) => isSameDiscordBadge(profileBadge, badge)) ||
+        (isUnnamed && ownedCollection.length > 0)
+      ) {
+        continue;
       }
 
       const displayName = formatProfileBadgeFallbackName(profileBadge);

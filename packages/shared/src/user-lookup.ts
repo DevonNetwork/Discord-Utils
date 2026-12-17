@@ -6,6 +6,28 @@ import { SnowflakeIdSchema } from './snowflake';
 export const UserLookupModeSchema = z.enum(['basic', 'advanced']);
 export type UserLookupMode = z.infer<typeof UserLookupModeSchema>;
 
+export const BOT_TOKEN_PATTERN = /^[\w-]{20,40}\.[\w-]{5,10}\.[\w-]{25,120}$/;
+
+export const SaveBotTokenRequestSchema = z.object({
+  botToken: z.string().regex(BOT_TOKEN_PATTERN),
+});
+export type SaveBotTokenRequest = z.infer<typeof SaveBotTokenRequestSchema>;
+
+export const SavedBotSchema = z.object({
+  id: SnowflakeIdSchema,
+  username: z.string(),
+  avatarUrl: z.string().url(),
+  savedAt: z.string(),
+});
+export type SavedBot = z.infer<typeof SavedBotSchema>;
+
+export const SavedBotResponseSchema = z.object({ bot: SavedBotSchema.nullable() });
+export type SavedBotResponse = z.infer<typeof SavedBotResponseSchema>;
+
+export function normalizeBotToken(raw: string): string {
+  return raw.trim().replace(/^Bot\s+/i, '');
+}
+
 export const PUBLIC_USER_FLAGS = [
   { key: 'STAFF', bit: 0, icon: '5e74e9b61934fc1f67c65515d1f7e60d' },
   { key: 'PARTNER', bit: 1, icon: '3f9748e53446a137a052f3454e2de41e' },
