@@ -15,7 +15,7 @@ import {
   type QuestTaskCategory,
 } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
-import { AddAccountGlyph, CloseCrossGlyph } from '@/components/icons/nav-icons';
+import { CloseCrossGlyph, QuestsGlyph } from '@/components/icons/nav-icons';
 import { ApiClientError } from '@/lib/api-client';
 import { DiscordLocalError, getLocalDiscordServerNowMs } from '@/lib/discord-local-client';
 import { useExecutionMode, writeExecutionMode } from '@/lib/execution-mode-storage';
@@ -830,44 +830,30 @@ export function QuestsWorkspace() {
         </div>
       ) : null}
 
-      {!isLoadingAccounts && loadState.status === 'static' ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] bg-[#111216] px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#5865f2]/18 text-[#949cf7]">
-              <AddAccountGlyph className="h-4 w-4" />
+      {loadState.status === 'static' && !previewStaticFallback ? (
+        isLoadingAccounts ? null : (
+          <section className="flex flex-col items-center justify-center rounded-[12px] bg-[#111216] px-6 py-16 text-center">
+            <span className="flex size-11 items-center justify-center rounded-xl bg-[#5865f2]/18 text-[#949cf7]">
+              <QuestsGlyph className="size-6" aria-hidden="true" />
             </span>
-            <p className="text-[13px] text-[#b5bac1]">
-              {connectedAccounts.length > 0 ? (
-                <>
-                  {t('banners.staticWithAccountsBefore')}
-                  <span className="font-medium text-white">
-                    {t('banners.switchAccountHighlight')}
-                  </span>
-                  {t('banners.staticWithAccountsMid')}
-                  <span className="font-medium text-white">{t('banners.addAccountHighlight')}</span>
-                  {t('banners.staticWithAccountsAfter')}
-                </>
-              ) : (
-                <>
-                  {t('banners.staticNoAccountsBefore')}
-                  <span className="font-medium text-white">{t('banners.addAccountHighlight')}</span>
-                  {t('banners.staticNoAccountsAfter')}
-                </>
-              )}
+            <h2 className="mt-4 text-base font-semibold text-[#f2f3f5]">
+              {t('banners.noAccountHeading')}
+            </h2>
+            <p className="mt-1.5 max-w-sm text-sm text-[#949ba4]">
+              {connectedAccounts.length > 0
+                ? t('banners.noActiveAccountBody')
+                : t('banners.noAccountBody')}
             </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={openAddAccountModal}
-            className="du-btn du-btn-primary h-8 shrink-0 px-3.5 text-[12.5px]"
-          >
-            {t('banners.addAccount')}
-          </button>
-        </div>
-      ) : null}
-
-      {loadState.status === 'loading' ? (
+            <button
+              type="button"
+              onClick={openAddAccountModal}
+              className="du-btn du-btn-primary mt-5 px-4 text-[13px]"
+            >
+              {t('banners.addAccount')}
+            </button>
+          </section>
+        )
+      ) : loadState.status === 'loading' ? (
         <QuestsLoadingSkeletonGrid account={loadState.account} executionMode={executionMode} />
       ) : loadState.status === 'error' && !previewStaticFallback ? (
         <section

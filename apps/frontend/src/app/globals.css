@@ -57,18 +57,6 @@
   }
 }
 
-@keyframes du-edge-shift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
 @keyframes du-enter {
   from {
     opacity: 0;
@@ -122,105 +110,6 @@
   }
 }
 
-/* Architectural 6px corner tick marks at grid intersections */
-.du-frame-ticks {
-  position: relative;
-}
-
-.du-frame-ticks::before,
-.du-frame-ticks::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  border-style: solid;
-}
-
-.du-frame-ticks::before {
-  left: 0;
-  border-width: 6px 6px 0 0;
-  border-color: var(--color-nickel) transparent transparent transparent;
-}
-
-.du-frame-ticks::after {
-  right: 0;
-  border-width: 0 6px 6px 0;
-  border-color: transparent var(--color-nickel) transparent transparent;
-}
-
-/* Primary button with animated iridescent border */
-.du-primary-button {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.625rem;
-  border-radius: 0.625rem;
-  padding: 0.8rem 1.5rem;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--color-white);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    transform 120ms var(--ease-fluid),
-    opacity 150ms ease;
-}
-
-.du-primary-button::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  z-index: -2;
-  border-radius: 0.75rem;
-  background: linear-gradient(
-    115deg,
-    #32f3e9 0%,
-    #5865f2 26%,
-    #6c3bff 52%,
-    #b39aff 76%,
-    #32f3e9 100%
-  );
-  background-size: 220% 220%;
-  animation: du-edge-shift 14s ease-in-out infinite;
-  transition: filter 180ms var(--ease-fluid);
-}
-
-.du-primary-button::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 0.625rem;
-  background-color: var(--color-primary);
-  transition: background-color 180ms var(--ease-fluid);
-}
-
-.du-primary-button:hover:not(:disabled) {
-  transform: scale(1.015);
-}
-
-.du-primary-button:hover:not(:disabled)::before {
-  filter: brightness(1.25);
-}
-
-.du-primary-button:hover:not(:disabled)::after {
-  background-color: #1c1d26;
-}
-
-.du-primary-button:active:not(:disabled) {
-  transform: scale(0.98);
-  transition-duration: 80ms;
-}
-
-.du-primary-button:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-
 /* Crisp outline button that flips to white on hover */
 .du-outline-button {
   display: inline-flex;
@@ -250,59 +139,6 @@
 
 .du-outline-button:active {
   transform: scale(0.98);
-}
-
-/* Deep luminous violet-indigo light-ray stage */
-.du-ray-stage {
-  position: relative;
-  overflow: hidden;
-  background-color: #0d0720;
-  background-image:
-    radial-gradient(ellipse 75% 60% at 78% 12%, rgba(125, 136, 255, 0.55), transparent 58%),
-    radial-gradient(ellipse 55% 45% at 18% 88%, rgba(50, 243, 233, 0.28), transparent 56%),
-    radial-gradient(
-      ellipse 90% 80% at 50% 50%,
-      rgba(108, 59, 255, 0.36),
-      rgba(13, 7, 32, 0.96) 72%
-    ),
-    linear-gradient(132deg, #0c061d 0%, #27177a 26%, #4f30e8 48%, #1a104c 68%, #0c061d 100%);
-}
-
-.du-ray-stage::before {
-  content: '';
-  position: absolute;
-  inset: -25%;
-  pointer-events: none;
-  background: linear-gradient(
-    118deg,
-    transparent 16%,
-    rgba(179, 154, 255, 0.24) 24%,
-    rgba(50, 243, 233, 0.2) 27%,
-    transparent 35%,
-    transparent 58%,
-    rgba(179, 154, 255, 0.28) 65%,
-    rgba(255, 255, 255, 0.14) 68%,
-    transparent 76%
-  );
-  filter: blur(22px);
-}
-
-.du-ray-stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.26;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.85'/%3E%3C/svg%3E");
-}
-
-.du-stage-window {
-  background-color: var(--color-terminal);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow:
-    0 24px 64px rgba(10, 4, 28, 0.62),
-    0 2px 12px rgba(0, 0, 0, 0.4);
 }
 
 .du-fade-in {
@@ -442,10 +278,6 @@
     scroll-behavior: auto;
   }
 
-  .du-primary-button::before {
-    animation: none;
-  }
-
   .du-fade-in,
   .du-popover-in,
   .du-drawer-in,
@@ -453,7 +285,6 @@
     animation: none;
   }
 
-  .du-primary-button,
   .du-outline-button {
     transition:
       opacity 150ms ease,
@@ -461,8 +292,6 @@
       color 150ms ease;
   }
 
-  .du-primary-button:hover:not(:disabled),
-  .du-primary-button:active:not(:disabled),
   .du-outline-button:active {
     transform: none;
   }
@@ -610,14 +439,18 @@
 
 @keyframes du-intro-shine {
   from {
-    background-position: 150% 0;
+    transform: translateX(-92.3%);
   }
   to {
-    background-position: -50% 0;
+    transform: translateX(30.8%);
   }
 }
 
 .du-intro-shine {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 260%;
   background-image: linear-gradient(
     105deg,
     #ffffff 0%,
@@ -628,7 +461,10 @@
     #ffffff 60%,
     #ffffff 100%
   );
-  background-size: 260% 100%;
-  mix-blend-mode: multiply;
+  transform: translateX(-92.3%);
+  will-change: transform;
+}
+
+.du-intro-shine-run {
   animation: du-intro-shine 1.3s cubic-bezier(0.45, 0, 0.25, 1) both;
 }

@@ -1,6 +1,14 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import Image from 'next/image';
 import { SearchNormal1 } from 'iconsax-reactjs';
 import { Download, ExternalLink, EyeOff, Info, LoaderCircle, TriangleAlert } from 'lucide-react';
@@ -8,17 +16,27 @@ import { useT } from 'next-i18next/client';
 import {
   parseUserLookupQuery,
   computeBadgeTierProgress,
+  isSameDiscordBadge,
   type DiscordUserBadge,
   type LookupBadge,
+  type SavedBot,
   type UserLookupMode,
   type UserLookupResponse,
 } from '@discord-utils/shared';
-import { ApiClientError, lookupDiscordUser } from '@/lib/api-client';
+import {
+  ApiClientError,
+  fetchSavedBot,
+  lookupAdvancedDiscordUser,
+  lookupBasicDiscordUser,
+} from '@/lib/api-client';
 import { useAppLanguage } from '@/components/i18n/localized-link';
 import { useDashboardAuth } from '@/components/dashboard/dashboard-auth-context';
 import { useNow } from '@/components/landing/discord-chat';
 import { CheckGlyph, CopyGlyph } from '@/components/icons/nav-icons';
 import { DiscordMarkdown } from '@/components/landing/discord-markdown-view';
+import { BanWarning } from '@/components/dashboard/lookup/ban-warning';
+import { AddBotModal } from '@/components/dashboard/lookup/add-bot-modal';
+import { SavedBotRow } from '@/components/dashboard/lookup/saved-bot-row';
 import { SegmentedControl } from '@/components/dashboard/commands/form-controls';
 
 const PREMIUM_TYPE_KEYS: Record<number, string> = { 1: 'classic', 2: 'nitro', 3: 'basic' };
@@ -518,17 +536,6 @@ function BadgeLink({ href, name }: { href: string; name: string }) {
   );
 }
 
-function normalizeBadgeName(value: string): string {
-  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-}
-
-function matchesLeveledBadge(profileBadge: LookupBadge, leveled: DiscordUserBadge): boolean {
-  const id = profileBadge.id.toLowerCase();
-  if (id.startsWith('premium')) return /nitro/i.test(leveled.name);
-  if (id.startsWith('guild_booster')) return /boost/i.test(leveled.name);
-  return normalizeBadgeName(profileBadge.description) === normalizeBadgeName(leveled.name);
-}
-
 export function Details({ result }: { result: UserLookupResponse }) {
   const { t } = useT('lookup');
   const language = useAppLanguage();
@@ -541,7 +548,7 @@ export function Details({ result }: { result: UserLookupResponse }) {
     leveled: DiscordUserBadge | null;
   }[] = result.badges.map((profileBadge) => {
     const match = leveled.find(
-      (badge) => !used.has(badge.id) && matchesLeveledBadge(profileBadge, badge),
+      (badge) => !used.has(badge.id) && isSameDiscordBadge(profileBadge, badge),
     );
     if (match) used.add(match.id);
     return { key: profileBadge.id, profileBadge, leveled: match ?? null };
@@ -699,17 +706,36 @@ export function UserLookup() {
   const { t } = useT('lookup');
   const inputId = useId();
   const hintId = useId();
-  const { connectedAccounts, activeConnectedAccount, openAddAccountModal } = useDashboardAuth();
+  const { user, connectedAccounts, activeConnectedAccount, openAddAccountModal } =
+    useDashboardAuth();
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<UserLookupMode>('basic');
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   const [result, setResult] = useState<UserLookupResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inputError, setInputError] = useState(false);
+  const [bot, setBot] = useState<SavedBot | null>(null);
+  const [botModalOpen, setBotModalOpen] = useState(false);
+  const [botStatus, setBotStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const abortRef = useRef<AbortController | null>(null);
 
   const account = activeConnectedAccount ?? connectedAccounts[0] ?? null;
   const advancedBlocked = mode === 'advanced' && !account;
+  const needsBot = mode === 'basic' && botStatus === 'ready' && !bot;
+  const closeBotModal = useCallback(() => setBotModalOpen(false), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchSavedBot(controller.signal)
+      .then((response) => {
+        setBot(response.bot);
+        setBotStatus('ready');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBotStatus('error');
+      });
+    return () => controller.abort();
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -718,15 +744,22 @@ export function UserLookup() {
       setInputError(true);
       return;
     }
-    if (advancedBlocked) return;
     setInputError(false);
+    if (needsBot) {
+      setBotModalOpen(true);
+      return;
+    }
+    if (advancedBlocked || (mode === 'basic' && !bot)) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setStatus('loading');
     setError(null);
     try {
-      const next = await lookupDiscordUser(userId, mode, account?.id, controller.signal);
+      const next =
+        mode === 'basic'
+          ? await lookupBasicDiscordUser(userId, controller.signal)
+          : await lookupAdvancedDiscordUser(userId, account?.id, controller.signal);
       setResult(next);
       setStatus('done');
     } catch (caught: unknown) {
@@ -763,6 +796,27 @@ export function UserLookup() {
                 : t('modes.advancedNoAccount')}
           </p>
         </div>
+
+        <BanWarning mode={mode} />
+
+        {mode === 'basic' && bot ? (
+          <SavedBotRow
+            bot={bot}
+            onReplace={() => setBotModalOpen(true)}
+            onRemoved={() => setBot(null)}
+          />
+        ) : null}
+        {mode === 'basic' && botStatus === 'loading' ? (
+          <div
+            aria-hidden="true"
+            className="h-[60px] animate-pulse rounded-lg bg-[#19191d] motion-reduce:animate-none"
+          />
+        ) : null}
+        {mode === 'basic' && botStatus === 'error' ? (
+          <p role="alert" className="text-[13px] text-[#f8a5a7]">
+            {t('botToken.loadError')}
+          </p>
+        ) : null}
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative min-w-0 flex-1">
@@ -801,10 +855,18 @@ export function UserLookup() {
             >
               {t('connectAccount')}
             </button>
+          ) : needsBot ? (
+            <button
+              type="button"
+              onClick={() => setBotModalOpen(true)}
+              className="du-btn du-btn-primary du-btn-lg"
+            >
+              {t('botToken.add')}
+            </button>
           ) : (
             <button
               type="submit"
-              disabled={status === 'loading' || !query.trim()}
+              disabled={status === 'loading' || !query.trim() || (mode === 'basic' && !bot)}
               className="du-btn du-btn-primary du-btn-lg min-w-28"
             >
               {status === 'loading' ? (
@@ -825,6 +887,15 @@ export function UserLookup() {
           {inputError ? t('errors.invalidId') : t('inputHint')}
         </p>
       </form>
+
+      {botModalOpen ? (
+        <AddBotModal
+          replacing={bot !== null}
+          ownDiscordIds={[user.discordId, ...connectedAccounts.map((item) => item.discordId)]}
+          onSaved={setBot}
+          onClose={closeBotModal}
+        />
+      ) : null}
 
       <div aria-live="polite">
         {status === 'loading' ? <LoadingState /> : null}

@@ -1,6 +1,14 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { LANGUAGE_METADATA } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
@@ -15,6 +23,7 @@ import {
   withTime,
   type DatePresetKey,
 } from '@/lib/calendar';
+import { placePopover } from '@/lib/popover-position';
 
 const PRESETS: readonly DatePresetKey[] = ['inOneHour', 'tonight', 'tomorrowNoon', 'nextWeek'];
 
@@ -80,6 +89,7 @@ export function DateTimePicker({
   const popoverId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => {
@@ -118,6 +128,36 @@ export function DateTimePicker({
   const current = value ?? today;
   const hours = current.getHours();
   const isPm = hours >= 12;
+
+  // Shown in the browser's top layer so no parent can clip it or paint over it.
+  useLayoutEffect(() => {
+    const popover = popoverRef.current;
+    const trigger = triggerRef.current;
+    if (!open || !popover || !trigger) return;
+    popover.showPopover();
+
+    function place() {
+      if (!popover || !trigger) return;
+      const { left, top } = placePopover({
+        trigger: trigger.getBoundingClientRect(),
+        width: popover.offsetWidth,
+        height: popover.offsetHeight,
+        viewportWidth: document.documentElement.clientWidth,
+        viewportHeight: window.innerHeight,
+        alignEnd: getComputedStyle(trigger).direction === 'rtl',
+      });
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+    }
+
+    place();
+    window.addEventListener('scroll', place, { capture: true, passive: true });
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, { capture: true });
+      window.removeEventListener('resize', place);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -212,10 +252,13 @@ export function DateTimePicker({
 
       {open ? (
         <div
+          ref={popoverRef}
           id={popoverId}
+          popover="manual"
           role="dialog"
+          data-lenis-prevent
           aria-label={t('datePicker.dialogLabel')}
-          className="du-popover-in absolute start-0 top-full z-40 mt-2 w-[19.5rem] rounded-[14px] bg-[#16171d] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/[0.08]"
+          className="du-popover-in fixed inset-auto max-h-[calc(100dvh-1rem)] w-[19.5rem] overflow-y-auto overscroll-contain rounded-[14px] text-white bg-[#16171d] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/[0.08]"
         >
           <div className="flex items-center justify-between">
             <button

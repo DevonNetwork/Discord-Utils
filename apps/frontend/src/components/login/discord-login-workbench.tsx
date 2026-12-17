@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { LoaderCircle, TriangleAlert } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import type { AuthErrorCode } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
@@ -8,8 +11,10 @@ import { useAppLanguage } from '@/components/i18n/localized-link';
 import { DiscordMark } from '@/components/icons/ui-icons';
 import { localizePath } from '@/i18n/paths';
 import { fetchCurrentUser, getDiscordLoginUrl } from '@/lib/api-client';
-import type { LoginFlowState } from './login-config';
-import { ConsentCard, OAuthStagePreview } from './oauth-stage-preview';
+import { DiscordFlood, type FloodOrigin } from './discord-flood';
+
+const LINK_MS = 550;
+const FLOOD_MS = 700;
 
 interface DiscordLoginWorkbenchProps {
   initialError?: AuthErrorCode | null;
@@ -19,7 +24,11 @@ export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkb
   const { t } = useT('login');
   const language = useAppLanguage();
   const router = useRouter();
-  const [flowState, setFlowState] = useState<LoginFlowState>('idle');
+  const reduceMotion = useReducedMotion();
+  const discordTileRef = useRef<HTMLSpanElement>(null);
+  const timersRef = useRef<number[]>([]);
+  const [redirecting, setRedirecting] = useState(false);
+  const [flood, setFlood] = useState<FloodOrigin | null>(null);
   const [errorCode, setErrorCode] = useState<AuthErrorCode | null>(initialError);
 
   useEffect(() => {
@@ -41,89 +50,128 @@ export function DiscordLoginWorkbench({ initialError = null }: DiscordLoginWorkb
     };
   }, [language, router]);
 
-  const handleOpenConsent = () => {
-    setErrorCode(null);
-    setFlowState('confirming');
-  };
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setRedirecting(false);
+      setFlood(null);
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
 
-  const handleApprove = () => {
+  const handleSignIn = () => {
     setErrorCode(null);
-    setFlowState('redirecting');
-    window.location.assign(getDiscordLoginUrl());
-  };
-
-  const handleCancel = () => {
-    setFlowState('idle');
+    setRedirecting(true);
+    const goToDiscord = () => window.location.assign(getDiscordLoginUrl());
+    if (reduceMotion) {
+      goToDiscord();
+      return;
+    }
+    timersRef.current = [
+      window.setTimeout(() => {
+        const tile = discordTileRef.current?.getBoundingClientRect();
+        if (!tile) return;
+        setFlood({
+          x: tile.left + tile.width / 2,
+          y: tile.top + tile.height / 2,
+          width: document.documentElement.clientWidth,
+          height: window.innerHeight,
+        });
+      }, LINK_MS),
+      window.setTimeout(goToDiscord, LINK_MS + FLOOD_MS + 100),
+    ];
   };
 
   return (
-    <div className="du-frame-ticks mx-auto flex w-full max-w-[90rem] flex-1 flex-col border-x border-[#3b3440] lg:grid lg:grid-cols-2">
+    <>
       <section
         aria-labelledby="login-heading"
-        className="du-fade-in flex flex-1 flex-col justify-center px-6 py-12 sm:px-12 lg:border-e lg:border-[#3b3440] lg:px-16 lg:py-20"
+        className="du-fade-in w-full max-w-[27rem] rounded-2xl bg-[#121318] p-6 text-center sm:p-9"
       >
-        <div className="mx-auto w-full max-w-md space-y-8 lg:mx-0">
-          <div className="space-y-4">
-            <p className="font-mono text-xs uppercase tracking-[0.08em] text-[#867e8e]">
-              {t('eyebrow')}
-            </p>
-            <h1
-              id="login-heading"
-              className="text-4xl font-medium leading-[1.08] tracking-[-0.045em] text-white sm:text-5xl lg:text-[3.5rem]"
-              style={{ textWrap: 'balance' }}
-            >
-              {t('heading')}
-            </h1>
-            <p className="text-base leading-relaxed text-[#867e8e] sm:text-lg">{t('subtitle')}</p>
-          </div>
-
-          {errorCode ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm leading-relaxed text-red-200"
-            >
-              {t(`errors.${errorCode}`)}
-            </div>
-          ) : null}
-
-          <div className="space-y-3 pt-1">
-            <button
-              type="button"
-              onClick={handleOpenConsent}
-              disabled={flowState !== 'idle'}
-              className="du-primary-button w-full sm:w-auto"
-            >
-              <DiscordMark className="h-4 w-5 text-[#7d88ff]" />
-              <span>
-                {flowState === 'redirecting'
-                  ? t('cta.redirecting')
-                  : flowState === 'confirming'
-                    ? t('cta.confirming')
-                    : t('cta.continue')}
-              </span>
-            </button>
-            <p className="text-xs text-[#867e8e]">{t('footnote')}</p>
-          </div>
-
-          {flowState !== 'idle' ? (
-            <div className="du-fade-in overflow-hidden rounded-xl border border-[#3b3440] bg-[#111111] lg:hidden">
-              <ConsentCard
-                isRedirecting={flowState === 'redirecting'}
-                onApprove={handleApprove}
-                onCancel={handleCancel}
+        <div aria-hidden="true" className="flex items-center justify-center gap-4">
+          <span className="flex size-16 items-center justify-center rounded-[18px] bg-[#1d1e26]">
+            <Image src="/discord-utils-icon.png" alt="" width={44} height={44} priority />
+          </span>
+          <span className="flex gap-1.5">
+            {[0, 1, 2].map((dot) => (
+              <motion.span
+                key={dot}
+                className="size-1.5 rounded-full"
+                initial={false}
+                animate={
+                  redirecting
+                    ? { backgroundColor: '#949cf7', scale: [1, 1.9, 1] }
+                    : { backgroundColor: '#4e5058', scale: 1 }
+                }
+                transition={{ duration: 0.28, delay: redirecting ? dot * 0.11 : 0 }}
               />
-            </div>
-          ) : null}
+            ))}
+          </span>
+          <motion.span
+            ref={discordTileRef}
+            className="flex size-16 items-center justify-center rounded-[18px] bg-[#5865f2]"
+            initial={false}
+            animate={{ scale: redirecting ? [1, 1.14, 1] : 1 }}
+            transition={{ duration: 0.3, delay: redirecting ? 0.28 : 0 }}
+          >
+            <DiscordMark className="size-9 text-white" />
+          </motion.span>
         </div>
-      </section>
 
-      <section aria-label={t('stageAriaLabel')} className="hidden lg:flex lg:flex-col">
-        <OAuthStagePreview
-          flowState={flowState}
-          onApprove={handleApprove}
-          onCancel={handleCancel}
-        />
+        <h1
+          id="login-heading"
+          className="mt-7 text-[26px] font-semibold leading-tight tracking-[-0.03em] text-[#f2f3f5] rtl:tracking-normal"
+          style={{ textWrap: 'balance' }}
+        >
+          {t('heading')}
+        </h1>
+        <p
+          className="mx-auto mt-2.5 max-w-[21rem] text-[14.5px] leading-relaxed text-[#b5bac1]"
+          style={{ textWrap: 'pretty' }}
+        >
+          {t('subtitle')}
+        </p>
+
+        {errorCode ? (
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-lg bg-[#f23f43]/[0.12] px-4 py-3 text-start text-[13.5px] leading-relaxed text-[#ffc9ca]"
+          >
+            <TriangleAlert
+              size={16}
+              aria-hidden="true"
+              className="mt-[3px] shrink-0 text-[#f27474]"
+            />
+            <span className="min-w-0 break-words">{t(`errors.${errorCode}`)}</span>
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={handleSignIn}
+          disabled={redirecting}
+          className="du-btn du-btn-primary du-btn-lg mt-7 w-full"
+        >
+          {redirecting ? (
+            <LoaderCircle
+              size={16}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <DiscordMark className="size-4" />
+          )}
+          <span aria-live="polite">{redirecting ? t('cta.redirecting') : t('cta.continue')}</span>
+        </button>
+        <p className="mt-5 text-[12.5px] leading-relaxed text-[#949ba4]">{t('footnote')}</p>
       </section>
-    </div>
+      {flood ? (
+        <DiscordFlood origin={flood} duration={FLOOD_MS / 1000} label={t('cta.redirecting')} />
+      ) : null}
+    </>
   );
 }

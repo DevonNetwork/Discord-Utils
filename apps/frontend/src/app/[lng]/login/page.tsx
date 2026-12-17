@@ -5,6 +5,7 @@ import {
   isSupportedLanguage,
   type AuthErrorCode,
 } from '@discord-utils/shared';
+import { HeroStarfield } from '@/components/landing/hero-starfield';
 import { DiscordLoginWorkbench } from '@/components/login/discord-login-workbench';
 import { SiteHeader } from '@/components/site-header';
 import { buildLanguageAlternates } from '@/i18n/paths';
@@ -43,10 +44,13 @@ export default async function LoginPage({ params, searchParams }: LoginPageProps
   const initialError: AuthErrorCode | null = parsedError?.success ? parsedError.data : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#16171d] text-white">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-black text-white">
       <SiteHeader showSignIn={false} showNavLinks={false} language={language} />
-      <main className="flex flex-1 flex-col">
-        <DiscordLoginWorkbench initialError={initialError} />
+      <main className="relative flex flex-1 flex-col">
+        <HeroStarfield className="pointer-events-none absolute inset-0 h-full w-full" />
+        <div className="relative flex flex-1 items-center justify-center px-4 py-12 sm:pb-24">
+          <DiscordLoginWorkbench initialError={initialError} />
+        </div>
       </main>
     </div>
   );

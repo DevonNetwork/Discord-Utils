@@ -16,6 +16,8 @@ import {
   RemoteAuthSessionResponseSchema,
   RemoveConnectedAccountResponseSchema,
   RevokeSessionsResponseSchema,
+  SaveBotTokenRequestSchema,
+  SavedBotResponseSchema,
   SnowflakeIdSchema,
   SyncBadgesRequestSchema,
   UpdateLanguagePreferenceRequestSchema,
@@ -41,10 +43,10 @@ import {
   type RemoteAuthSessionResponse,
   type RemoveConnectedAccountResponse,
   type RevokeSessionsResponse,
+  type SavedBotResponse,
   type SyncBadgesRequest,
   type UpdateLanguagePreferenceResponse,
   type UserBadgesResponse,
-  type UserLookupMode,
   type UserLookupResponse,
 } from '@discord-utils/shared';
 
@@ -831,28 +833,8 @@ export async function syncAllUserBadges(
   };
 }
 
-export async function lookupDiscordUser(
-  userId: string,
-  mode: UserLookupMode,
-  accountId?: string,
-  signal?: AbortSignal,
-): Promise<UserLookupResponse> {
-  const parsedId = SnowflakeIdSchema.parse(userId);
-  const params = new URLSearchParams({ mode });
-  if (mode === 'advanced' && accountId) {
-    params.set('accountId', accountId);
-  }
-
-  const response = await fetch(
-    `${getApiBaseUrl()}/lookup/users/${encodeURIComponent(parsedId)}?${params.toString()}`,
-    {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      credentials: 'include',
-      cache: 'no-store',
-      signal,
-    },
-  );
+async function requestUserLookup(url: string, init: RequestInit): Promise<UserLookupResponse> {
+  const response = await fetch(url, { ...init, credentials: 'include', cache: 'no-store' });
 
   if (!response.ok) {
     throw new ApiClientError(
@@ -863,4 +845,69 @@ export async function lookupDiscordUser(
 
   const json: unknown = await response.json();
   return UserLookupResponseSchema.parse(json);
+}
+
+async function requestSavedBot(init: RequestInit): Promise<SavedBotResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/lookup/bot-token`, {
+    ...init,
+    credentials: 'include',
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Bot token request failed (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return SavedBotResponseSchema.parse(json);
+}
+
+export async function fetchSavedBot(signal?: AbortSignal): Promise<SavedBotResponse> {
+  return requestSavedBot({ method: 'GET', headers: { Accept: 'application/json' }, signal });
+}
+
+export async function saveBotToken(
+  botToken: string,
+  signal?: AbortSignal,
+): Promise<SavedBotResponse> {
+  const body = SaveBotTokenRequestSchema.parse({ botToken });
+  return requestSavedBot({
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+}
+
+export async function deleteSavedBotToken(signal?: AbortSignal): Promise<SavedBotResponse> {
+  return requestSavedBot({ method: 'DELETE', headers: { Accept: 'application/json' }, signal });
+}
+
+export async function lookupBasicDiscordUser(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<UserLookupResponse> {
+  const parsedId = SnowflakeIdSchema.parse(userId);
+  return requestUserLookup(`${getApiBaseUrl()}/lookup/users/${parsedId}/basic`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+}
+
+export async function lookupAdvancedDiscordUser(
+  userId: string,
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<UserLookupResponse> {
+  const parsedId = SnowflakeIdSchema.parse(userId);
+  const query = accountId ? `?${new URLSearchParams({ accountId }).toString()}` : '';
+  return requestUserLookup(`${getApiBaseUrl()}/lookup/users/${parsedId}${query}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
 }
