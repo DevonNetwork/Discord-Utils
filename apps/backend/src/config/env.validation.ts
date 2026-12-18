@@ -93,6 +93,9 @@ const EnvSchema = z
     // Discord Remote Auth (QR Code Login)
     REMOTE_AUTH_MAX_CONCURRENT_SESSIONS: z.coerce.number().int().min(1).max(500).default(50),
     REMOTE_AUTH_IDLE_ABORT_MS: z.coerce.number().int().min(5_000).max(120_000).default(15_000),
+
+    // Custom RPC (Discord Gateway Presence)
+    CUSTOM_RPC_MAX_CONCURRENT_SESSIONS: z.coerce.number().int().min(1).max(500).default(50),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') {
