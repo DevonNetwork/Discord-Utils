@@ -15,6 +15,8 @@ import enCommands from '@/i18n/locales/en/commands.json';
 import arCommands from '@/i18n/locales/ar/commands.json';
 import enLookup from '@/i18n/locales/en/lookup.json';
 import arLookup from '@/i18n/locales/ar/lookup.json';
+import enRpc from '@/i18n/locales/en/rpc.json';
+import arRpc from '@/i18n/locales/ar/rpc.json';
 
 function collectLeafKeys(obj: unknown, prefix = ''): string[] {
   if (Array.isArray(obj)) {
@@ -42,6 +44,7 @@ const NAMESPACE_PAIRS = [
   ['builders', enBuilders, arBuilders],
   ['commands', enCommands, arCommands],
   ['lookup', enLookup, arLookup],
+  ['rpc', enRpc, arRpc],
 ] as const;
 
 describe('i18n translation bundles', () => {
