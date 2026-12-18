@@ -12,6 +12,8 @@
     "timestampsDescription": "Generate dynamic Discord timestamp tags for any date and time.",
     "lookupTitle": "User Lookup",
     "lookupDescription": "Look up any Discord user by ID: profile card, creation date, badges and assets.",
+    "rpcTitle": "Custom RPC",
+    "rpcDescription": "Set a custom Discord activity with artwork, timers, party and buttons, and broadcast it to your profile.",
     "embedBuilderTitle": "Embed Builder",
     "embedBuilderDescription": "Compose rich Discord embeds and Components V2 messages with a live Discord preview.",
     "permissionsTitle": "Permissions",
@@ -41,6 +43,10 @@
     "quests": {
       "label": "Quests",
       "summary": "Browse available Discord quests, preview rewards, and track progress."
+    },
+    "rpc": {
+      "label": "Custom RPC",
+      "summary": "Design a custom Rich Presence activity and broadcast it live to your Discord profile."
     },
     "snowflake": {
       "label": "Snowflake ID",
@@ -335,7 +341,9 @@
     "webhooksHeading": "Webhooks",
     "webhooksSubtitle": "Build, inspect, and test official Discord webhook payloads with structured validation, then send a test to your own channel.",
     "lookupHeading": "User Lookup",
-    "lookupSubtitle": "Paste a user ID to see their profile card, badges and account details. Basic uses your own bot token. Advanced uses your connected account to show every badge."
+    "lookupSubtitle": "Paste a user ID to see their profile card, badges and account details. Basic uses your own bot token. Advanced uses your connected account to show every badge.",
+    "rpcHeading": "Custom RPC",
+    "rpcSubtitle": "Build a Rich Presence activity, watch it in a live profile preview, then put it on your Discord profile."
   },
   "plannedTool": {
     "heading": "Queued for this workspace",

@@ -12,6 +12,8 @@
     "timestampsDescription": "أنشئ رموز الطوابع الزمنية الديناميكية لـ Discord لأي تاريخ ووقت.",
     "lookupTitle": "البحث عن مستخدم",
     "lookupDescription": "ابحث عن أي مستخدم في Discord بالمعرّف: بطاقة الملف وتاريخ الإنشاء والشارات والصور.",
+    "rpcTitle": "Custom RPC",
+    "rpcDescription": "عيّن نشاط Discord مخصصًا مع صور ومؤقّت وفريق وأزرار، وابثّه إلى ملفك الشخصي.",
     "embedBuilderTitle": "منشئ Embed",
     "embedBuilderDescription": "صمّم بطاقات Embed ورسائل Components V2 مع معاينة حية لـ Discord.",
     "permissionsTitle": "الصلاحيات",
@@ -41,6 +43,10 @@
     "quests": {
       "label": "المهام",
       "summary": "تصفّح مهام Discord المتاحة وعاين المكافآت وتابع التقدم."
+    },
+    "rpc": {
+      "label": "Custom RPC",
+      "summary": "صمّم نشاط Rich Presence مخصصًا وابثّه مباشرة إلى ملفك الشخصي في Discord."
     },
     "snowflake": {
       "label": "معرّف Snowflake",
@@ -367,7 +373,9 @@
     "webhooksHeading": "Webhooks",
     "webhooksSubtitle": "أنشئ وافحص واختبر حمولات Discord Webhook الرسمية مع تحقق منظم، ثم أرسل اختبارًا إلى قناتك مباشرة.",
     "lookupHeading": "البحث عن مستخدم",
-    "lookupSubtitle": "الصق معرّف مستخدم لعرض بطاقة ملفه وشاراته وتفاصيل حسابه. الوضع الأساسي يستخدم توكن البوت الخاص بك، والوضع المتقدم يستخدم حسابك المتصل لعرض كل الشارات."
+    "lookupSubtitle": "الصق معرّف مستخدم لعرض بطاقة ملفه وشاراته وتفاصيل حسابه. الوضع الأساسي يستخدم توكن البوت الخاص بك، والوضع المتقدم يستخدم حسابك المتصل لعرض كل الشارات.",
+    "rpcHeading": "Custom RPC",
+    "rpcSubtitle": "صمّم نشاط Rich Presence، وشاهده في معاينة مباشرة للملف الشخصي، ثم اعرضه في ملفك على Discord."
   },
   "plannedTool": {
     "heading": "قيد الإعداد لمساحة العمل هذه",

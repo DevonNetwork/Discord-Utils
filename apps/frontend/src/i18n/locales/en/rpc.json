@@ -1,0 +1,190 @@
+{
+  "warning": "Custom RPC keeps a Discord Gateway session open on our server with your connected account's token. Discord does not allow automating user accounts, so this can get the account limited or banned. Use it on an account you can afford to lose.",
+  "console": {
+    "off": "Not broadcasting",
+    "offNew": "Set up your activity, then go live. Nothing reaches Discord until you do.",
+    "offSaved": "Your saved activity is ready. Go live to show it on your profile.",
+    "connecting": "Connecting to Discord",
+    "connectingHint": "Opening a Gateway session and sending your presence.",
+    "live": "Live on your profile",
+    "error": "Broadcast stopped",
+    "errorFallback": "Discord closed the connection. Try going live again.",
+    "unsaved": "Unsaved changes",
+    "save": "Save",
+    "saving": "Saving…",
+    "start": "Go live",
+    "starting": "Going live…",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "push": "Push update",
+    "pushing": "Pushing…",
+    "fixIssues_one": "Fix {{count}} field before saving.",
+    "fixIssues_other": "Fix {{count}} fields before saving.",
+    "liveHint": "Everyone who opens your profile sees this activity.",
+    "region": "Broadcast controls"
+  },
+  "presets": {
+    "gaming": {
+      "label": "Gaming",
+      "name": "Rocket League",
+      "details": "Ranked Doubles",
+      "state": "Champion II"
+    },
+    "listening": {
+      "label": "Music",
+      "name": "Lo-fi beats",
+      "details": "Late night mix",
+      "state": "On repeat"
+    },
+    "watching": {
+      "label": "Watching",
+      "name": "YouTube",
+      "details": "Discord dev talks",
+      "state": "Taking notes"
+    },
+    "coding": {
+      "label": "Coding",
+      "name": "Visual Studio Code",
+      "details": "Editing workspace.tsx",
+      "state": "Workspace: Discord-Utils"
+    }
+  },
+  "types": {
+    "0": "Playing",
+    "1": "Streaming",
+    "2": "Listening",
+    "3": "Watching",
+    "5": "Competing"
+  },
+  "activity": {
+    "heading": "Activity",
+    "hint": "What shows under your name. Start from a preset or write your own.",
+    "type": "Type",
+    "name": "Name",
+    "namePlaceholder": "Valorant",
+    "details": "Details",
+    "detailsPlaceholder": "First line, e.g. Competitive · Ascent",
+    "state": "State",
+    "statePlaceholder": "Second line, e.g. Diamond 2 · 9–11",
+    "streamUrl": "Stream URL"
+  },
+  "art": {
+    "heading": "Artwork",
+    "hint": "A large image with an optional small badge on its corner.",
+    "large": "Large image",
+    "largeTooltip": "Large image tooltip",
+    "small": "Small image",
+    "smallTooltip": "Small image tooltip",
+    "tooltipPlaceholder": "Shown on hover",
+    "keyNeedsApp": "Asset keys need an application ID below to load.",
+    "applicationId": "Application ID",
+    "applicationIdHint": "Optional. Discord only shows image links and asset keys when an application ID is set.",
+    "source": {
+      "url": "Direct image link",
+      "proxy": "Discord media proxy link",
+      "asset": "Uploaded app asset"
+    }
+  },
+  "time": {
+    "heading": "Timer",
+    "modes": {
+      "none": "None",
+      "now": "Since live",
+      "time": "Clock",
+      "custom": "Custom"
+    },
+    "hints": {
+      "none": "No timer on your activity.",
+      "now": "Counts up from the moment you go live.",
+      "time": "Counts up from midnight UTC, so it reads like the time of day.",
+      "custom": "Pick a start, an end, or both. With both, music and video show a progress bar."
+    },
+    "start": "Start",
+    "end": "End",
+    "clear": "Clear {{label}}"
+  },
+  "extras": {
+    "heading": "Party and buttons",
+    "hint": "Show a party count and up to two link buttons.",
+    "partySize": "Party size",
+    "partyMax": "Party max",
+    "buttons": "Buttons {{count}}/{{max}}",
+    "addButton": "Add button",
+    "buttonLabel": "Label",
+    "buttonUrl": "Link",
+    "removeButton": "Remove button {{index}}",
+    "decrease": "Decrease {{label}}",
+    "increase": "Increase {{label}}",
+    "buttonTitle": "Button {{index}}"
+  },
+  "status": {
+    "heading": "Online status",
+    "hint": "Set while your activity is live.",
+    "options": {
+      "online": "Online",
+      "idle": "Idle",
+      "dnd": "Do Not Disturb",
+      "invisible": "Invisible"
+    }
+  },
+  "footer": {
+    "revert": "Revert changes",
+    "delete": "Delete saved activity",
+    "confirmDelete": "Click again to delete",
+    "deleting": "Deleting…"
+  },
+  "preview": {
+    "heading": "Live preview",
+    "note": "How others see you",
+    "you": "You",
+    "untitled": "Untitled activity",
+    "onAir": "On air",
+    "live": "Live",
+    "left": "{{time}} left",
+    "party": "({{size}} of {{max}})",
+    "headers": {
+      "0": "Playing",
+      "1": "Streaming",
+      "2": "Listening",
+      "3": "Watching",
+      "5": "Competing"
+    },
+    "message": "Message",
+    "invisibleNote": "Invisible hides your activity. Others see you as offline."
+  },
+  "payload": {
+    "heading": "Gateway payload",
+    "show": "Show",
+    "copy": "Copy payload",
+    "invalid": "Fix the highlighted fields to see the payload."
+  },
+  "empty": {
+    "heading": "Nothing to broadcast yet",
+    "body": "Connect your Discord account to set a custom activity that shows on your profile.",
+    "pickAccount": "Pick an account from the switcher in the sidebar, or add a new one, to set a custom activity.",
+    "addAccount": "Add account"
+  },
+  "errors": {
+    "load": "Could not load your Custom RPC settings.",
+    "retry": "Try again",
+    "save": "Could not save your activity.",
+    "start": "Could not go live.",
+    "stop": "Could not stop the broadcast.",
+    "delete": "Could not delete your saved activity."
+  },
+  "issues": {
+    "appName": "Give your activity a name.",
+    "streamUrl": "Streaming needs a valid http:// or https:// stream link.",
+    "applicationId": "Application IDs are 17 to 20 digits.",
+    "imageBig": "This image value is too long.",
+    "imageSmall": "This image value is too long.",
+    "buttonLabel": "Each button needs a label.",
+    "buttonUrl": "Each button needs a valid http:// or https:// link.",
+    "partySize": "Party size can't be bigger than the party max.",
+    "partyMax": "Fill in both party size and party max, or neither.",
+    "endTime": "The end time can't be before the start time."
+  },
+  "fields": {
+    "clear": "Clear {{label}}"
+  }
+}
