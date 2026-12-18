@@ -37,6 +37,11 @@ All routes are served by the backend under `/api/v1`. With the default config th
 | `POST`   | `/quests/:questId/achievement-proxy` | session | Relay activity OAuth code to `discordsays.com` for Local Mode achievements       |
 | `GET`    | `/badges`                            | session | Badge catalog, unlocks, and quest-level progress for the active account          |
 | `POST`   | `/badges/sync`                       | session | Sync completed quest IDs and award level badges for milestones                   |
+| `GET`    | `/custom-rpc`                        | session | Get saved Custom RPC config and live Discord Gateway status                      |
+| `PUT`    | `/custom-rpc`                        | session | Save/update Custom RPC config and push live presence if active                   |
+| `POST`   | `/custom-rpc/start`                  | session | Connect to Discord Gateway and broadcast Custom RPC                              |
+| `POST`   | `/custom-rpc/stop`                   | session | Clear Custom RPC presence and close Discord Gateway connection                   |
+| `DELETE` | `/custom-rpc`                        | session | Stop Custom RPC and delete saved configuration                                   |
 
 ## Details
 
@@ -124,6 +129,18 @@ Owner-authenticated badge progress and live Discord profile badges for the activ
 
 - `GET /badges`: returns the shared badge catalog, unlocked badge rows, completed-quest count, quest-level progress derived from MongoDB (`account_quest_completions` + `user_badge_unlocks`), and a live `discord` badge snapshot fetched from Discord's `/users/{id}/badges` (with `/users/{id}/profile` enrichment for Nitro tenure and Server Boost levels). Accepts `?includeDiscord=false` (used by Local Mode so the browser queries Discord directly from the user's own IP) and `?target=self` (queries the signed-in owner's own Discord ID using their connected token for the Overview profile header).
 - `POST /badges/sync`: accepts `{ questIds: string[] }` (max 500), upserts those completed quest IDs for the account, unlocks level badges for milestones (`0 / 3 / 8 / 15 / 25 / 40` completed quests), and returns the same envelope as `GET /badges` plus any `newlyUnlocked` badge IDs from this call.
+
+### `GET /custom-rpc` / `PUT /custom-rpc` / `POST /custom-rpc/start` / `POST /custom-rpc/stop` / `DELETE /custom-rpc`
+
+Owner-authenticated Custom Rich Presence (mirroring Vencord's `customRPC` plugin) for the active (or `?accountId=`) connected Discord account:
+
+- `GET /custom-rpc`: returns the saved configuration (`applicationId`, `type`, `appName`, `details`, `state`, `streamUrl`, `timestampMode`, `startTime`, `endTime`, `imageBig`, `imageBigTooltip`, `imageSmall`, `imageSmallTooltip`, `buttons`, `partySize`, `partyMax`, `status`) and the live Discord Gateway connection status (`disconnected` | `connecting` | `connected` | `error`).
+- `PUT /custom-rpc`: validates and persists the Custom RPC configuration in MongoDB (`custom_rpc_configs`) and pushes an immediate `OP 3` Presence Update if the Gateway session is active.
+- `POST /custom-rpc/start`: opens a Discord Gateway WebSocket (`wss://gateway.discord.gg/?v=9&encoding=json`), resolves any external `http(s)://` image URLs via `/applications/{id}/external-assets` when `applicationId` is set, and broadcasts the presence. Optionally accepts a config body to save and start in one call.
+- `POST /custom-rpc/stop`: clears the Rich Presence (`activities: []`) and closes the Gateway WebSocket.
+- `DELETE /custom-rpc`: stops any active Gateway session and deletes the saved configuration.
+
+The dashboard's Custom RPC page (`/dashboard/rpc`) validates drafts in the browser with the same `CustomRpcConfigInputSchema`, saves and starts through these routes, and polls `GET /custom-rpc` while the session is `connecting` (every 1.5s) or `connected` (every 20s). It never contacts Discord itself.
 
 ## Errors
 

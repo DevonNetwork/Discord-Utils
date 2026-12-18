@@ -64,6 +64,7 @@ Discord-Utils/
 │       │       ├── oauth/           # Mongoose `oauth` schema + AES-256-GCM token encryption
 │       │       ├── quests/          # Live Discord Quests & completion (/api/v1/quests/*)
 │       │       ├── badges/          # Quest-level badge unlocks (/api/v1/badges/*)
+│       │       ├── custom-rpc/      # Custom Rich Presence over the Discord Gateway (/api/v1/custom-rpc/*)
 │       │       ├── health/          # GET /api/v1/health
 │       │       └── snowflake/       # GET /api/v1/snowflake/:id
 │       └── tests/                   # Backend unit tests mirroring src/ structure
