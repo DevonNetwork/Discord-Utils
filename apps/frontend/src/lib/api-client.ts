@@ -5,6 +5,7 @@ import {
   AuthMeResponseSchema,
   CancelRemoteAuthResponseSchema,
   CompleteAchievementProxyResponseSchema,
+  CustomRpcResponseSchema,
   ConnectedAccountsListResponseSchema,
   HealthResponseSchema,
   LiveQuestsResponseSchema,
@@ -31,6 +32,8 @@ import {
   type CancelRemoteAuthResponse,
   type CompleteAchievementProxyRequest,
   type CompleteAchievementProxyResponse,
+  type CustomRpcConfigInput,
+  type CustomRpcResponse,
   type ConnectedAccountsListResponse,
   type DiscordAccountProfile,
   type HealthResponse,
@@ -910,4 +913,90 @@ export async function lookupAdvancedDiscordUser(
     headers: { Accept: 'application/json' },
     signal,
   });
+}
+
+type CustomRpcAction = 'get' | 'save' | 'start' | 'stop' | 'delete';
+
+const CUSTOM_RPC_ROUTES: Readonly<Record<CustomRpcAction, { method: string; path: string }>> = {
+  get: { method: 'GET', path: '/custom-rpc' },
+  save: { method: 'PUT', path: '/custom-rpc' },
+  start: { method: 'POST', path: '/custom-rpc/start' },
+  stop: { method: 'POST', path: '/custom-rpc/stop' },
+  delete: { method: 'DELETE', path: '/custom-rpc' },
+};
+
+async function requestCustomRpc(
+  action: CustomRpcAction,
+  accountId: string | undefined,
+  body: CustomRpcConfigInput | undefined,
+  signal: AbortSignal | undefined,
+): Promise<CustomRpcResponse> {
+  const route = CUSTOM_RPC_ROUTES[action];
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(`${getApiBaseUrl()}${route.path}${query}`, {
+    method: route.method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Custom RPC request failed (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return CustomRpcResponseSchema.parse(json);
+}
+
+/**
+ * Reads the saved Custom RPC config and live Gateway status for a connected account.
+ */
+export function fetchCustomRpc(accountId?: string, signal?: AbortSignal) {
+  return requestCustomRpc('get', accountId, undefined, signal);
+}
+
+/**
+ * Saves the Custom RPC config and pushes it live when a Gateway session is running.
+ */
+export function saveCustomRpc(
+  config: CustomRpcConfigInput,
+  accountId?: string,
+  signal?: AbortSignal,
+) {
+  return requestCustomRpc('save', accountId, config, signal);
+}
+
+/**
+ * Saves the given config and starts broadcasting it over the Discord Gateway.
+ */
+export function startCustomRpc(
+  config: CustomRpcConfigInput,
+  accountId?: string,
+  signal?: AbortSignal,
+) {
+  return requestCustomRpc('start', accountId, config, signal);
+}
+
+/**
+ * Clears the presence and closes the Gateway session.
+ */
+export function stopCustomRpc(accountId?: string, signal?: AbortSignal) {
+  return requestCustomRpc('stop', accountId, undefined, signal);
+}
+
+/**
+ * Stops any live session and deletes the saved config.
+ */
+export function deleteCustomRpc(accountId?: string, signal?: AbortSignal) {
+  return requestCustomRpc('delete', accountId, undefined, signal);
 }

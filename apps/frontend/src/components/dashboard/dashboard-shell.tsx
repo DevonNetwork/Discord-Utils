@@ -75,7 +75,11 @@ export function DashboardShell({ children }: DashboardShellProps) {
       refreshProfile={refreshProfile}
       updatePreferredLanguageInState={updatePreferredLanguageInState}
     >
-      <div className="flex min-h-dvh bg-[#16171d] text-white">
+      <div
+        className={`flex min-h-dvh bg-[#16171d] text-white [--du-sticky-top:3.5rem] ${
+          sidebarCollapsed ? '' : 'lg:[--du-sticky-top:0px]'
+        }`}
+      >
         <SidebarNav
           collapsed={sidebarCollapsed}
           width={sidebarWidth}

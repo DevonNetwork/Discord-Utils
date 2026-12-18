@@ -122,6 +122,21 @@ export function UserLookupGlyph(props: NavIconProps) {
   );
 }
 
+export function RichPresenceGlyph(props: NavIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
+      <rect x="2" y="6" width="12.5" height="11" rx="3" opacity={0.36} />
+      <rect x="4.25" y="8.25" width="4.5" height="4.5" rx="1.25" />
+      <rect x="10" y="8.75" width="2.75" height="1.5" rx="0.75" />
+      <rect x="10" y="11.25" width="2" height="1.5" rx="0.75" />
+      <rect x="4.25" y="14" width="8.5" height="1.5" rx="0.75" opacity={0.7} />
+      <circle cx="15.75" cy="4.25" r="1.5" />
+      <path d="M12.9 2.05a.75.75 0 0 1 .03 1.06 1.9 1.9 0 0 0 0 2.28.75.75 0 1 1-1.09 1.03 3.4 3.4 0 0 1 0-4.34.75.75 0 0 1 1.06-.03Z" />
+      <path d="M18.6 2.05a.75.75 0 0 0-.03 1.06 1.9 1.9 0 0 1 0 2.28.75.75 0 1 0 1.09 1.03 3.4 3.4 0 0 0 0-4.34.75.75 0 0 0-1.06-.03Z" />
+    </svg>
+  );
+}
+
 export function MarkdownGlyph(props: NavIconProps) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
