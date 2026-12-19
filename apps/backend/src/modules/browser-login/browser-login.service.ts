@@ -332,7 +332,23 @@ export class BrowserLoginService implements OnModuleDestroy {
         if (session.status !== 'challenge' || !session.pageHandle) {
           return;
         }
-        await session.pageHandle.dispatchInput(action);
+        try {
+          await session.pageHandle.dispatchInput(action);
+        } catch (error: unknown) {
+          const detail = error instanceof Error ? error.message : String(error);
+          this.logger.warn(
+            `Browser login input failed (${session.sessionId}, action=${action.type}): ${detail}`,
+          );
+          if (!session.cancelledByUser && !session.tokenSaveStarted) {
+            this.markTerminal(
+              session,
+              'failed',
+              'navigation_failed',
+              'The embedded Discord login page crashed or closed. Try again or use Scan QR Code.',
+            );
+          }
+          return;
+        }
         if (!isTransientPointerStep) {
           await delay(POST_INPUT_SETTLE_DELAY_MS);
           if (session.status === 'challenge' && session.pageHandle) {

@@ -323,4 +323,35 @@ describe('BrowserLoginService', () => {
       }),
     ).rejects.toThrow(ServiceUnavailableException);
   });
+
+  it('transitions cleanly to failed instead of throwing 500 when Chromium crashes during input', async () => {
+    const ownerId = new Types.ObjectId();
+    const accountsService = { addAccount: vi.fn() } as unknown as AccountsService;
+
+    const { driver, controllers } = createMockDriver((controller) => {
+      controller.fillSpy.mockImplementation(async () => {
+        controller.emitAuthEvent({ kind: 'captcha' });
+      });
+      controller.dispatchSpy.mockRejectedValue(new Error('mouse.move: Target crashed'));
+    });
+
+    const service = new BrowserLoginService(driver, accountsService, createConfig());
+    servicesToDestroy.push(service);
+
+    const initial = await service.startSession(ownerId, {
+      email: 'user@example.com',
+      password: 'secret',
+    });
+    expect(initial.status).toBe('challenge');
+
+    const afterCrash = await service.dispatchInput(initial.sessionId, ownerId, {
+      type: 'click',
+      x: 200,
+      y: 300,
+    });
+
+    expect(afterCrash.status).toBe('failed');
+    expect(afterCrash.errorCode).toBe('navigation_failed');
+    expect(controllers[0]?.closeSpy).toHaveBeenCalledTimes(1);
+  });
 });

@@ -101,7 +101,7 @@ All five must pass. See [CONTRIBUTING.md](../CONTRIBUTING.md) for branch and com
 
 ## Docker deployment
 
-The root `Dockerfile` packages both `@discord-utils/frontend` (Next.js standalone) and `@discord-utils/backend` (NestJS + Fastify) into a single container, including native Alpine Chromium (`BROWSER_LOGIN_EXECUTABLE_PATH=/usr/bin/chromium-browser`) for ephemeral Playwright Discord login sessions:
+The root `Dockerfile` (`node:22-slim`) packages both `@discord-utils/frontend` (Next.js standalone) and `@discord-utils/backend` (NestJS + Fastify) into a single container, including Playwright's version-matched `chromium-headless-shell` (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`) for ephemeral Discord login sessions:
 
 - Next.js listens on `PORT` (`0.0.0.0:$PORT`, defaulting to `3000`) and proxies `/api/*` requests to the internal NestJS process (`127.0.0.1:4000`) via `BACKEND_INTERNAL_URL`.
 - `NEXT_PUBLIC_API_URL` defaults to `/api/v1` at image build time so browser requests and OAuth session cookies stay same-origin.

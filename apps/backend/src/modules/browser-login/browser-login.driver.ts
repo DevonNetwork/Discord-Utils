@@ -17,7 +17,7 @@ export const BROWSER_LOGIN_DRIVER = Symbol('BROWSER_LOGIN_DRIVER');
 const DISCORD_LOGIN_URL = 'https://discord.com/login';
 const DISCORD_API_ORIGIN = 'https://discord.com/api/';
 const DISCORD_AUTH_PATH_PATTERN = /^\/api\/v\d+\/auth\/(login|mfa\/[^/?#]+|verify)(\?|$)/i;
-const IDLE_BROWSER_CLOSE_MS = 60_000;
+const IDLE_BROWSER_CLOSE_MS = 15_000;
 const JPEG_QUALITY = 72;
 
 export type BrowserLoginAuthEvent =
@@ -248,6 +248,12 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
         colorScheme: 'dark',
       });
       page = await context.newPage();
+      await page.route('**/*', (route) => {
+        if (route.request().resourceType() === 'media') {
+          return route.abort();
+        }
+        return route.continue();
+      });
       cdpSession = await context.newCDPSession(page).catch(() => null);
     } catch (error: unknown) {
       this.scheduleIdleShutdownIfEmpty();
@@ -322,11 +328,26 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
       }
     };
 
+    const handleCrash = () => {
+      if (!closed) {
+        closed = true;
+        this.releaseContextSlot();
+        this.logger.warn('Playwright Discord login page crashed; closing context.');
+        if (cdpSession) {
+          void cdpSession.detach().catch(() => {});
+          cdpSession = null;
+        }
+        void context.close().catch(() => {});
+        options.onPageClosed();
+      }
+    };
+
     page.on('response', (response) => {
       void handleResponse(response);
     });
     page.on('request', handleRequest);
     page.on('close', handleClose);
+    page.on('crash', handleCrash);
 
     return {
       gotoLogin: async (timeoutMs: number) => {
@@ -538,8 +559,14 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
             '--disable-gpu',
             '--no-sandbox',
             '--disable-setuid-sandbox',
+            '--disable-extensions',
+            '--disable-background-networking',
+            '--disable-component-update',
+            '--disable-sync',
+            '--mute-audio',
             '--no-first-run',
             '--no-default-browser-check',
+            '--js-flags=--max-old-space-size=256',
           ],
         });
 

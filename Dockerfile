@@ -1,10 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS base
-RUN apk add --no-cache libc6-compat
+FROM node:22-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 RUN corepack enable && corepack prepare pnpm@11.5.1 --activate
 WORKDIR /app
 
@@ -12,6 +10,8 @@ WORKDIR /app
 # Stage 1: Install dependencies and build all workspaces
 # ---------------------------------------------------------------------------
 FROM base AS builder
+
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
 COPY packages/shared/package.json ./packages/shared/package.json
@@ -37,34 +37,25 @@ RUN pnpm build
 RUN pnpm --filter @discord-utils/backend --prod deploy --legacy /app/deploy/backend
 
 # ---------------------------------------------------------------------------
-# Stage 2: Minimal production runtime (Backend + Frontend)
+# Stage 2: Minimal production runtime (Backend + Frontend + Playwright shell)
 # ---------------------------------------------------------------------------
 FROM base AS runner
-
-# Native Alpine Chromium + fonts for ephemeral Playwright Discord login sessions
-RUN apk add --no-cache \
-    chromium \
-    nss \
-    freetype \
-    harfbuzz \
-    ca-certificates \
-    ttf-freefont \
-    ttf-dejavu \
-    font-noto-emoji \
-  && if [ ! -x /usr/bin/chromium-browser ] && [ -x /usr/bin/chromium ]; then \
-       ln -s /usr/bin/chromium /usr/bin/chromium-browser; \
-     fi
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV BACKEND_HOST=127.0.0.1
 ENV BACKEND_PORT=4000
-ENV BROWSER_LOGIN_EXECUTABLE_PATH=/usr/bin/chromium-browser
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # Backend artifacts + production dependencies
 COPY --from=builder --chown=node:node /app/deploy/backend /app/backend
 COPY --from=builder --chown=node:node /app/apps/backend/dist /app/backend/dist
+
+# Install Playwright's version-matched headless Chromium shell + Debian glibc deps
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=0 /app/backend/node_modules/.bin/playwright install --with-deps --only-shell chromium \
+  && chown -R node:node /ms-playwright \
+  && rm -rf /var/lib/apt/lists/*
 
 # Frontend Next.js standalone server + static assets
 COPY --from=builder --chown=node:node /app/apps/frontend/.next/standalone /app/frontend
