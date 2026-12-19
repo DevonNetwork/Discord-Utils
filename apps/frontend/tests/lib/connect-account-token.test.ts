@@ -7,6 +7,8 @@ import {
 import { DiscordLocalError } from '@/lib/discord-local-client';
 
 const TOKEN = 'sample.discord.token.value.1234567890';
+const MATCHING_USER_ID = '175928847299117063';
+const MATCHING_TOKEN = `${Buffer.from(MATCHING_USER_ID, 'utf8').toString('base64url')}.Gabcde.hmacsignature1234567890`;
 
 const SAMPLE_PROFILE: DiscordAccountProfile = {
   id: '175928847299117063',
@@ -129,5 +131,36 @@ describe('connectAccountWithBrowserVerification', () => {
       'Browser network error',
     );
     expect(deps.saveAccount).not.toHaveBeenCalled();
+  });
+
+  it('skips calling Discord /users/@me when the token Snowflake matches a known profile', async () => {
+    const deps = makeDeps();
+
+    const result = await connectAccountWithBrowserVerification(MATCHING_TOKEN, 'server', {
+      knownProfiles: [SAMPLE_PROFILE],
+      deps,
+    });
+
+    expect(result).toBe(SAMPLE_RESPONSE);
+    expect(deps.verifyLocally).not.toHaveBeenCalled();
+    expect(deps.saveAccount).toHaveBeenCalledWith(MATCHING_TOKEN, {
+      signal: undefined,
+      verifiedProfile: SAMPLE_PROFILE,
+    });
+  });
+
+  it('still verifies in the browser when the token Snowflake does not match any known profile', async () => {
+    const deps = makeDeps();
+
+    await connectAccountWithBrowserVerification(MATCHING_TOKEN, 'server', {
+      knownProfiles: [{ ...SAMPLE_PROFILE, id: '999999999999999999' }],
+      deps,
+    });
+
+    expect(deps.verifyLocally).toHaveBeenCalledWith(MATCHING_TOKEN, undefined);
+    expect(deps.saveAccount).toHaveBeenCalledWith(MATCHING_TOKEN, {
+      signal: undefined,
+      verifiedProfile: SAMPLE_PROFILE,
+    });
   });
 });
