@@ -35,13 +35,13 @@ function formatCountdown(remainingMs: number): string {
 
 interface DiscordQrPanelProps {
   onConnected: (result: AddConnectedAccountResponse) => void;
-  onSwitchToToken: () => void;
+  onSwitchToCredentials: () => void;
   onBusyChange?: (busy: boolean) => void;
 }
 
 export function DiscordQrPanel({
   onConnected,
-  onSwitchToToken,
+  onSwitchToCredentials,
   onBusyChange,
 }: DiscordQrPanelProps) {
   const { t } = useT(['dashboard', 'common']);
@@ -258,10 +258,10 @@ export function DiscordQrPanel({
           </button>
           <button
             type="button"
-            onClick={onSwitchToToken}
+            onClick={onSwitchToCredentials}
             className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
           >
-            {t('qrPanel.pasteTokenInstead')}
+            {t('qrPanel.signInWithEmailInstead')}
           </button>
         </div>
       </div>
@@ -464,10 +464,10 @@ export function DiscordQrPanel({
         </button>
         <button
           type="button"
-          onClick={onSwitchToToken}
+          onClick={onSwitchToCredentials}
           className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
         >
-          {t('qrPanel.pasteToken')}
+          {t('qrPanel.signInWithEmail')}
         </button>
       </div>
     </div>

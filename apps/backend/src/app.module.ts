@@ -11,6 +11,7 @@ import { DatabaseModule } from './database/database.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BadgesModule } from './modules/badges/badges.module';
+import { BrowserLoginModule } from './modules/browser-login/browser-login.module';
 import { CustomRpcModule } from './modules/custom-rpc/custom-rpc.module';
 import { HealthModule } from './modules/health/health.module';
 import { QuestsModule } from './modules/quests/quests.module';
@@ -38,6 +39,7 @@ import { SnowflakeModule } from './modules/snowflake/snowflake.module';
     DatabaseModule,
     AuthModule,
     AccountsModule,
+    BrowserLoginModule,
     RemoteAuthModule,
     QuestsModule,
     BadgesModule,

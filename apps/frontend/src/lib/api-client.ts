@@ -3,6 +3,9 @@ import {
   AddConnectedAccountResponseSchema,
   ApiErrorSchema,
   AuthMeResponseSchema,
+  BrowserLoginInputActionSchema,
+  BrowserLoginSessionResponseSchema,
+  CancelBrowserLoginResponseSchema,
   CancelRemoteAuthResponseSchema,
   CompleteAchievementProxyResponseSchema,
   CustomRpcResponseSchema,
@@ -20,6 +23,7 @@ import {
   SaveBotTokenRequestSchema,
   SavedBotResponseSchema,
   SnowflakeIdSchema,
+  StartBrowserLoginRequestSchema,
   SyncBadgesRequestSchema,
   UpdateLanguagePreferenceRequestSchema,
   UpdateLanguagePreferenceResponseSchema,
@@ -29,6 +33,9 @@ import {
   type AddConnectedAccountResponse,
   type AppLanguage,
   type AuthMeResponse,
+  type BrowserLoginInputAction,
+  type BrowserLoginSessionResponse,
+  type CancelBrowserLoginResponse,
   type CancelRemoteAuthResponse,
   type CompleteAchievementProxyRequest,
   type CompleteAchievementProxyResponse,
@@ -47,6 +54,7 @@ import {
   type RemoveConnectedAccountResponse,
   type RevokeSessionsResponse,
   type SavedBotResponse,
+  type StartBrowserLoginRequest,
   type SyncBadgesRequest,
   type UpdateLanguagePreferenceResponse,
   type UserBadgesResponse,
@@ -488,6 +496,148 @@ export async function cancelAccountQrSession(
 
   const json: unknown = await response.json();
   return CancelRemoteAuthResponseSchema.parse(json);
+}
+
+/**
+ * Starts an ephemeral Playwright Discord login session using user-supplied
+ * credentials (never stored or logged) and returns the resulting session state.
+ */
+export async function startAccountBrowserLogin(
+  credentials: StartBrowserLoginRequest,
+  signal?: AbortSignal,
+): Promise<BrowserLoginSessionResponse> {
+  const body = StartBrowserLoginRequestSchema.parse(credentials);
+  const response = await fetch(`${getApiBaseUrl()}/accounts/login-session`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to start Discord sign-in session (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return BrowserLoginSessionResponseSchema.parse(json);
+}
+
+/**
+ * Polls the current state and optional live JPEG frame of an active Discord
+ * browser login session.
+ */
+export async function fetchAccountBrowserLoginSession(
+  sessionId: string,
+  options: { includeFrame?: boolean; signal?: AbortSignal } = {},
+): Promise<BrowserLoginSessionResponse> {
+  const query = options.includeFrame ? '?includeFrame=true' : '';
+  const response = await fetch(
+    `${getApiBaseUrl()}/accounts/login-session/${encodeURIComponent(sessionId)}${query}`,
+    {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+      signal: options.signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to check Discord sign-in status (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return BrowserLoginSessionResponseSchema.parse(json);
+}
+
+/**
+ * Forwards an interactive mouse or keyboard action to an active Discord
+ * challenge viewport (CAPTCHA, 2FA, or email verification).
+ */
+export async function sendAccountBrowserLoginInput(
+  sessionId: string,
+  action: BrowserLoginInputAction,
+  signal?: AbortSignal,
+): Promise<BrowserLoginSessionResponse> {
+  const body = BrowserLoginInputActionSchema.parse(action);
+  const response = await fetch(
+    `${getApiBaseUrl()}/accounts/login-session/${encodeURIComponent(sessionId)}/input`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      credentials: 'include',
+      cache: 'no-store',
+      body: JSON.stringify(body),
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to send interaction to Discord login view (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return BrowserLoginSessionResponseSchema.parse(json);
+}
+
+/**
+ * Cancels an active Discord browser login session and immediately closes its
+ * ephemeral Chromium context on the backend.
+ */
+export async function cancelAccountBrowserLoginSession(
+  sessionId: string,
+  options: { signal?: AbortSignal; keepalive?: boolean } = {},
+): Promise<CancelBrowserLoginResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/accounts/login-session/${encodeURIComponent(sessionId)}`,
+    {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+      keepalive: options.keepalive,
+      signal: options.signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to cancel Discord sign-in session (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return CancelBrowserLoginResponseSchema.parse(json);
 }
 
 /**

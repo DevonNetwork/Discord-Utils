@@ -87,4 +87,26 @@ describe('LoggingInterceptor', () => {
     expect(debugMessages.some((msg) => msg.includes('secret-user-token'))).toBe(false);
     expect(debugMessages.some((msg) => msg.includes('failure details:'))).toBe(true);
   });
+
+  it('never logs request bodies for /accounts/login-session routes even in LOG_MODE=dev', async () => {
+    const debugSpy = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const devConfig = { get: () => 'dev' } as unknown as ConfigService<AppEnv, true>;
+    const interceptor = new LoggingInterceptor(devConfig);
+    const next: CallHandler = {
+      handle: () => throwError(() => new ServiceUnavailableException('Browser unavailable')),
+    };
+
+    const ctx = createHttpContext({
+      url: '/api/v1/accounts/login-session',
+      body: { email: 'private@example.com', password: 'do-not-log-password', text: '654321' },
+    });
+
+    await expect(lastValueFrom(interceptor.intercept(ctx, next))).rejects.toThrow();
+
+    const debugMessages = debugSpy.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(debugMessages).not.toContain('private@example.com');
+    expect(debugMessages).not.toContain('do-not-log-password');
+    expect(debugMessages).not.toContain('654321');
+  });
 });

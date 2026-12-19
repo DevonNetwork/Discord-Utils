@@ -94,6 +94,12 @@ const EnvSchema = z
     REMOTE_AUTH_MAX_CONCURRENT_SESSIONS: z.coerce.number().int().min(1).max(500).default(50),
     REMOTE_AUTH_IDLE_ABORT_MS: z.coerce.number().int().min(5_000).max(120_000).default(15_000),
 
+    // Discord Embedded Browser Login (Playwright Chromium)
+    BROWSER_LOGIN_MAX_CONCURRENT_SESSIONS: z.coerce.number().int().min(1).max(50).default(5),
+    BROWSER_LOGIN_IDLE_ABORT_MS: z.coerce.number().int().min(10_000).max(300_000).default(45_000),
+    BROWSER_LOGIN_SESSION_TTL_MS: z.coerce.number().int().min(30_000).max(600_000).default(180_000),
+    BROWSER_LOGIN_EXECUTABLE_PATH: optionalNonEmptyString,
+
     // Custom RPC (Discord Gateway Presence)
     CUSTOM_RPC_MAX_CONCURRENT_SESSIONS: z.coerce.number().int().min(1).max(500).default(50),
   })

@@ -58,6 +58,7 @@ Discord-Utils/
 │       │   └── modules/
 │       │       ├── accounts/        # Connected Discord token accounts (/api/v1/accounts/*)
 │       │       ├── auth/            # Discord OAuth2 (/api/v1/auth/*)
+│       │       ├── browser-login/   # Ephemeral Playwright Discord email/password login (/api/v1/accounts/login-session/*)
 │       │       ├── remote-auth/     # Discord Remote Auth v2 QR account linking (/api/v1/accounts/qr/*)
 │       │       ├── users/           # Mongoose `users` schema and UsersService
 │       │       ├── sessions/        # Mongoose `sessions` schema (soft-logout history)
