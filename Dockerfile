@@ -4,6 +4,7 @@ FROM node:22-alpine AS base
 RUN apk add --no-cache libc6-compat
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 RUN corepack enable && corepack prepare pnpm@11.5.1 --activate
 WORKDIR /app
 
@@ -40,11 +41,26 @@ RUN pnpm --filter @discord-utils/backend --prod deploy --legacy /app/deploy/back
 # ---------------------------------------------------------------------------
 FROM base AS runner
 
+# Native Alpine Chromium + fonts for ephemeral Playwright Discord login sessions
+RUN apk add --no-cache \
+    chromium \
+    nss \
+    freetype \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont \
+    ttf-dejavu \
+    font-noto-emoji \
+  && if [ ! -x /usr/bin/chromium-browser ] && [ -x /usr/bin/chromium ]; then \
+       ln -s /usr/bin/chromium /usr/bin/chromium-browser; \
+     fi
+
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV BACKEND_HOST=127.0.0.1
 ENV BACKEND_PORT=4000
+ENV BROWSER_LOGIN_EXECUTABLE_PATH=/usr/bin/chromium-browser
 
 # Backend artifacts + production dependencies
 COPY --from=builder --chown=node:node /app/deploy/backend /app/backend

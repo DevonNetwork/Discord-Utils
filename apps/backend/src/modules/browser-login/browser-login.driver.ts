@@ -502,6 +502,9 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
           args: [
             '--disable-blink-features=AutomationControlled',
             '--disable-dev-shm-usage',
+            '--disable-gpu',
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
             '--no-first-run',
             '--no-default-browser-check',
           ],
