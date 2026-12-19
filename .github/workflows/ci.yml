@@ -19,6 +19,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Block forbidden lockfiles
+        run: |
+          if git ls-files | grep -E '(^|/)(package-lock\.json|yarn\.lock|npm-shrinkwrap\.json)$'; then
+            echo "ERROR: Forbidden lockfile detected. This repo uses pnpm only."
+            exit 1
+          fi
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 

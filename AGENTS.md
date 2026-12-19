@@ -136,8 +136,9 @@ pnpm --filter @discord-utils/shared add <pkg>
 1. **No `any`:** Do not introduce `any` or `@ts-ignore` / `@ts-expect-error`. Use `unknown` with Zod validation or explicit type guards.
 2. **Keep strict compiler options:** `tsconfig.base.json` enables `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, and `noFallthroughCasesInSwitch`. Never weaken these flags.
 3. **Share contracts in `packages/shared`:** Put any Zod schema, DTO, enum, or pure helper used by both frontend and backend in `packages/shared/src/` and export it from `packages/shared/src/index.ts`.
-4. **Keep code clean and focused:** Write small, readable functions. Avoid dead code, commented-out blocks, and comments that just restate the syntax.
-5. **Use pnpm only:** Always install dependencies via `pnpm` so `pnpm-lock.yaml` stays in sync. Never add `package-lock.json` or `yarn.lock`.
+4. **Keep code clean and focused:** Write small, readable functions and reuse existing helpers instead of duplicating fetch or error-mapping logic. Avoid dead code, commented-out blocks, temporary debug/test hooks (such as stray `data-*` attributes), and comments that just restate the syntax.
+5. **Use pnpm only:** Always install dependencies via `pnpm` so `pnpm-lock.yaml` stays in sync. Never add `package-lock.json`, `yarn.lock`, or `npm-shrinkwrap.json` anywhere in the repo (enforced by `.gitignore` and CI).
+6. **Avoid blunt fallbacks that hide real data:** When reconciling mismatched upstream payloads (for example, Discord badges or profiles), match explicitly rather than silently dropping unrecognized IDs whenever a list is non-empty.
 
 ### Frontend (`apps/frontend`)
 
@@ -151,35 +152,43 @@ pnpm --filter @discord-utils/shared add <pkg>
 5. **Accessibility:** Use semantic elements (`<main>`, `<header>`, `<section>`, `<button type="button">`), pair every `<input>` with a `<label>`, mark decorative icons `aria-hidden="true"`, and keep keyboard navigation intact.
 6. **Follow DESIGN.md:** Keep colors, typography (`Geist` / `Geist Mono`), tonal surfaces, tactile button patterns, and motion rules aligned with [DESIGN.md](./DESIGN.md).
 7. **Public env variables:** Never expose secrets through `NEXT_PUBLIC_*`. Add every new env variable to `apps/frontend/.env.example`.
+8. **Cross-browser and async safety:**
+   - Use standard cross-browser APIs when handling sensitive input (for example, `type="password"` instead of WebKit-only `-webkit-text-security`, which leaves secrets visible in Firefox).
+   - Feature-guard newer DOM APIs before calling them (for example, `if (typeof el.showPopover === 'function') el.showPopover()`).
+   - Re-check abort/cancellation flags after every `await` in effects and async sequences before updating state.
+   - Be honest about client-side guard limits (a browser check cannot prove ownership of arbitrary tokens; keep the server authoritative).
 
 ### Backend (`apps/backend`)
 
 1. **Feature modules:** Place each domain under `src/modules/<feature>/` with `<feature>.module.ts`, `<feature>.controller.ts`, `<feature>.service.ts`, and DTOs. Mirror unit tests under `tests/modules/<feature>/*.spec.ts`.
 2. **Thin controllers, testable services:** Controllers handle routing, input validation, and Swagger decorators. Business logic belongs in injectable services.
 3. **Fastify only:** The backend runs on `@nestjs/platform-fastify`, not Express. Never install Express middleware (`express`, `helmet`, `cors`, `compression`, `@types/express`). Use `@fastify/*` plugins and `FastifyRequest` / `FastifyReply`.
-4. **Validation and error handling:**
+4. **Validation, normalization, and error handling:**
    - Validate params, queries, and bodies with DTOs (`class-validator`) or Zod schemas from `@discord-utils/shared`.
-   - Throw NestJS `HttpException` subclasses (`BadRequestException`, `NotFoundException`, etc.) so `AllExceptionsFilter` formats responses consistently.
+   - Keep input normalization consistent between frontend and backend (if the client trims or strips a prefix such as `Bot `, accept and normalize it on the backend too).
+   - Throw NestJS `HttpException` subclasses (`BadRequestException`, `NotFoundException`, etc.) so `AllExceptionsFilter` formats responses consistently, and document each thrown status code with `@nestjs/swagger` decorators.
    - Never expose stack traces, internal hostnames, or secrets in responses.
+   - Invalidate or key per-owner caches whenever underlying credentials (such as a saved token) are replaced or removed.
 5. **Typed environment config:** Register every new env var in `src/config/env.validation.ts` and document it in `apps/backend/.env.example`. Read env values through `ConfigService<AppEnv, true>`, never raw `process.env` inside modules.
 6. **Versioning and Swagger:** Keep routes under `/api/v1` and annotate controllers/handlers with `@nestjs/swagger` decorators.
 7. **Security middleware:** Keep `@fastify/helmet`, `@fastify/cors`, `@fastify/compress`, and global `ThrottlerGuard` enabled. Only adjust rate limits per route with `@Throttle()` when justified.
 
 ### Testing
 
-1. **Write unit tests for new logic:**
-   - Shared schemas and helpers in `packages/shared/src/*.test.ts`.
+1. **Write unit tests for new logic and boundaries:**
+   - Shared schemas, regexes, and helpers in `packages/shared/src/*.test.ts`.
    - Backend controllers and services in `apps/backend/tests/**/*.spec.ts` (mirroring `src/`).
-   - Non-trivial frontend helpers/components in `apps/frontend/tests/**/*.test.ts` (mirroring `src/`).
+   - New API client wrappers and non-trivial frontend helpers/components (including client-side validation and secret-clearing flows) in `apps/frontend/tests/**/*.test.ts` (mirroring `src/`).
 2. **Cover edge cases:** Test valid inputs, boundary values, and invalid inputs.
 3. **Keep tests deterministic:** Mock external network calls so unit tests stay fast and reliable.
 
 ### Git and Pull Requests
 
 1. **Never commit to `main`:** Work on a feature or fix branch (`feat/...`, `fix/...`, `chore/...`).
-2. **Conventional Commits:** Format commits as `<type>(<scope>): <imperative summary>`.
-3. **Check git status before committing:** Make sure no `.env` files, secrets, `node_modules`, `.next`, or `dist` folders are staged.
-4. **Keep docs current:** Update `README.md`, `.env.example`, and `AGENTS.md` when changing structure, scripts, endpoints, or env vars.
+2. **Keep PRs small and scoped:** Focus each PR on one cohesive change. Do not bundle unrelated refactors, extra markdown specs, or stray files into the same PR.
+3. **Conventional Commits:** Format commits and PR titles as `<type>(<scope>): <imperative summary>` (add `!` or a `BREAKING CHANGE:` footer when changing existing API contracts).
+4. **Review your diff before committing:** Check `git status` / `but diff` to confirm no `.env` files, secrets, `package-lock.json`, `yarn.lock`, `npm-shrinkwrap.json`, scratch files, `node_modules`, `.next`, `dist`, or leftover debug/test attributes are included.
+5. **Keep docs and PR descriptions honest:** Update `README.md`, `.env.example`, `docs/`, and `AGENTS.md` when changing structure, scripts, endpoints, or env vars. Verify every claim in the PR description matches the actual diff, including known limitations and breaking changes.
 
 ## 5. Required Verification Before Finishing
 
@@ -197,11 +206,14 @@ Fix the root cause of any failure. Do not bypass lint rules, skip tests, or supp
 
 ## 6. Do Not
 
-- Do not use `npm` or `yarn` in this repo.
+- Do not use `npm` or `yarn` in this repo, and never commit `package-lock.json`, `yarn.lock`, or `npm-shrinkwrap.json`.
 - Do not install Express middleware in `apps/backend`.
 - Do not duplicate schemas or types between frontend and backend; move them to `packages/shared`.
 - Do not put `'use client'` at the top of `page.tsx` or `layout.tsx` unless required.
 - Do not read `process.env` directly inside NestJS services; use `ConfigService<AppEnv, true>`.
-- Do not commit `.env`, `.env.local`, or real credentials.
+- Do not commit `.env`, `.env.local`, scratch files, temporary debug/test hooks (`data-*` attributes), or real credentials.
+- Do not use non-standard CSS (such as `-webkit-text-security`) to mask secrets or call newer DOM APIs without feature guards.
+- Do not silently suppress unrecognized upstream data with blanket fallback checks.
+- Do not bundle unrelated changes into one PR or over-claim guarantees (like client-side security checks) in PR descriptions.
 - Do not log, persist in browser storage (`localStorage`, `sessionStorage`, IndexedDB, cookies), or expose user-supplied Discord tokens in error payloads or general API responses (the sole exception is the owner-authenticated, `Cache-Control: no-store` Local Mode in-memory handoff endpoint `POST /api/v1/accounts/:id/local-token`).
 - Do not build spam/raid tools, third-party credential harvesters, or features that scrape other users' private data.
