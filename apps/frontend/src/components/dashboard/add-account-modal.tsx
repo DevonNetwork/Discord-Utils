@@ -1,20 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
-import { KeyRound, QrCode } from 'lucide-react';
-import {
-  AddConnectedAccountRequestSchema,
-  type AddConnectedAccountResponse,
-} from '@discord-utils/shared';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { Lock, QrCode } from 'lucide-react';
+import type { AddConnectedAccountResponse } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
+import { DiscordCredentialsPanel } from '@/components/auth/discord-credentials-panel';
 import { DiscordQrPanel } from '@/components/auth/discord-qr-panel';
 import { CloseCrossGlyph } from '@/components/icons/nav-icons';
-import { ApiClientError } from '@/lib/api-client';
-import { DiscordLocalError } from '@/lib/discord-local-client';
-import { useExecutionMode } from '@/lib/execution-mode-storage';
 import { useDashboardAuth } from './dashboard-auth-context';
 
-type AddAccountTab = 'token' | 'qr';
+type AddAccountTab = 'credentials' | 'qr';
 
 export function AddAccountModal() {
   const { addAccountModalOpen, closeAddAccountModal } = useDashboardAuth();
@@ -32,23 +27,20 @@ interface AddAccountModalDialogProps {
 
 function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
   const { t } = useT(['dashboard', 'common']);
-  const { addAccountByToken, applyConnectedAccountResult } = useDashboardAuth();
-  const executionMode = useExecutionMode();
-  const [activeTab, setActiveTab] = useState<AddAccountTab>('token');
-  const [tokenInput, setTokenInput] = useState('');
-  const [showToken, setShowToken] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const { applyConnectedAccountResult } = useDashboardAuth();
+  const [activeTab, setActiveTab] = useState<AddAccountTab>('credentials');
+  const [credentialsBusy, setCredentialsBusy] = useState(false);
+  const [challengeExpanded, setChallengeExpanded] = useState(false);
   const [qrBusy, setQrBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inputId = useId();
   const titleId = useId();
   const descriptionId = useId();
-  const tokenTabId = useId();
+  const credentialsTabId = useId();
   const qrTabId = useId();
-  const tokenPanelId = useId();
+  const credentialsPanelId = useId();
   const qrPanelId = useId();
 
-  const isLocked = submitting || qrBusy;
+  const isLocked = credentialsBusy || qrBusy;
+  const isExpanded = activeTab === 'credentials' && challengeExpanded;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -63,33 +55,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
     };
   }, [onClose, isLocked]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    setError(null);
-
-    const parsed = AddConnectedAccountRequestSchema.safeParse({ token: tokenInput });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t('addAccountModal.invalidToken'));
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await addAccountByToken(parsed.data.token);
-      setTokenInput('');
-      onClose();
-    } catch (caught: unknown) {
-      if (caught instanceof DiscordLocalError || caught instanceof ApiClientError) {
-        setError(caught.message);
-      } else {
-        setError(t('addAccountModal.verifyBrowserError'));
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const handleQrConnected = useCallback(
+  const handleAccountConnected = useCallback(
     (result: AddConnectedAccountResponse) => {
       applyConnectedAccountResult(result);
       onClose();
@@ -97,8 +63,13 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
     [applyConnectedAccountResult, onClose],
   );
 
-  const handleSwitchToToken = useCallback(() => {
-    setActiveTab('token');
+  const handleSwitchToCredentials = useCallback(() => {
+    setActiveTab('credentials');
+  }, []);
+
+  const handleSwitchToQr = useCallback(() => {
+    setChallengeExpanded(false);
+    setActiveTab('qr');
   }, []);
 
   return (
@@ -117,7 +88,11 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
         className="du-backdrop-in fixed inset-0 bg-black/75 backdrop-blur-[2px]"
       />
 
-      <div className="du-popover-in relative z-10 w-full max-w-[440px] overflow-hidden rounded-2xl bg-[#181920] shadow-[0_24px_64px_rgba(0,0,0,0.78)]">
+      <div
+        className={`du-popover-in relative z-10 w-full overflow-hidden rounded-2xl bg-[#181920] shadow-[0_24px_64px_rgba(0,0,0,0.78)] transition-[max-width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          isExpanded ? 'max-w-[568px]' : 'max-w-[440px]'
+        }`}
+      >
         <button
           type="button"
           disabled={isLocked}
@@ -155,21 +130,19 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               }`}
             />
             <button
-              id={tokenTabId}
+              id={credentialsTabId}
               type="button"
               role="tab"
-              aria-selected={activeTab === 'token'}
-              aria-controls={tokenPanelId}
+              aria-selected={activeTab === 'credentials'}
+              aria-controls={credentialsPanelId}
               disabled={isLocked}
-              onClick={() => {
-                setActiveTab('token');
-              }}
+              onClick={handleSwitchToCredentials}
               className={`relative z-10 inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg text-[13px] font-medium outline-none transition-colors focus-visible:outline-none disabled:opacity-50 ${
-                activeTab === 'token' ? 'text-white' : 'text-[#80848e] hover:text-[#dbdee1]'
+                activeTab === 'credentials' ? 'text-white' : 'text-[#80848e] hover:text-[#dbdee1]'
               }`}
             >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('addAccountModal.pasteTokenTab')}</span>
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('addAccountModal.credentialsTab')}</span>
             </button>
 
             <button
@@ -179,10 +152,7 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
               aria-selected={activeTab === 'qr'}
               aria-controls={qrPanelId}
               disabled={isLocked}
-              onClick={() => {
-                setError(null);
-                setActiveTab('qr');
-              }}
+              onClick={handleSwitchToQr}
               className={`relative z-10 inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg text-[13px] font-medium outline-none transition-colors focus-visible:outline-none disabled:opacity-50 ${
                 activeTab === 'qr' ? 'text-white' : 'text-[#80848e] hover:text-[#dbdee1]'
               }`}
@@ -193,93 +163,21 @@ function AddAccountModalDialog({ onClose }: AddAccountModalDialogProps) {
           </div>
         </div>
 
-        {activeTab === 'token' ? (
-          <form
-            id={tokenPanelId}
-            role="tabpanel"
-            aria-labelledby={tokenTabId}
-            onSubmit={(event) => void handleSubmit(event)}
-          >
-            <div className="space-y-4 px-6 pb-5">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor={inputId}
-                    className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#b5bac1]"
-                  >
-                    {t('addAccountModal.tokenLabel')} <span className="text-[#f23f43]">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowToken((current) => !current)}
-                    className="cursor-pointer text-[12px] font-medium text-[#949cf7] transition-colors hover:text-white hover:underline"
-                  >
-                    {showToken ? t('addAccountModal.hide') : t('addAccountModal.show')}
-                  </button>
-                </div>
-
-                <input
-                  id={inputId}
-                  dir="ltr"
-                  type={showToken ? 'text' : 'password'}
-                  value={tokenInput}
-                  onChange={(event) => {
-                    setTokenInput(event.target.value);
-                    if (error) {
-                      setError(null);
-                    }
-                  }}
-                  autoFocus
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={submitting}
-                  placeholder={t('addAccountModal.tokenPlaceholder')}
-                  className={`h-11 w-full rounded-lg px-3.5 text-[14px] text-[#f2f3f5] placeholder-[#6d717c] outline-none transition-colors focus-visible:outline-none disabled:opacity-60 ${
-                    showToken ? 'font-mono text-[13px]' : ''
-                  } ${
-                    error
-                      ? 'bg-[#f23f43]/10 focus:bg-[#f23f43]/15'
-                      : 'bg-[#111218] focus:bg-[#1b1c23]'
-                  }`}
-                />
-
-                {error ? (
-                  <p role="alert" className="text-[12.5px] leading-snug text-[#fa777c]">
-                    {error}
-                  </p>
-                ) : null}
-              </div>
-
-              <p className="text-[12px] leading-relaxed text-[#80848e]">
-                {executionMode === 'local'
-                  ? t('addAccountModal.localModeNote')
-                  : t('addAccountModal.serverModeNote')}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 bg-[#14151b] px-6 py-3.5">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={onClose}
-                className="h-9 cursor-pointer rounded-lg px-4 text-[13.5px] font-medium text-[#dbdee1] transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.98] disabled:opacity-50"
-              >
-                {t('actions.cancel', { ns: 'common' })}
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || tokenInput.trim().length === 0}
-                className="du-btn du-btn-primary px-4 text-[13.5px]"
-              >
-                {submitting ? t('addAccountModal.verifying') : t('addAccountModal.submit')}
-              </button>
-            </div>
-          </form>
+        {activeTab === 'credentials' ? (
+          <div id={credentialsPanelId} role="tabpanel" aria-labelledby={credentialsTabId}>
+            <DiscordCredentialsPanel
+              onConnected={handleAccountConnected}
+              onSwitchToQr={handleSwitchToQr}
+              onCancel={onClose}
+              onBusyChange={setCredentialsBusy}
+              onChallengeExpandedChange={setChallengeExpanded}
+            />
+          </div>
         ) : (
           <div id={qrPanelId} role="tabpanel" aria-labelledby={qrTabId}>
             <DiscordQrPanel
-              onConnected={handleQrConnected}
-              onSwitchToToken={handleSwitchToToken}
+              onConnected={handleAccountConnected}
+              onSwitchToCredentials={handleSwitchToCredentials}
               onBusyChange={setQrBusy}
             />
             <div className="flex items-center justify-end bg-[#14151b] px-6 py-3.5">

@@ -83,6 +83,8 @@ export class LoggingInterceptor implements NestInterceptor {
   }
 }
 
+const SENSITIVE_BODY_ROUTE_PATTERN = /\/accounts\/login-session(\/|$)/i;
+
 function buildRequestDetails(request: FastifyRequest): string | undefined {
   const summary: Record<string, unknown> = {};
   if (hasKeys(request.params)) {
@@ -91,7 +93,11 @@ function buildRequestDetails(request: FastifyRequest): string | undefined {
   if (hasKeys(request.query)) {
     summary.query = request.query;
   }
-  if (request.body !== undefined && request.body !== null) {
+  if (
+    request.body !== undefined &&
+    request.body !== null &&
+    !SENSITIVE_BODY_ROUTE_PATTERN.test(request.url)
+  ) {
     summary.body = request.body;
   }
   return Object.keys(summary).length > 0 ? formatLogPayload(summary) : undefined;

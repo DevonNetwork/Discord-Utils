@@ -64,4 +64,20 @@ describe('log-utils', () => {
       '{"ok":true,"token":"[REDACTED]"}',
     );
   });
+
+  it('redacts email, password, MFA codes, and login frame data', () => {
+    const sanitized = sanitizeForLog({
+      email: 'user@example.com',
+      password: 'my-secret-password',
+      mfaCode: '123456',
+      frameDataUrl: 'data:image/jpeg;base64,abc',
+    });
+
+    expect(sanitized).toEqual({
+      email: '[REDACTED]',
+      password: '[REDACTED]',
+      mfaCode: '[REDACTED]',
+      frameDataUrl: '[REDACTED]',
+    });
+  });
 });

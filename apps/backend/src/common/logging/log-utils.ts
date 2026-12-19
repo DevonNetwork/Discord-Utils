@@ -2,9 +2,9 @@ import type { ConfigService } from '@nestjs/config';
 import type { AppEnv } from '../../config/env.validation';
 
 const SENSITIVE_KEY_PATTERN =
-  /^(authorization|cookie|set-cookie|token|access_token|refresh_token|secret|password|code|authcode|auth_code|ticket|x-auth-token|session)$/i;
+  /^(authorization|cookie|set-cookie|token|access_token|refresh_token|secret|password|passcode|email|login|code|mfa|mfa_code|mfacode|authcode|auth_code|ticket|credential|credentials|x-auth-token|session|framedataurl)$/i;
 const SENSITIVE_SUBSTRING_PATTERN =
-  /(token|secret|password|authorization|cookie|ticket|authcode|auth_code)/i;
+  /(token|secret|password|passcode|email|credential|authorization|cookie|ticket|authcode|auth_code|framedataurl)/i;
 const MAX_STRING_LENGTH = 500;
 const MAX_DEPTH = 5;
 

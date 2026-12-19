@@ -14,6 +14,7 @@ pnpm install
 cp apps/backend/.env.example apps/backend/.env
 cp apps/frontend/.env.example apps/frontend/.env.local
 pnpm --filter @discord-utils/shared build
+pnpm --filter @discord-utils/backend exec playwright install chromium
 pnpm dev
 ```
 
@@ -47,30 +48,34 @@ Run these from the repo root.
 
 ### Backend (`apps/backend/.env`)
 
-| Variable                              | Default                                              | Notes                                                          |
-| ------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
-| `NODE_ENV`                            | `development`                                        |                                                                |
-| `LOG_MODE`                            | `normal`                                             | Set to `dev` for verbose HTTP and Discord debug logs           |
-| `HOST` / `PORT`                       | `0.0.0.0` / `4000`                                   |                                                                |
-| `CORS_ORIGINS`                        | `http://localhost:3000`                              | Comma-separated allow-list                                     |
-| `FRONTEND_URL`                        | `http://localhost:3000`                              | Where the OAuth callback redirects                             |
-| `THROTTLE_TTL_MS`                     | `60000`                                              | Rate-limit window                                              |
-| `THROTTLE_LIMIT`                      | `100`                                                | Requests per window                                            |
-| `SWAGGER_ENABLED`                     | `true`                                               | Ignored in production                                          |
-| `MONGODB_URI`                         | `mongodb://127.0.0.1:27017/discord-utils`            |                                                                |
-| `MONGODB_DB_NAME`                     | from the URI                                         | Optional override                                              |
-| `SESSION_COOKIE_NAME`                 | `du_session`                                         |                                                                |
-| `SESSION_TTL_MS`                      | `604800000` (7 days)                                 |                                                                |
-| `SESSION_SECRET`                      | placeholder                                          | 32+ random characters                                          |
-| `OAUTH_TOKEN_ENCRYPTION_KEY`          | placeholder                                          | 32+ random characters                                          |
-| `DISCORD_CLIENT_ID`                   | empty                                                | From the Discord developer portal                              |
-| `DISCORD_CLIENT_SECRET`               | empty                                                | From the Discord developer portal                              |
-| `DISCORD_REDIRECT_URI`                | `http://localhost:4000/api/v1/auth/discord/callback` | Must match what you registered with Discord                    |
-| `DISCORD_OAUTH_SCOPES`                | `identify email`                                     |                                                                |
-| `DISCORD_BOT_TOKEN`                   | empty                                                | Optional. Landing page profile and private-profile fallback    |
-| `SHOWCASE_USER_ID`                    | `218779355461976064`                                 | Public account shown in the landing page profile previews      |
-| `REMOTE_AUTH_MAX_CONCURRENT_SESSIONS` | `50`                                                 | Max concurrent in-memory QR login sessions (RAM cap)           |
-| `REMOTE_AUTH_IDLE_ABORT_MS`           | `15000`                                              | Closes unpolled QR WebSocket sessions after this idle duration |
+| Variable                                | Default                                              | Notes                                                          |
+| --------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
+| `NODE_ENV`                              | `development`                                        |                                                                |
+| `LOG_MODE`                              | `normal`                                             | Set to `dev` for verbose HTTP and Discord debug logs           |
+| `HOST` / `PORT`                         | `0.0.0.0` / `4000`                                   |                                                                |
+| `CORS_ORIGINS`                          | `http://localhost:3000`                              | Comma-separated allow-list                                     |
+| `FRONTEND_URL`                          | `http://localhost:3000`                              | Where the OAuth callback redirects                             |
+| `THROTTLE_TTL_MS`                       | `60000`                                              | Rate-limit window                                              |
+| `THROTTLE_LIMIT`                        | `100`                                                | Requests per window                                            |
+| `SWAGGER_ENABLED`                       | `true`                                               | Ignored in production                                          |
+| `MONGODB_URI`                           | `mongodb://127.0.0.1:27017/discord-utils`            |                                                                |
+| `MONGODB_DB_NAME`                       | from the URI                                         | Optional override                                              |
+| `SESSION_COOKIE_NAME`                   | `du_session`                                         |                                                                |
+| `SESSION_TTL_MS`                        | `604800000` (7 days)                                 |                                                                |
+| `SESSION_SECRET`                        | placeholder                                          | 32+ random characters                                          |
+| `OAUTH_TOKEN_ENCRYPTION_KEY`            | placeholder                                          | 32+ random characters                                          |
+| `DISCORD_CLIENT_ID`                     | empty                                                | From the Discord developer portal                              |
+| `DISCORD_CLIENT_SECRET`                 | empty                                                | From the Discord developer portal                              |
+| `DISCORD_REDIRECT_URI`                  | `http://localhost:4000/api/v1/auth/discord/callback` | Must match what you registered with Discord                    |
+| `DISCORD_OAUTH_SCOPES`                  | `identify email`                                     |                                                                |
+| `DISCORD_BOT_TOKEN`                     | empty                                                | Optional. Landing page profile and private-profile fallback    |
+| `SHOWCASE_USER_ID`                      | `218779355461976064`                                 | Public account shown in the landing page profile previews      |
+| `REMOTE_AUTH_MAX_CONCURRENT_SESSIONS`   | `50`                                                 | Max concurrent in-memory QR login sessions (RAM cap)           |
+| `REMOTE_AUTH_IDLE_ABORT_MS`             | `15000`                                              | Closes unpolled QR WebSocket sessions after this idle duration |
+| `BROWSER_LOGIN_MAX_CONCURRENT_SESSIONS` | `5`                                                  | Max concurrent ephemeral Playwright login browsers             |
+| `BROWSER_LOGIN_IDLE_ABORT_MS`           | `45000`                                              | Closes unpolled embedded login sessions after this idle period |
+| `BROWSER_LOGIN_SESSION_TTL_MS`          | `180000`                                             | Hard max lifetime of one embedded login session                |
+| `BROWSER_LOGIN_EXECUTABLE_PATH`         | unset                                                | Optional custom Chromium/Chrome binary path                    |
 
 The backend validates all of these on startup and refuses to boot if one is wrong. If you add a variable, register it in `src/config/env.validation.ts` and in `.env.example`.
 
@@ -96,7 +101,7 @@ All five must pass. See [CONTRIBUTING.md](../CONTRIBUTING.md) for branch and com
 
 ## Docker deployment
 
-The root `Dockerfile` packages both `@discord-utils/frontend` (Next.js standalone) and `@discord-utils/backend` (NestJS + Fastify) into a single container:
+The root `Dockerfile` (`node:22-slim`) packages both `@discord-utils/frontend` (Next.js standalone) and `@discord-utils/backend` (NestJS + Fastify) into a single container, including Playwright's version-matched `chromium-headless-shell` (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`) for ephemeral Discord login sessions:
 
 - Next.js listens on `PORT` (`0.0.0.0:$PORT`, defaulting to `3000`) and proxies `/api/*` requests to the internal NestJS process (`127.0.0.1:4000`) via `BACKEND_INTERNAL_URL`.
 - `NEXT_PUBLIC_API_URL` defaults to `/api/v1` at image build time so browser requests and OAuth session cookies stay same-origin.
