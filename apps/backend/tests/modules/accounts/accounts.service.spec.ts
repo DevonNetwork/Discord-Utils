@@ -488,6 +488,10 @@ describe('AccountsService', () => {
     const unlockModel = {
       deleteMany: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ deletedCount: 1 }) }),
     };
+    const customRpcConfigModel = {
+      deleteMany: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ deletedCount: 1 }) }),
+    };
+    const listener = vi.fn();
 
     const service = new AccountsService(
       model,
@@ -495,7 +499,9 @@ describe('AccountsService', () => {
       {} as DiscordAccountClient,
       completionModel as never,
       unlockModel as never,
+      customRpcConfigModel as never,
     );
+    service.onAccountChanged(listener);
 
     const result = await service.removeAccount(ownerUserId, accountId.toString());
 
@@ -507,6 +513,15 @@ describe('AccountsService', () => {
     expect(unlockModel.deleteMany).toHaveBeenCalledWith({
       ownerUserId,
       connectedAccountId: accountId,
+    });
+    expect(customRpcConfigModel.deleteMany).toHaveBeenCalledWith({
+      ownerUserId,
+      connectedAccountId: accountId,
+    });
+    expect(listener).toHaveBeenCalledWith({
+      type: 'removed',
+      ownerUserId,
+      accountId: accountId.toString(),
     });
   });
 });

@@ -21,6 +21,10 @@ import {
   UserBadgeUnlock,
   type UserBadgeUnlockDocument,
 } from '../badges/schemas/user-badge-unlock.schema';
+import {
+  CustomRpcConfigEntity,
+  type CustomRpcConfigDocument,
+} from '../custom-rpc/schemas/custom-rpc-config.schema';
 import { TokenCryptoService } from '../oauth/token-crypto.service';
 import { DiscordAccountClient } from './discord-account.client';
 import {
@@ -44,8 +48,18 @@ export interface SyncConnectedAccountProfileInput {
   accentColor: number | null;
 }
 
+export interface AccountChangedEvent {
+  type: 'removed' | 'token_updated';
+  ownerUserId: Types.ObjectId;
+  accountId: string;
+}
+
+export type AccountChangedListener = (event: AccountChangedEvent) => void;
+
 @Injectable()
 export class AccountsService {
+  private readonly accountChangedListeners = new Set<AccountChangedListener>();
+
   constructor(
     @InjectModel(ConnectedAccount.name)
     private readonly connectedAccountModel: Model<ConnectedAccountDocument>,
@@ -57,7 +71,23 @@ export class AccountsService {
     @Optional()
     @InjectModel(UserBadgeUnlock.name)
     private readonly unlockModel?: Model<UserBadgeUnlockDocument>,
+    @Optional()
+    @InjectModel(CustomRpcConfigEntity.name)
+    private readonly customRpcConfigModel?: Model<CustomRpcConfigDocument>,
   ) {}
+
+  onAccountChanged(listener: AccountChangedListener): () => void {
+    this.accountChangedListeners.add(listener);
+    return () => {
+      this.accountChangedListeners.delete(listener);
+    };
+  }
+
+  private emitAccountChanged(event: AccountChangedEvent): void {
+    for (const listener of this.accountChangedListeners) {
+      listener(event);
+    }
+  }
 
   async listForOwner(
     ownerUserId: Types.ObjectId,
@@ -179,6 +209,12 @@ export class AccountsService {
       )
       .exec();
 
+    this.emitAccountChanged({
+      type: 'token_updated',
+      ownerUserId,
+      accountId: saved._id.toString(),
+    });
+
     const list = await this.listForOwner(ownerUserId);
     const account = this.toPublicAccount(saved);
 
@@ -246,7 +282,16 @@ export class AccountsService {
     await Promise.all([
       this.completionModel?.deleteMany({ ownerUserId, connectedAccountId: deleted._id }).exec(),
       this.unlockModel?.deleteMany({ ownerUserId, connectedAccountId: deleted._id }).exec(),
+      this.customRpcConfigModel
+        ?.deleteMany({ ownerUserId, connectedAccountId: deleted._id })
+        .exec(),
     ]);
+
+    this.emitAccountChanged({
+      type: 'removed',
+      ownerUserId,
+      accountId: deleted._id.toString(),
+    });
 
     if (deleted.isActive) {
       const replacement = await this.connectedAccountModel

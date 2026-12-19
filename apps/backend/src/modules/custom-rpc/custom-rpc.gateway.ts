@@ -32,6 +32,12 @@ const GATEWAY_OP_HEARTBEAT_ACK = 11;
 
 const GATEWAY_CLOSE_AUTH_FAILED = 4004;
 const DEFAULT_MAX_CONCURRENT_SESSIONS = 50;
+const MAX_RECONNECT_ATTEMPTS = 5;
+const RECONNECT_BASE_DELAY_MS = 1_000;
+const RECONNECT_MAX_DELAY_MS = 30_000;
+const RECONNECT_JITTER_MS = 500;
+const MAX_STATUS_ENTRIES = 500;
+const HTTP_URL_PATTERN = /^https?:\/\//i;
 
 interface GatewayPayload {
   op: number;
@@ -47,7 +53,11 @@ interface ActiveRpcSession {
   resolvedAssets: ResolvedRpcAssets;
   socket: RpcGatewaySocket | null;
   heartbeatTimer: ReturnType<typeof setInterval> | null;
+  reconnectTimer: ReturnType<typeof setTimeout> | null;
+  awaitingHeartbeatAck: boolean;
+  reconnectAttempts: number;
   lastSequence: number | null;
+  updateVersion: number;
   status: CustomRpcRuntimeStatus;
   manuallyStopped: boolean;
 }
@@ -68,6 +78,8 @@ const DISCONNECTED_STATUS: CustomRpcRuntimeStatus = {
 export class CustomRpcGatewayManager implements OnModuleDestroy {
   private readonly logger = new Logger(CustomRpcGatewayManager.name);
   private readonly sessions = new Map<string, ActiveRpcSession>();
+  private readonly lastStatuses = new Map<string, CustomRpcRuntimeStatus>();
+  private readonly generations = new Map<string, number>();
   private readonly maxConcurrentSessions: number;
 
   constructor(
@@ -83,14 +95,29 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
     for (const key of Array.from(this.sessions.keys())) {
       this.stopSession(key);
     }
+    this.lastStatuses.clear();
+    this.generations.clear();
+  }
+
+  isSessionActive(key: string): boolean {
+    const session = this.sessions.get(key);
+    return Boolean(
+      session &&
+      !session.manuallyStopped &&
+      (session.status.state === 'connecting' || session.status.state === 'connected'),
+    );
   }
 
   getStatus(key: string): CustomRpcRuntimeStatus {
     const session = this.sessions.get(key);
-    if (!session) {
-      return { ...DISCONNECTED_STATUS };
+    if (session) {
+      return { ...session.status };
     }
-    return { ...session.status };
+    const last = this.lastStatuses.get(key);
+    if (last) {
+      return { ...last };
+    }
+    return { ...DISCONNECTED_STATUS };
   }
 
   async startSession(
@@ -105,40 +132,61 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
       );
     }
 
+    const generation = (this.generations.get(key) ?? 0) + 1;
+    this.generations.set(key, generation);
+    this.lastStatuses.delete(key);
+
+    // Reserve the session slot before awaiting asset resolution so concurrent
+    // starts cannot bypass CUSTOM_RPC_MAX_CONCURRENT_SESSIONS or resurrect a stopped session.
+    const session: ActiveRpcSession =
+      existing && existing.socket && existing.status.state === 'connected'
+        ? existing
+        : {
+            key,
+            token,
+            config,
+            resolvedAssets: {},
+            socket: null,
+            heartbeatTimer: null,
+            reconnectTimer: null,
+            awaitingHeartbeatAck: false,
+            reconnectAttempts: 0,
+            lastSequence: null,
+            updateVersion: 0,
+            status: {
+              state: 'connecting',
+              connectedAt: null,
+              lastUpdatedAt: new Date().toISOString(),
+              lastError: null,
+            },
+            manuallyStopped: false,
+          };
+
+    if (session !== existing) {
+      if (existing) {
+        this.teardownSession(existing, false);
+      }
+      this.sessions.set(key, session);
+    }
+
     const resolvedAssets = await this.resolveAssetsForConfig(token, config);
 
-    if (existing && existing.socket && existing.status.state === 'connected') {
-      existing.token = token;
-      existing.config = config;
-      existing.resolvedAssets = resolvedAssets;
-      this.sendPresenceUpdate(existing);
-      return { ...existing.status };
+    if (this.generations.get(key) !== generation || this.sessions.get(key) !== session) {
+      return this.getStatus(key);
     }
 
-    if (existing) {
-      this.teardownSession(existing, false);
+    session.token = token;
+    session.config = config;
+    session.resolvedAssets = resolvedAssets;
+    session.manuallyStopped = false;
+
+    if (session === existing && session.socket && session.status.state === 'connected') {
+      this.sendPresenceUpdate(session);
+      return { ...session.status };
     }
 
-    const session: ActiveRpcSession = {
-      key,
-      token,
-      config,
-      resolvedAssets,
-      socket: null,
-      heartbeatTimer: null,
-      lastSequence: null,
-      status: {
-        state: 'connecting',
-        connectedAt: null,
-        lastUpdatedAt: new Date().toISOString(),
-        lastError: null,
-      },
-      manuallyStopped: false,
-    };
-
-    this.sessions.set(key, session);
     this.connectSocket(session);
-    return { ...session.status };
+    return this.getStatus(key);
   }
 
   async updatePresenceIfActive(
@@ -147,30 +195,48 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
     config: CustomRpcConfig,
   ): Promise<CustomRpcRuntimeStatus> {
     const session = this.sessions.get(key);
-    if (!session || session.status.state === 'disconnected' || session.status.state === 'error') {
+    if (!session || session.manuallyStopped || !this.isSessionActive(key)) {
+      return this.getStatus(key);
+    }
+
+    const version = ++session.updateVersion;
+    const resolvedAssets = await this.resolveAssetsForConfig(token, config);
+
+    if (
+      this.sessions.get(key) !== session ||
+      session.manuallyStopped ||
+      session.updateVersion !== version
+    ) {
       return this.getStatus(key);
     }
 
     session.token = token;
     session.config = config;
-    session.resolvedAssets = await this.resolveAssetsForConfig(token, config);
+    session.resolvedAssets = resolvedAssets;
 
     if (session.status.state === 'connected' && session.socket) {
       this.sendPresenceUpdate(session);
     } else {
-      session.status.lastUpdatedAt = new Date().toISOString();
+      session.status = {
+        ...session.status,
+        lastUpdatedAt: new Date().toISOString(),
+      };
     }
 
     return { ...session.status };
   }
 
   stopSession(key: string): CustomRpcRuntimeStatus {
+    this.generations.set(key, (this.generations.get(key) ?? 0) + 1);
+    this.lastStatuses.delete(key);
+
     const session = this.sessions.get(key);
     if (!session) {
       return { ...DISCONNECTED_STATUS };
     }
 
     this.teardownSession(session, true);
+    session.token = '';
     this.sessions.delete(key);
     return { ...DISCONNECTED_STATUS };
   }
@@ -184,8 +250,7 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
     }
 
     const urlsToResolve = [config.imageBig, config.imageSmall].filter(
-      (value): value is string =>
-        typeof value === 'string' && (value.startsWith('http://') || value.startsWith('https://')),
+      (value): value is string => typeof value === 'string' && HTTP_URL_PATTERN.test(value),
     );
 
     if (urlsToResolve.length === 0) {
@@ -198,25 +263,31 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
       urlsToResolve,
     );
 
-    return {
-      imageBig: config.imageBig ? (resolvedMap[config.imageBig] ?? config.imageBig) : null,
-      imageSmall: config.imageSmall ? (resolvedMap[config.imageSmall] ?? config.imageSmall) : null,
-    };
+    const resolved: ResolvedRpcAssets = {};
+    if (config.imageBig && HTTP_URL_PATTERN.test(config.imageBig)) {
+      resolved.imageBig = resolvedMap[config.imageBig] ?? null;
+    }
+    if (config.imageSmall && HTTP_URL_PATTERN.test(config.imageSmall)) {
+      resolved.imageSmall = resolvedMap[config.imageSmall] ?? null;
+    }
+    return resolved;
   }
 
   private connectSocket(session: ActiveRpcSession): void {
+    this.clearReconnect(session);
+
     let socket: RpcGatewaySocket;
     try {
       socket = this.gatewayClient.openGatewaySocket();
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to open Discord Gateway connection.';
-      session.status = {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Failed to open Custom RPC Gateway socket: ${detail}`);
+      this.terminateIntoStatus(session, {
         state: 'error',
         connectedAt: null,
         lastUpdatedAt: new Date().toISOString(),
-        lastError: message,
-      };
+        lastError: 'Failed to open Discord Gateway connection.',
+      });
       return;
     }
 
@@ -247,6 +318,7 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
         return;
       }
       this.clearHeartbeat(session);
+      socket.removeAllListeners?.();
       session.socket = null;
 
       if (session.manuallyStopped) {
@@ -254,33 +326,43 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
       }
 
       if (code === GATEWAY_CLOSE_AUTH_FAILED) {
-        session.status = {
+        this.terminateIntoStatus(session, {
           state: 'error',
           connectedAt: null,
           lastUpdatedAt: new Date().toISOString(),
           lastError: 'Discord rejected the account token for Gateway connection.',
-        };
+        });
         return;
       }
 
-      session.status = {
+      this.terminateIntoStatus(session, {
         state: 'disconnected',
         connectedAt: null,
         lastUpdatedAt: new Date().toISOString(),
         lastError: code === 1000 ? null : `Gateway closed with code ${code}.`,
-      };
+      });
     });
   }
 
   private handleGatewayMessage(session: ActiveRpcSession, raw: RawData): void {
-    let payload: GatewayPayload;
+    let parsed: unknown;
     try {
       const text = typeof raw === 'string' ? raw : raw.toString('utf8');
-      payload = JSON.parse(text) as GatewayPayload;
+      parsed = JSON.parse(text);
     } catch {
       return;
     }
 
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      !('op' in parsed) ||
+      typeof (parsed as { op: unknown }).op !== 'number'
+    ) {
+      return;
+    }
+
+    const payload = parsed as GatewayPayload;
     if (typeof payload.s === 'number') {
       session.lastSequence = payload.s;
     }
@@ -302,6 +384,7 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
 
       case GATEWAY_OP_DISPATCH: {
         if (payload.t === 'READY') {
+          session.reconnectAttempts = 0;
           const nowIso = new Date().toISOString();
           session.status = {
             state: 'connected',
@@ -315,34 +398,92 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
       }
 
       case GATEWAY_OP_HEARTBEAT: {
-        this.sendHeartbeat(session);
+        this.sendHeartbeat(session, false);
         break;
       }
 
       case GATEWAY_OP_HEARTBEAT_ACK: {
+        session.awaitingHeartbeatAck = false;
         break;
       }
 
       case GATEWAY_OP_RECONNECT:
       case GATEWAY_OP_INVALID_SESSION: {
-        this.teardownSession(session, false);
-        session.status = {
-          state: 'connecting',
-          connectedAt: null,
-          lastUpdatedAt: new Date().toISOString(),
-          lastError: null,
-        };
-        this.connectSocket(session);
+        if (payload.op === GATEWAY_OP_INVALID_SESSION || payload.d !== true) {
+          session.lastSequence = null;
+        }
+        this.scheduleReconnect(session);
         break;
       }
     }
   }
 
+  private scheduleReconnect(session: ActiveRpcSession): void {
+    if (session.manuallyStopped || this.sessions.get(session.key) !== session) {
+      return;
+    }
+
+    this.teardownSession(session, false);
+
+    if (session.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+      this.terminateIntoStatus(session, {
+        state: 'error',
+        connectedAt: null,
+        lastUpdatedAt: new Date().toISOString(),
+        lastError: 'Lost connection to Discord Gateway after multiple retries.',
+      });
+      return;
+    }
+
+    const attempt = session.reconnectAttempts++;
+    const delayMs =
+      Math.min(RECONNECT_MAX_DELAY_MS, RECONNECT_BASE_DELAY_MS * 2 ** attempt) +
+      Math.floor(Math.random() * RECONNECT_JITTER_MS);
+
+    session.status = {
+      state: 'connecting',
+      connectedAt: null,
+      lastUpdatedAt: new Date().toISOString(),
+      lastError: null,
+    };
+
+    session.reconnectTimer = setTimeout(() => {
+      session.reconnectTimer = null;
+      if (session.manuallyStopped || this.sessions.get(session.key) !== session) {
+        return;
+      }
+      this.connectSocket(session);
+    }, delayMs);
+  }
+
+  private terminateIntoStatus(session: ActiveRpcSession, status: CustomRpcRuntimeStatus): void {
+    this.clearHeartbeat(session);
+    this.clearReconnect(session);
+    session.status = status;
+    session.token = '';
+    if (this.sessions.get(session.key) === session) {
+      this.sessions.delete(session.key);
+    }
+    if (this.lastStatuses.size >= MAX_STATUS_ENTRIES) {
+      const oldest = this.lastStatuses.keys().next().value;
+      if (oldest !== undefined) {
+        this.lastStatuses.delete(oldest);
+      }
+    }
+    this.lastStatuses.set(session.key, { ...status });
+  }
+
   private startHeartbeat(session: ActiveRpcSession, intervalMs: number): void {
     this.clearHeartbeat(session);
+    session.awaitingHeartbeatAck = false;
     const safeInterval = Math.max(5_000, intervalMs);
     session.heartbeatTimer = setInterval(() => {
-      this.sendHeartbeat(session);
+      if (session.awaitingHeartbeatAck) {
+        this.logger.warn('Custom RPC Gateway heartbeat timed out; scheduling reconnect.');
+        this.scheduleReconnect(session);
+        return;
+      }
+      this.sendHeartbeat(session, true);
     }, safeInterval);
   }
 
@@ -351,13 +492,24 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
       clearInterval(session.heartbeatTimer);
       session.heartbeatTimer = null;
     }
+    session.awaitingHeartbeatAck = false;
   }
 
-  private sendHeartbeat(session: ActiveRpcSession): void {
-    this.sendJson(session.socket, {
+  private clearReconnect(session: ActiveRpcSession): void {
+    if (session.reconnectTimer) {
+      clearTimeout(session.reconnectTimer);
+      session.reconnectTimer = null;
+    }
+  }
+
+  private sendHeartbeat(session: ActiveRpcSession, expectAck: boolean): void {
+    const sent = this.sendJson(session.socket, {
       op: GATEWAY_OP_HEARTBEAT,
       d: session.lastSequence,
     });
+    if (sent && expectAck) {
+      session.awaitingHeartbeatAck = true;
+    }
   }
 
   private sendIdentify(session: ActiveRpcSession): void {
@@ -413,6 +565,7 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
   private teardownSession(session: ActiveRpcSession, clearPresence: boolean): void {
     session.manuallyStopped = clearPresence;
     this.clearHeartbeat(session);
+    this.clearReconnect(session);
 
     const socket = session.socket;
     session.socket = null;
@@ -432,6 +585,7 @@ export class CustomRpcGatewayManager implements OnModuleDestroy {
       });
     }
 
+    socket.removeAllListeners?.();
     try {
       socket.close(1000, 'Custom RPC stopped');
     } catch {

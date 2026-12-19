@@ -249,13 +249,17 @@ function ActivityTypePicker({
   );
 }
 
-function imageSourceHint(value: string, resolved: string | null): string | null {
+function imageSourceHint(
+  value: string,
+  resolved: string | null,
+  applicationId: string,
+): string | null {
   const trimmed = value.trim();
   if (!trimmed) {
     return null;
   }
   if (!resolved) {
-    return 'keyNeedsApp';
+    return /^\d{17,20}$/.test(applicationId.trim()) ? null : 'keyNeedsApp';
   }
   if (/^https?:\/\//i.test(trimmed)) {
     return 'source.url';
@@ -288,7 +292,7 @@ function ImageField({
   const resolved = resolveRpcImageUrl(value, applicationId);
   const [failed, setFailed] = useState<string | null>(null);
   const showImage = resolved !== null && resolved !== failed;
-  const hintKey = imageSourceHint(value, resolved);
+  const hintKey = imageSourceHint(value, resolved, applicationId);
 
   return (
     <div className="min-w-0 space-y-2.5">
@@ -412,10 +416,29 @@ export function CustomRpcWorkspace() {
   const [showIssues, setShowIssues] = useState(false);
   const [previewAnchor] = useState(() => Date.now());
   const [reloadKey, setReloadKey] = useState(0);
+  const [pollTick, setPollTick] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [stuck, setStuck] = useState(false);
+  const [buttonKeys, setButtonKeys] = useState<number[]>([]);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const consoleRef = useRef<HTMLElement>(null);
+  const activeAccountRef = useRef<string | null>(accountId);
+  const actionControllerRef = useRef<AbortController | null>(null);
+  const nextButtonIdRef = useRef(0);
+
+  useEffect(() => {
+    activeAccountRef.current = accountId;
+    actionControllerRef.current?.abort();
+    actionControllerRef.current = null;
+    queueMicrotask(() => {
+      setConfirmDelete(false);
+      setPending(null);
+      setActionError(null);
+    });
+    return () => {
+      actionControllerRef.current?.abort();
+    };
+  }, [accountId]);
 
   const current = remote && remote.accountId === accountId ? remote : null;
   const data = current?.status === 'ready' ? current.data : null;
@@ -425,6 +448,7 @@ export function CustomRpcWorkspace() {
   const adopt = useCallback((response: CustomRpcResponse, forAccount: string) => {
     setRemote({ accountId: forAccount, status: 'ready', data: response });
     const next = response.config ? draftFromConfig(response.config) : createEmptyRpcDraft();
+    setButtonKeys(next.buttons.map(() => ++nextButtonIdRef.current));
     setDraft(next);
     setBaseline(next);
   }, []);
@@ -436,6 +460,9 @@ export function CustomRpcWorkspace() {
     const controller = new AbortController();
     fetchCustomRpc(accountId, controller.signal)
       .then((response) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         adopt(response, accountId);
         setActionError(null);
         setShowIssues(false);
@@ -465,13 +492,21 @@ export function CustomRpcWorkspace() {
       () => {
         fetchCustomRpc(accountId, controller.signal)
           .then((response) => {
+            if (controller.signal.aborted) {
+              return;
+            }
             setRemote((previous) =>
               previous && previous.accountId === accountId
                 ? { accountId, status: 'ready', data: response }
                 : previous,
             );
           })
-          .catch(() => undefined);
+          .catch(() => undefined)
+          .finally(() => {
+            if (!controller.signal.aborted) {
+              setPollTick((tick) => tick + 1);
+            }
+          });
       },
       runtimeState === 'connecting' ? CONNECTING_POLL_MS : LIVE_POLL_MS,
     );
@@ -479,7 +514,7 @@ export function CustomRpcWorkspace() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [accountId, pending, runtimeState, runtime?.lastUpdatedAt, runtime?.connectedAt]);
+  }, [accountId, pending, pollTick, runtimeState, runtime?.lastUpdatedAt, runtime?.connectedAt]);
 
   const consoleMounted = current?.status === 'ready';
   useEffect(() => {
@@ -575,24 +610,39 @@ export function CustomRpcWorkspace() {
       setShowIssues(true);
       return;
     }
+    actionControllerRef.current?.abort();
+    const controller = new AbortController();
+    actionControllerRef.current = controller;
+    const targetAccountId = accountId;
+
     setPending(action);
     setActionError(null);
     try {
-      const input = draftToInput(draft);
       const response =
         action === 'save'
-          ? await saveCustomRpc(input, accountId)
+          ? await saveCustomRpc(draftToInput(draft), targetAccountId, controller.signal)
           : action === 'start'
-            ? await startCustomRpc(input, accountId)
+            ? await startCustomRpc(draftToInput(draft), targetAccountId, controller.signal)
             : action === 'stop'
-              ? await stopCustomRpc(accountId)
-              : await deleteCustomRpc(accountId);
-      adopt(response, accountId);
+              ? await stopCustomRpc(targetAccountId, controller.signal)
+              : await deleteCustomRpc(targetAccountId, controller.signal);
+      if (controller.signal.aborted || activeAccountRef.current !== targetAccountId) {
+        return;
+      }
+      adopt(response, targetAccountId);
       setShowIssues(false);
     } catch (error) {
+      if (controller.signal.aborted || activeAccountRef.current !== targetAccountId) {
+        return;
+      }
       setActionError(errorMessage(error, t(`errors.${action}`)));
     } finally {
-      setPending(null);
+      if (actionControllerRef.current === controller) {
+        actionControllerRef.current = null;
+      }
+      if (!controller.signal.aborted && activeAccountRef.current === targetAccountId) {
+        setPending(null);
+      }
     }
   }
 
@@ -941,6 +991,7 @@ export function CustomRpcWorkspace() {
                   <RpcField
                     label={t('activity.streamUrl')}
                     value={draft.streamUrl}
+                    limit={RPC_LIMITS.buttonUrl}
                     placeholder="https://twitch.tv/…"
                     mono
                     ltr
@@ -1080,7 +1131,11 @@ export function CustomRpcWorkspace() {
                 <button
                   type="button"
                   disabled={draft.buttons.length >= RPC_LIMITS.buttons}
-                  onClick={() => update({ buttons: [...draft.buttons, { label: '', url: '' }] })}
+                  onClick={() => {
+                    const nextKey = ++nextButtonIdRef.current;
+                    setButtonKeys((keys) => [...keys, nextKey]);
+                    update({ buttons: [...draft.buttons, { label: '', url: '' }] });
+                  }}
                   className={`${GHOST_BUTTON_CLASS} disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   <Plus size={14} aria-hidden="true" />
@@ -1090,7 +1145,7 @@ export function CustomRpcWorkspace() {
               <AnimatePresence initial={false}>
                 {draft.buttons.map((button, index) => (
                   <motion.div
-                    key={index}
+                    key={buttonKeys[index] ?? index}
                     layout
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
@@ -1109,11 +1164,14 @@ export function CustomRpcWorkspace() {
                         <button
                           type="button"
                           aria-label={t('extras.removeButton', { index: index + 1 })}
-                          onClick={() =>
+                          onClick={() => {
+                            setButtonKeys((keys) =>
+                              keys.filter((_, itemIndex) => itemIndex !== index),
+                            );
                             update({
                               buttons: draft.buttons.filter((_, itemIndex) => itemIndex !== index),
-                            })
-                          }
+                            });
+                          }}
                           className={`${ICON_BUTTON_CLASS} hover:bg-[#f23f43]/10 hover:text-[#f27474]`}
                         >
                           <Trash2 size={14} aria-hidden="true" />
@@ -1137,6 +1195,7 @@ export function CustomRpcWorkspace() {
                         <RpcField
                           label={t('extras.buttonUrl')}
                           value={button.url}
+                          limit={RPC_LIMITS.buttonUrl}
                           placeholder="https://…"
                           mono
                           ltr

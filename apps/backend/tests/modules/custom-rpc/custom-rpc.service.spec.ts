@@ -1,7 +1,14 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AccountsService } from '../../../src/modules/accounts/accounts.service';
+import type {
+  AccountChangedListener,
+  AccountsService,
+} from '../../../src/modules/accounts/accounts.service';
 import type { CustomRpcGatewayManager } from '../../../src/modules/custom-rpc/custom-rpc.gateway';
 import { CustomRpcService } from '../../../src/modules/custom-rpc/custom-rpc.service';
 
@@ -26,18 +33,27 @@ describe('CustomRpcService', () => {
     findOneAndUpdate: ReturnType<typeof vi.fn>;
     deleteOne: ReturnType<typeof vi.fn>;
   };
+  let accountChangeListener: AccountChangedListener | null;
   let service: CustomRpcService;
 
   beforeEach(() => {
+    accountChangeListener = null;
     accountsService = {
       resolveAccountSummary: vi.fn().mockResolvedValue(ACCOUNT_SUMMARY),
       resolveDecryptedAccount: vi.fn().mockResolvedValue({
         account: ACCOUNT_SUMMARY,
         token: 'decrypted-token',
       }),
+      onAccountChanged: vi.fn((listener: AccountChangedListener) => {
+        accountChangeListener = listener;
+        return () => {
+          accountChangeListener = null;
+        };
+      }),
     } as unknown as AccountsService;
 
     gatewayManager = {
+      isSessionActive: vi.fn().mockReturnValue(true),
       getStatus: vi.fn().mockReturnValue({
         state: 'disconnected',
         connectedAt: null,
@@ -131,18 +147,87 @@ describe('CustomRpcService', () => {
   });
 
   it('starts RPC from saved config and rejects if no saved config exists', async () => {
-    configModel.findOneAndUpdate.mockReturnValue({
+    configModel.findOne.mockReturnValue({
       exec: vi.fn().mockResolvedValue(null),
     });
 
     await expect(service.startRpc(OWNER_ID)).rejects.toBeInstanceOf(BadRequestException);
 
+    const savedDoc = {
+      enabled: false,
+      applicationId: null,
+      type: 0,
+      appName: 'Saved App',
+      details: null,
+      state: null,
+      streamUrl: null,
+      timestampMode: 'none',
+      startTime: null,
+      endTime: null,
+      imageBig: null,
+      imageBigTooltip: null,
+      imageSmall: null,
+      imageSmallTooltip: null,
+      buttons: [],
+      partySize: null,
+      partyMax: null,
+      status: 'online',
+      updatedAt: new Date('2026-12-18T12:00:00.000Z'),
+    };
+    configModel.findOne.mockReturnValue({
+      exec: vi.fn().mockResolvedValue(savedDoc),
+    });
+    configModel.findOneAndUpdate.mockReturnValue({
+      exec: vi.fn().mockResolvedValue({ ...savedDoc, enabled: true }),
+    });
+
+    const started = await service.startRpc(OWNER_ID);
+    expect(gatewayManager.startSession).toHaveBeenCalledOnce();
+    expect(started.enabled).toBe(true);
+    expect(started.runtime.state).toBe('connecting');
+  });
+
+  it('does not persist enabled: true when gateway start fails', async () => {
+    const savedDoc = {
+      enabled: false,
+      applicationId: null,
+      type: 0,
+      appName: 'Saved App',
+      details: null,
+      state: null,
+      streamUrl: null,
+      timestampMode: 'none',
+      startTime: null,
+      endTime: null,
+      imageBig: null,
+      imageBigTooltip: null,
+      imageSmall: null,
+      imageSmallTooltip: null,
+      buttons: [],
+      partySize: null,
+      partyMax: null,
+      status: 'online',
+      updatedAt: new Date('2026-12-18T12:00:00.000Z'),
+    };
+    configModel.findOne.mockReturnValue({
+      exec: vi.fn().mockResolvedValue(savedDoc),
+    });
+    vi.mocked(gatewayManager.startSession).mockRejectedValueOnce(
+      new ServiceUnavailableException('cap reached'),
+    );
+
+    await expect(service.startRpc(OWNER_ID)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(configModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('skips token decryption on upsert when no Gateway session is active', async () => {
+    vi.mocked(gatewayManager.isSessionActive).mockReturnValue(false);
     configModel.findOneAndUpdate.mockReturnValue({
       exec: vi.fn().mockResolvedValue({
-        enabled: true,
+        enabled: false,
         applicationId: null,
         type: 0,
-        appName: 'Saved App',
+        appName: 'VS Code',
         details: null,
         state: null,
         streamUrl: null,
@@ -161,10 +246,27 @@ describe('CustomRpcService', () => {
       }),
     });
 
-    const started = await service.startRpc(OWNER_ID);
-    expect(gatewayManager.startSession).toHaveBeenCalledOnce();
-    expect(started.enabled).toBe(true);
-    expect(started.runtime.state).toBe('connecting');
+    await service.upsertConfig(OWNER_ID, { appName: 'VS Code' });
+    expect(accountsService.resolveDecryptedAccount).not.toHaveBeenCalled();
+    expect(gatewayManager.updatePresenceIfActive).not.toHaveBeenCalled();
+  });
+
+  it('stops active Gateway sessions when an account is removed or its token changes', () => {
+    service.onModuleInit();
+    expect(accountChangeListener).not.toBeNull();
+
+    accountChangeListener?.({ type: 'removed', ownerUserId: OWNER_ID, accountId: ACCOUNT_ID });
+    expect(gatewayManager.stopSession).toHaveBeenCalledWith(`${OWNER_ID.toString()}:${ACCOUNT_ID}`);
+
+    accountChangeListener?.({
+      type: 'token_updated',
+      ownerUserId: OWNER_ID,
+      accountId: ACCOUNT_ID,
+    });
+    expect(gatewayManager.stopSession).toHaveBeenCalledTimes(2);
+
+    service.onModuleDestroy();
+    expect(accountChangeListener).toBeNull();
   });
 
   it('stops RPC and clears enabled flag', async () => {

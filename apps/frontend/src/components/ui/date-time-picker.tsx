@@ -134,7 +134,9 @@ export function DateTimePicker({
     const popover = popoverRef.current;
     const trigger = triggerRef.current;
     if (!open || !popover || !trigger) return;
-    popover.showPopover();
+    if (typeof popover.showPopover === 'function') {
+      popover.showPopover();
+    }
 
     function place() {
       if (!popover || !trigger) return;

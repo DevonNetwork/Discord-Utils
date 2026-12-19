@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import WebSocket, { type RawData } from 'ws';
 import { z } from 'zod';
+import { SnowflakeIdSchema } from '@discord-utils/shared';
 import { isDevLogMode, readResponseTextSafe } from '../../common/logging/log-utils';
 import type { AppEnv } from '../../config/env.validation';
 import {
@@ -31,6 +32,7 @@ export interface RpcGatewaySocket {
   send(data: string): void;
   close(code?: number, data?: string): void;
   terminate(): void;
+  removeAllListeners?(): this;
 }
 
 /**
@@ -66,14 +68,17 @@ export class CustomRpcGatewayClient {
     applicationId: string,
     urls: string[],
   ): Promise<Record<string, string>> {
-    const httpUrls = Array.from(
-      new Set(urls.filter((url) => url.startsWith('http://') || url.startsWith('https://'))),
-    );
+    const parsedAppId = SnowflakeIdSchema.safeParse(applicationId);
+    if (!parsedAppId.success) {
+      return {};
+    }
+
+    const httpUrls = Array.from(new Set(urls.filter((url) => /^https?:\/\//i.test(url))));
     if (httpUrls.length === 0) {
       return {};
     }
 
-    const endpoint = `${DISCORD_API_BASE}/applications/${applicationId}/external-assets`;
+    const endpoint = `${DISCORD_API_BASE}/applications/${parsedAppId.data}/external-assets`;
     try {
       const headers = await buildDiscordDesktopHeaders(token, {
         referrerCurrent: 'https://discord.com/channels/@me',

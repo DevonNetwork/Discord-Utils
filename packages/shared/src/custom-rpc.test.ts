@@ -179,4 +179,23 @@ describe('buildDiscordGatewayActivity', () => {
       },
     });
   });
+
+  it('omits unresolved external image URLs when resolvedAssets explicitly passes null', () => {
+    const config = CustomRpcConfigInputSchema.parse({
+      applicationId: '123456789012345678',
+      appName: 'Game',
+      imageBig: 'https://example.com/missing.png',
+      imageSmall: 'small_key',
+    });
+
+    const activity = buildDiscordGatewayActivity(config, {
+      resolvedAssets: {
+        imageBig: null,
+      },
+    });
+
+    expect(activity.assets).toEqual({
+      small_image: 'small_key',
+    });
+  });
 });

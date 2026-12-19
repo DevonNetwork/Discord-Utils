@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
   CustomRpcConfigInputSchema,
@@ -15,13 +21,27 @@ import {
 } from './schemas/custom-rpc-config.schema';
 
 @Injectable()
-export class CustomRpcService {
+export class CustomRpcService implements OnModuleInit, OnModuleDestroy {
+  private unsubscribeAccountChanges: (() => void) | null = null;
+
   constructor(
     @InjectModel(CustomRpcConfigEntity.name)
     private readonly configModel: Model<CustomRpcConfigDocument>,
     private readonly accountsService: AccountsService,
     private readonly gatewayManager: CustomRpcGatewayManager,
   ) {}
+
+  onModuleInit(): void {
+    this.unsubscribeAccountChanges = this.accountsService.onAccountChanged((event) => {
+      // Stop any live Gateway session when the underlying account is removed or its token changes.
+      this.gatewayManager.stopSession(this.buildSessionKey(event.ownerUserId, event.accountId));
+    });
+  }
+
+  onModuleDestroy(): void {
+    this.unsubscribeAccountChanges?.();
+    this.unsubscribeAccountChanges = null;
+  }
 
   async getForOwner(ownerUserId: Types.ObjectId, accountId?: string): Promise<CustomRpcResponse> {
     const account = await this.accountsService.resolveAccountSummary(ownerUserId, accountId);
@@ -59,12 +79,12 @@ export class CustomRpcService {
     accountId?: string,
   ): Promise<CustomRpcResponse> {
     const config = this.parseConfig(rawInput);
-    const resolved = await this.accountsService.resolveDecryptedAccount(ownerUserId, accountId);
-    if (!resolved) {
+    const account = await this.accountsService.resolveAccountSummary(ownerUserId, accountId);
+    if (!account) {
       throw new NotFoundException('Connect a Discord account before configuring Custom RPC.');
     }
 
-    const connectedAccountId = new Types.ObjectId(resolved.account.id);
+    const connectedAccountId = new Types.ObjectId(account.id);
     const doc = await this.configModel
       .findOneAndUpdate(
         { ownerUserId, connectedAccountId },
@@ -92,19 +112,23 @@ export class CustomRpcService {
             enabled: false,
           },
         },
-        { upsert: true, new: true },
+        { upsert: true, returnDocument: 'after' },
       )
       .exec();
 
-    const sessionKey = this.buildSessionKey(ownerUserId, resolved.account.id);
-    const runtime = await this.gatewayManager.updatePresenceIfActive(
-      sessionKey,
-      resolved.token,
-      config,
-    );
+    const sessionKey = this.buildSessionKey(ownerUserId, account.id);
+    let runtime: CustomRpcRuntimeStatus;
+    if (this.gatewayManager.isSessionActive(sessionKey)) {
+      const resolved = await this.accountsService.resolveDecryptedAccount(ownerUserId, account.id);
+      runtime = resolved
+        ? await this.gatewayManager.updatePresenceIfActive(sessionKey, resolved.token, config)
+        : this.gatewayManager.stopSession(sessionKey);
+    } else {
+      runtime = this.gatewayManager.getStatus(sessionKey);
+    }
 
     return {
-      account: resolved.account,
+      account,
       config: this.toConfig(doc),
       enabled: doc.enabled,
       runtime,
@@ -133,7 +157,6 @@ export class CustomRpcService {
           { ownerUserId, connectedAccountId },
           {
             $set: {
-              enabled: true,
               applicationId: config.applicationId,
               type: config.type,
               appName: config.appName,
@@ -152,19 +175,15 @@ export class CustomRpcService {
               partyMax: config.partyMax,
               status: config.status,
             },
+            $setOnInsert: {
+              enabled: false,
+            },
           },
-          { upsert: true, new: true },
+          { upsert: true, returnDocument: 'after' },
         )
         .exec();
     } else {
-      doc = await this.configModel
-        .findOneAndUpdate(
-          { ownerUserId, connectedAccountId },
-          { $set: { enabled: true } },
-          { new: true },
-        )
-        .exec();
-
+      doc = await this.configModel.findOne({ ownerUserId, connectedAccountId }).exec();
       if (!doc) {
         throw new BadRequestException('Save a Custom RPC configuration before starting.');
       }
@@ -172,14 +191,25 @@ export class CustomRpcService {
     }
 
     const sessionKey = this.buildSessionKey(ownerUserId, resolved.account.id);
+    // Start the Gateway session before persisting enabled: true so failed starts don't drift DB state.
     const runtime = await this.gatewayManager.startSession(sessionKey, resolved.token, config);
+
+    const enabled = runtime.state === 'connecting' || runtime.state === 'connected';
+    const updatedDoc = await this.configModel
+      .findOneAndUpdate(
+        { ownerUserId, connectedAccountId },
+        { $set: { enabled } },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    const finalDoc = updatedDoc ?? doc;
 
     return {
       account: resolved.account,
-      config,
-      enabled: doc.enabled,
+      config: this.toConfig(finalDoc),
+      enabled,
       runtime,
-      updatedAt: doc.updatedAt ? doc.updatedAt.toISOString() : null,
+      updatedAt: finalDoc.updatedAt ? finalDoc.updatedAt.toISOString() : null,
     };
   }
 
@@ -198,7 +228,7 @@ export class CustomRpcService {
       .findOneAndUpdate(
         { ownerUserId, connectedAccountId },
         { $set: { enabled: false } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
 

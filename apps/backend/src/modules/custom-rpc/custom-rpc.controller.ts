@@ -18,6 +18,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -52,6 +53,7 @@ export class CustomRpcController {
     description: 'Optional connected account ID to query instead of the active account.',
   })
   @ApiOkResponse({ description: 'Custom RPC configuration and runtime status' })
+  @ApiBadRequestResponse({ description: 'Invalid connected account identifier' })
   @ApiNotFoundResponse({ description: 'Specified connected account was not found' })
   @ApiUnauthorizedResponse({ description: 'Invalid or expired session' })
   async getCustomRpc(
@@ -113,6 +115,7 @@ export class CustomRpcController {
     description: 'No saved Custom RPC configuration exists or payload is invalid',
   })
   @ApiNotFoundResponse({ description: 'Connected account was not found' })
+  @ApiServiceUnavailableResponse({ description: 'Max concurrent Gateway sessions reached' })
   @ApiUnauthorizedResponse({ description: 'Invalid or expired session' })
   async startCustomRpc(
     @Req() request: FastifyRequest,
@@ -142,6 +145,7 @@ export class CustomRpcController {
     description: 'Optional connected account ID to stop Custom RPC for.',
   })
   @ApiOkResponse({ description: 'Custom RPC stopped and Gateway session disconnected' })
+  @ApiBadRequestResponse({ description: 'Invalid connected account identifier' })
   @ApiNotFoundResponse({ description: 'Connected account was not found' })
   @ApiUnauthorizedResponse({ description: 'Invalid or expired session' })
   async stopCustomRpc(
@@ -169,6 +173,7 @@ export class CustomRpcController {
     description: 'Optional connected account ID to delete Custom RPC config for.',
   })
   @ApiOkResponse({ description: 'Custom RPC configuration deleted' })
+  @ApiBadRequestResponse({ description: 'Invalid connected account identifier' })
   @ApiNotFoundResponse({ description: 'Connected account was not found' })
   @ApiUnauthorizedResponse({ description: 'Invalid or expired session' })
   async deleteCustomRpc(

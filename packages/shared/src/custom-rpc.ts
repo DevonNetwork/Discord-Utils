@@ -276,8 +276,14 @@ export function buildDiscordGatewayActivity(
     activity.timestamps = timestamps;
   }
 
-  const largeImage = options.resolvedAssets?.imageBig ?? config.imageBig ?? undefined;
-  const smallImage = options.resolvedAssets?.imageSmall ?? config.imageSmall ?? undefined;
+  const largeImage =
+    options.resolvedAssets && 'imageBig' in options.resolvedAssets
+      ? (options.resolvedAssets.imageBig ?? undefined)
+      : (config.imageBig ?? undefined);
+  const smallImage =
+    options.resolvedAssets && 'imageSmall' in options.resolvedAssets
+      ? (options.resolvedAssets.imageSmall ?? undefined)
+      : (config.imageSmall ?? undefined);
 
   const assets: DiscordGatewayActivityAssets = {};
   if (largeImage) {
