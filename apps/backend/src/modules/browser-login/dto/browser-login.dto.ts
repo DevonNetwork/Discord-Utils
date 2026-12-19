@@ -38,11 +38,11 @@ export class StartBrowserLoginDto {
 
 export class BrowserLoginInputDto {
   @ApiProperty({
-    enum: ['click', 'move', 'down', 'up', 'wheel', 'type', 'key'],
+    enum: ['click', 'move', 'down', 'up', 'drag', 'wheel', 'type', 'key'],
     description: 'Interactive input event dispatched to the ephemeral Discord login viewport.',
   })
-  @IsIn(['click', 'move', 'down', 'up', 'wheel', 'type', 'key'])
-  type!: 'click' | 'move' | 'down' | 'up' | 'wheel' | 'type' | 'key';
+  @IsIn(['click', 'move', 'down', 'up', 'drag', 'wheel', 'type', 'key'])
+  type!: 'click' | 'move' | 'down' | 'up' | 'drag' | 'wheel' | 'type' | 'key';
 
   @ApiPropertyOptional({ minimum: 0, maximum: BROWSER_LOGIN_VIEWPORT_WIDTH })
   @IsOptional()
@@ -57,6 +57,34 @@ export class BrowserLoginInputDto {
   @Min(0)
   @Max(BROWSER_LOGIN_VIEWPORT_HEIGHT)
   y?: number;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: BROWSER_LOGIN_VIEWPORT_WIDTH })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(BROWSER_LOGIN_VIEWPORT_WIDTH)
+  fromX?: number;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: BROWSER_LOGIN_VIEWPORT_HEIGHT })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(BROWSER_LOGIN_VIEWPORT_HEIGHT)
+  fromY?: number;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: BROWSER_LOGIN_VIEWPORT_WIDTH })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(BROWSER_LOGIN_VIEWPORT_WIDTH)
+  toX?: number;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: BROWSER_LOGIN_VIEWPORT_HEIGHT })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(BROWSER_LOGIN_VIEWPORT_HEIGHT)
+  toY?: number;
 
   @ApiPropertyOptional({ enum: ['left', 'right', 'middle'] })
   @IsOptional()

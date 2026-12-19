@@ -42,7 +42,7 @@ const DEFAULT_IDLE_ABORT_MS = 45_000;
 const DEFAULT_SESSION_TTL_MS = 180_000;
 const LOGIN_NAVIGATION_TIMEOUT_MS = 20_000;
 const POST_SUBMIT_SETTLE_TIMEOUT_MS = 5_500;
-const POST_INPUT_SETTLE_DELAY_MS = 160;
+const POST_INPUT_SETTLE_DELAY_MS = 220;
 const TERMINAL_RETENTION_MS = 30_000;
 const REAPER_INTERVAL_MS = 5_000;
 
@@ -69,6 +69,7 @@ interface InternalBrowserLoginSession {
   cancelledByUser: boolean;
   tokenSaveStarted: boolean;
   inFlightFrameCapture: Promise<string | null> | null;
+  activeInputCount: number;
   inputChain: Promise<void>;
   notifySubmitOutcome: (() => void) | null;
 }
@@ -171,6 +172,7 @@ export class BrowserLoginService implements OnModuleDestroy {
       cancelledByUser: false,
       tokenSaveStarted: false,
       inFlightFrameCapture: null,
+      activeInputCount: 0,
       inputChain: Promise.resolve(),
       notifySubmitOutcome: null,
     };
@@ -294,7 +296,7 @@ export class BrowserLoginService implements OnModuleDestroy {
           session.challengeKind = detected;
         }
       }
-      if (options.includeFrame) {
+      if (options.includeFrame && session.activeInputCount === 0) {
         await this.refreshFrame(session);
       }
     }
@@ -322,18 +324,27 @@ export class BrowserLoginService implements OnModuleDestroy {
     }
 
     const action: BrowserLoginInputAction = parsed.data;
+    const isTransientPointerStep = action.type === 'move' || action.type === 'down';
+    session.activeInputCount += 1;
+
     const execute = async () => {
-      if (session.status !== 'challenge' || !session.pageHandle) {
-        return;
-      }
-      await session.pageHandle.dispatchInput(action);
-      await delay(POST_INPUT_SETTLE_DELAY_MS);
-      if (session.status === 'challenge' && session.pageHandle) {
-        const detected = await session.pageHandle.inspectChallengeKind();
-        if (detected) {
-          session.challengeKind = detected;
+      try {
+        if (session.status !== 'challenge' || !session.pageHandle) {
+          return;
         }
-        await this.refreshFrame(session);
+        await session.pageHandle.dispatchInput(action);
+        if (!isTransientPointerStep) {
+          await delay(POST_INPUT_SETTLE_DELAY_MS);
+          if (session.status === 'challenge' && session.pageHandle) {
+            const detected = await session.pageHandle.inspectChallengeKind();
+            if (detected) {
+              session.challengeKind = detected;
+            }
+            await this.refreshFrame(session);
+          }
+        }
+      } finally {
+        session.activeInputCount = Math.max(0, session.activeInputCount - 1);
       }
     };
 

@@ -8,7 +8,7 @@ import {
   type BrowserLoginViewport,
   type DiscordAccountProfile,
 } from '@discord-utils/shared';
-import type { Browser, BrowserContext, Page, Request, Response } from 'playwright';
+import type { Browser, BrowserContext, CDPSession, Page, Request, Response } from 'playwright';
 import { isDevLogMode } from '../../common/logging/log-utils';
 import type { AppEnv } from '../../config/env.validation';
 
@@ -236,6 +236,7 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
 
     let context: BrowserContext;
     let page: Page;
+    let cdpSession: CDPSession | null = null;
     try {
       context = await browser.newContext({
         viewport: {
@@ -245,9 +246,9 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
         deviceScaleFactor: 1,
         locale: options.locale ?? 'en-US',
         colorScheme: 'dark',
-        reducedMotion: 'reduce',
       });
       page = await context.newPage();
+      cdpSession = await context.newCDPSession(page).catch(() => null);
     } catch (error: unknown) {
       this.scheduleIdleShutdownIfEmpty();
       const detail = error instanceof Error ? error.message : String(error);
@@ -360,7 +361,13 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
 
         switch (action.type) {
           case 'click':
-            await page.mouse.click(action.x, action.y, {
+            await page.mouse.move(action.x, action.y, { steps: 3 });
+            await page.mouse.down({
+              button: action.button ?? 'left',
+              clickCount: action.clickCount ?? 1,
+            });
+            await sleepMs(45);
+            await page.mouse.up({
               button: action.button ?? 'left',
               clickCount: action.clickCount ?? 1,
             });
@@ -374,6 +381,14 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
             break;
           case 'up':
             await page.mouse.move(action.x, action.y);
+            await page.mouse.up({ button: action.button ?? 'left' });
+            break;
+          case 'drag':
+            await page.mouse.move(action.fromX, action.fromY, { steps: 2 });
+            await page.mouse.down({ button: action.button ?? 'left' });
+            await sleepMs(35);
+            await page.mouse.move(action.toX, action.toY, { steps: 12 });
+            await sleepMs(35);
             await page.mouse.up({ button: action.button ?? 'left' });
             break;
           case 'wheel':
@@ -392,6 +407,20 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
       captureFrame: async () => {
         if (closed || page.isClosed()) {
           return null;
+        }
+        if (cdpSession) {
+          try {
+            const result = await cdpSession.send('Page.captureScreenshot', {
+              format: 'jpeg',
+              quality: JPEG_QUALITY,
+              fromSurface: true,
+            });
+            if (typeof result.data === 'string' && result.data.length > 0) {
+              return `data:image/jpeg;base64,${result.data}`;
+            }
+          } catch {
+            // Fall back to Playwright screenshot if CDP session detached.
+          }
         }
         try {
           const buffer = await page.screenshot({
@@ -479,6 +508,10 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
         }
         closed = true;
         this.releaseContextSlot();
+        if (cdpSession) {
+          await cdpSession.detach().catch(() => {});
+          cdpSession = null;
+        }
         await context.close().catch(() => {});
       },
     };
@@ -561,4 +594,11 @@ export class PlaywrightBrowserLoginDriver implements BrowserLoginDriver, OnModul
     }, IDLE_BROWSER_CLOSE_MS);
     this.idleShutdownTimer.unref();
   }
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    timer.unref();
+  });
 }

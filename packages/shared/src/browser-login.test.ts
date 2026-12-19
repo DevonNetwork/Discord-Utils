@@ -60,6 +60,16 @@ describe('browser-login shared schemas', () => {
 
     expect(
       BrowserLoginInputActionSchema.safeParse({
+        type: 'drag',
+        fromX: 80,
+        fromY: 300,
+        toX: 320,
+        toY: 305,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      BrowserLoginInputActionSchema.safeParse({
         type: 'key',
         key: 'Enter',
       }).success,

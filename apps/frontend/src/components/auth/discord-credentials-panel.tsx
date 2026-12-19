@@ -36,7 +36,7 @@ import {
 
 const CHALLENGE_POLL_INTERVAL_MS = 650;
 const COMPLETION_CLOSE_DELAY_MS = 450;
-const DRAG_THRESHOLD_PX = 6;
+const DRAG_THRESHOLD_PX = 10;
 
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -75,6 +75,7 @@ export function DiscordCredentialsPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [session, setSession] = useState<BrowserLoginSessionResponse | null>(null);
   const [sendingInput, setSendingInput] = useState(false);
+  const [inputError, setInputError] = useState<string | null>(null);
   const [quickCodeInput, setQuickCodeInput] = useState('');
   const [clickPulse, setClickPulse] = useState<ClickPulse | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -90,12 +91,16 @@ export function DiscordCredentialsPanel({
   const completedRef = useRef(false);
   const completionTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
+  const pendingInputCountRef = useRef(0);
+  const inputQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const updateSeqRef = useRef(0);
   const pointerDownRef = useRef<{
+    pointerId: number;
     clientX: number;
     clientY: number;
     viewportX: number;
     viewportY: number;
-    dragStarted: boolean;
+    isDrag: boolean;
   } | null>(null);
 
   const onConnectedRef = useRef(onConnected);
@@ -155,21 +160,35 @@ export function DiscordCredentialsPanel({
     };
   }, [cancelActiveBackendSession]);
 
-  const applySessionUpdate = useCallback((next: BrowserLoginSessionResponse) => {
-    activeSessionIdRef.current = next.sessionId;
-    activeTerminalRef.current = isTerminalBrowserLoginStatus(next.status);
-    setSession(next);
-    setNowMs(Date.now());
+  const applySessionUpdate = useCallback(
+    (next: BrowserLoginSessionResponse, expectedMinSeq?: number) => {
+      if (expectedMinSeq !== undefined && expectedMinSeq < updateSeqRef.current) {
+        return;
+      }
+      updateSeqRef.current += 1;
+      activeSessionIdRef.current = next.sessionId;
+      activeTerminalRef.current = isTerminalBrowserLoginStatus(next.status);
+      setSession((current) => ({
+        ...next,
+        // Preserve the last frame during challenge polls if a transient capture returns null.
+        frameDataUrl:
+          next.status === 'challenge'
+            ? (next.frameDataUrl ?? current?.frameDataUrl ?? null)
+            : next.frameDataUrl,
+      }));
+      setNowMs(Date.now());
 
-    if (next.status === 'completed' && next.accountResult && !completedRef.current) {
-      completedRef.current = true;
-      setPasswordInput('');
-      const accountResult = next.accountResult;
-      completionTimerRef.current = window.setTimeout(() => {
-        onConnectedRef.current(accountResult);
-      }, COMPLETION_CLOSE_DELAY_MS);
-    }
-  }, []);
+      if (next.status === 'completed' && next.accountResult && !completedRef.current) {
+        completedRef.current = true;
+        setPasswordInput('');
+        const accountResult = next.accountResult;
+        completionTimerRef.current = window.setTimeout(() => {
+          onConnectedRef.current(accountResult);
+        }, COMPLETION_CLOSE_DELAY_MS);
+      }
+    },
+    [],
+  );
 
   const activeSessionId = session?.sessionId ?? null;
   const activeSessionStatus = session?.status ?? null;
@@ -200,6 +219,12 @@ export function DiscordCredentialsPanel({
     };
 
     const pollOnce = async () => {
+      if (pendingInputCountRef.current > 0) {
+        scheduleNext();
+        return;
+      }
+
+      const seqBeforePoll = updateSeqRef.current;
       try {
         const next = await fetchAccountBrowserLoginSession(sessionId, {
           includeFrame,
@@ -208,7 +233,10 @@ export function DiscordCredentialsPanel({
         if (stopped || controller.signal.aborted) {
           return;
         }
-        applySessionUpdate(next);
+        // Skip overwriting if a click/input update arrived while this poll was in flight.
+        if (pendingInputCountRef.current === 0) {
+          applySessionUpdate(next, seqBeforePoll);
+        }
         if (!isTerminalBrowserLoginStatus(next.status)) {
           scheduleNext();
         }
@@ -333,30 +361,52 @@ export function DiscordCredentialsPanel({
     setSubmitting(false);
     setSession(null);
     setFormError(null);
+    setInputError(null);
     setQuickCodeInput('');
     setPasswordInput('');
   }
 
   const dispatchViewportAction = useCallback(
-    async (action: BrowserLoginInputAction) => {
+    (action: BrowserLoginInputAction): Promise<void> => {
       const currentSessionId = activeSessionIdRef.current;
       if (!currentSessionId || activeTerminalRef.current) {
-        return;
+        return Promise.resolve();
       }
 
+      pendingInputCountRef.current += 1;
       setSendingInput(true);
-      try {
-        const next = await sendAccountBrowserLoginInput(currentSessionId, action);
-        if (activeSessionIdRef.current === currentSessionId) {
-          applySessionUpdate(next);
+      setInputError(null);
+
+      const run = async () => {
+        try {
+          if (activeSessionIdRef.current !== currentSessionId || activeTerminalRef.current) {
+            return;
+          }
+          const next = await sendAccountBrowserLoginInput(currentSessionId, action);
+          if (activeSessionIdRef.current === currentSessionId) {
+            applySessionUpdate(next);
+          }
+        } catch (caught: unknown) {
+          if (activeSessionIdRef.current === currentSessionId) {
+            const message =
+              caught instanceof ApiClientError
+                ? caught.message
+                : t('credentialsPanel.lostConnectionError');
+            setInputError(message);
+          }
+        } finally {
+          pendingInputCountRef.current = Math.max(0, pendingInputCountRef.current - 1);
+          if (pendingInputCountRef.current === 0) {
+            setSendingInput(false);
+          }
         }
-      } catch {
-        // Background poll handles session expiration or transient transport issues.
-      } finally {
-        setSendingInput(false);
-      }
+      };
+
+      const nextPromise = inputQueueRef.current.then(run, run);
+      inputQueueRef.current = nextPromise.catch(() => {});
+      return nextPromise;
     },
-    [applySessionUpdate],
+    [applySessionUpdate, t],
   );
 
   function showPulseAt(clientX: number, clientY: number): void {
@@ -379,7 +429,16 @@ export function DiscordCredentialsPanel({
     if (!session || session.status !== 'challenge' || event.button !== 0) {
       return;
     }
+    event.preventDefault();
     viewportRef.current?.focus();
+    if (typeof event.currentTarget.setPointerCapture === 'function') {
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore if pointer capture is unsupported for synthetic events.
+      }
+    }
+
     const rect = viewportRef.current?.getBoundingClientRect();
     if (!rect) {
       return;
@@ -390,57 +449,51 @@ export function DiscordCredentialsPanel({
     }
 
     pointerDownRef.current = {
+      pointerId: event.pointerId,
       clientX: event.clientX,
       clientY: event.clientY,
       viewportX: mapped.x,
       viewportY: mapped.y,
-      dragStarted: false,
+      isDrag: false,
     };
   }
 
   function handleViewportPointerMove(event: ReactPointerEvent<HTMLDivElement>): void {
     const downState = pointerDownRef.current;
-    if (!downState || !session || session.status !== 'challenge') {
+    if (!downState || downState.pointerId !== event.pointerId) {
       return;
     }
 
-    const distance = Math.hypot(
-      event.clientX - downState.clientX,
-      event.clientY - downState.clientY,
-    );
-    if (!downState.dragStarted && distance < DRAG_THRESHOLD_PX) {
-      return;
+    if (!downState.isDrag) {
+      const distance = Math.hypot(
+        event.clientX - downState.clientX,
+        event.clientY - downState.clientY,
+      );
+      if (distance >= DRAG_THRESHOLD_PX) {
+        downState.isDrag = true;
+      }
     }
-
-    const rect = viewportRef.current?.getBoundingClientRect();
-    if (!rect) {
-      return;
-    }
-    const mapped = mapClientPointToViewport(event.clientX, event.clientY, rect, session.viewport);
-    if (!mapped) {
-      return;
-    }
-
-    if (!downState.dragStarted) {
-      downState.dragStarted = true;
-      void dispatchViewportAction({
-        type: 'down',
-        x: downState.viewportX,
-        y: downState.viewportY,
-        button: 'left',
-      });
-    }
-    void dispatchViewportAction({
-      type: 'move',
-      x: mapped.x,
-      y: mapped.y,
-    });
   }
 
   function handleViewportPointerUp(event: ReactPointerEvent<HTMLDivElement>): void {
     const downState = pointerDownRef.current;
+    if (!downState || downState.pointerId !== event.pointerId) {
+      return;
+    }
     pointerDownRef.current = null;
-    if (!downState || !session || session.status !== 'challenge') {
+
+    if (
+      typeof event.currentTarget.hasPointerCapture === 'function' &&
+      event.currentTarget.hasPointerCapture(event.pointerId)
+    ) {
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore release errors on detached pointers.
+      }
+    }
+
+    if (!session || session.status !== 'challenge') {
       return;
     }
 
@@ -455,11 +508,13 @@ export function DiscordCredentialsPanel({
 
     showPulseAt(event.clientX, event.clientY);
 
-    if (downState.dragStarted) {
+    if (downState.isDrag) {
       void dispatchViewportAction({
-        type: 'up',
-        x: mapped.x,
-        y: mapped.y,
+        type: 'drag',
+        fromX: downState.viewportX,
+        fromY: downState.viewportY,
+        toX: mapped.x,
+        toY: mapped.y,
         button: 'left',
       });
       return;
@@ -620,54 +675,63 @@ export function DiscordCredentialsPanel({
             </div>
           </div>
 
-          <div
-            ref={viewportRef}
-            tabIndex={0}
-            role="application"
-            aria-label={t('credentialsPanel.viewportAria')}
-            onPointerDown={handleViewportPointerDown}
-            onPointerMove={handleViewportPointerMove}
-            onPointerUp={handleViewportPointerUp}
-            onPointerCancel={() => {
-              pointerDownRef.current = null;
-            }}
-            onWheel={handleViewportWheel}
-            onKeyDown={handleViewportKeyDown}
-            className="relative mx-auto w-full max-w-[520px] cursor-pointer overflow-hidden rounded-xl bg-[#111218] outline-none select-none focus-visible:ring-1 focus-visible:ring-[#b39aff]"
-            style={{
-              aspectRatio: `${session.viewport.width} / ${session.viewport.height}`,
-              maxHeight: 'min(58vh, 560px)',
-            }}
-          >
-            {session.frameDataUrl ? (
-              <Image
-                src={session.frameDataUrl}
-                alt={t('credentialsPanel.viewportAlt')}
-                width={session.viewport.width}
-                height={session.viewport.height}
-                unoptimized
-                draggable={false}
-                className="h-full w-full object-contain"
-              />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 text-[#80848e]">
-                <Loader2 className="h-6 w-6 animate-spin text-[#949cf7]" aria-hidden="true" />
-                <span className="text-[12px]">{t('credentialsPanel.loadingView')}</span>
-              </div>
-            )}
+          <div className="flex justify-center">
+            <div
+              ref={viewportRef}
+              tabIndex={0}
+              role="application"
+              aria-label={t('credentialsPanel.viewportAria')}
+              onPointerDown={handleViewportPointerDown}
+              onPointerMove={handleViewportPointerMove}
+              onPointerUp={handleViewportPointerUp}
+              onPointerCancel={() => {
+                pointerDownRef.current = null;
+              }}
+              onWheel={handleViewportWheel}
+              onKeyDown={handleViewportKeyDown}
+              className="relative cursor-pointer overflow-hidden rounded-xl bg-[#111218] outline-none select-none focus-visible:ring-1 focus-visible:ring-[#b39aff]"
+              style={{
+                aspectRatio: `${session.viewport.width} / ${session.viewport.height}`,
+                width: `min(100%, calc(min(62vh, 580px) * ${session.viewport.width} / ${session.viewport.height}))`,
+                touchAction: 'none',
+              }}
+            >
+              {session.frameDataUrl ? (
+                <Image
+                  src={session.frameDataUrl}
+                  alt={t('credentialsPanel.viewportAlt')}
+                  width={session.viewport.width}
+                  height={session.viewport.height}
+                  unoptimized
+                  draggable={false}
+                  className="pointer-events-none block h-full w-full"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 text-[#80848e]">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#949cf7]" aria-hidden="true" />
+                  <span className="text-[12px]">{t('credentialsPanel.loadingView')}</span>
+                </div>
+              )}
 
-            {clickPulse ? (
-              <span
-                key={clickPulse.id}
-                aria-hidden="true"
-                style={{
-                  left: `${clickPulse.xPercent}%`,
-                  top: `${clickPulse.yPercent}%`,
-                }}
-                className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#5865f2]/45 ring-2 ring-[#949cf7]"
-              />
-            ) : null}
+              {clickPulse ? (
+                <span
+                  key={clickPulse.id}
+                  aria-hidden="true"
+                  style={{
+                    left: `${clickPulse.xPercent}%`,
+                    top: `${clickPulse.yPercent}%`,
+                  }}
+                  className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#5865f2]/45 ring-2 ring-[#949cf7]"
+                />
+              ) : null}
+            </div>
           </div>
+
+          {inputError ? (
+            <p role="alert" className="text-center text-[12px] leading-snug text-[#fa777c]">
+              {inputError}
+            </p>
+          ) : null}
 
           {session.challengeKind === 'mfa' ? (
             <form

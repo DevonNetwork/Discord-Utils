@@ -100,6 +100,14 @@ export const BrowserLoginInputActionSchema = z.discriminatedUnion('type', [
     button: MouseButtonSchema.optional(),
   }),
   z.object({
+    type: z.literal('drag'),
+    fromX: CoordXSchema,
+    fromY: CoordYSchema,
+    toX: CoordXSchema,
+    toY: CoordYSchema,
+    button: MouseButtonSchema.optional(),
+  }),
+  z.object({
     type: z.literal('wheel'),
     x: CoordXSchema,
     y: CoordYSchema,

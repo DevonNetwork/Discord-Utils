@@ -17,6 +17,25 @@ describe('browser-login-input helpers', () => {
       expect(point).toEqual({ x: 320, y: 500 });
     });
 
+    it('accounts for horizontal object-contain letterboxing when container is wider than viewport aspect', () => {
+      // Container is 520x560; a 520x680 image contained inside renders at 428.235x560 centered with ~45.88px sidebars.
+      const rightEdgeClick = mapClientPointToViewport(
+        45.88 + 428.24,
+        280,
+        { left: 0, top: 0, width: 520, height: 560 },
+        { width: 520, height: 680 },
+      );
+      expect(rightEdgeClick).toEqual({ x: 520, y: 340 });
+
+      const leftEdgeClick = mapClientPointToViewport(
+        45.88,
+        280,
+        { left: 0, top: 0, width: 520, height: 560 },
+        { width: 520, height: 680 },
+      );
+      expect(leftEdgeClick).toEqual({ x: 0, y: 340 });
+    });
+
     it('clamps out-of-bounds coordinates safely within viewport edges', () => {
       const topLeft = mapClientPointToViewport(
         0,
