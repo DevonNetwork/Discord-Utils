@@ -5,7 +5,7 @@ import {
   type QuestExecutionMode,
 } from '@discord-utils/shared';
 import { addConnectedAccount, type AddConnectedAccountOptions } from '@/lib/api-client';
-import { DiscordLocalError, verifyTokenLocally } from '@/lib/discord-local-client';
+import { verifyTokenLocally } from '@/lib/discord-local-client';
 import { setCachedLocalToken } from '@/lib/local-token-store';
 
 export interface ConnectAccountTokenDeps {
@@ -22,10 +22,6 @@ const DEFAULT_DEPS: ConnectAccountTokenDeps = {
   saveAccount: addConnectedAccount,
   cacheLocalToken: setCachedLocalToken,
 };
-
-function isBrowserNetworkUnreachableError(caught: unknown): boolean {
-  return caught instanceof DiscordLocalError && (caught.status === 0 || caught.status === 504);
-}
 
 function findMatchingKnownProfile(
   token: string,
@@ -53,10 +49,9 @@ function findMatchingKnownProfile(
  * profile is reused directly so no eager `GET /users/@me` probe is sent to
  * Discord on paste.
  *
- * Only falls back to backend verification if Server Mode is explicitly active
- * and the browser cannot reach Discord over the network (status 0 / 504);
- * explicit Discord rejections (401/403/429/etc.) are never retried from the
- * server IP.
+ * Browser verification errors (including network errors and timeouts) are
+ * always surfaced to the user rather than falling back to backend verification
+ * from the server IP.
  */
 export async function connectAccountWithBrowserVerification(
   token: string,
@@ -69,22 +64,9 @@ export async function connectAccountWithBrowserVerification(
 ): Promise<AddConnectedAccountResponse> {
   const deps: ConnectAccountTokenDeps = { ...DEFAULT_DEPS, ...options.deps };
 
-  let verifiedProfile: DiscordAccountProfile | undefined = findMatchingKnownProfile(
-    token,
-    options.knownProfiles,
-  );
-
-  if (!verifiedProfile) {
-    try {
-      verifiedProfile = await deps.verifyLocally(token, options.signal);
-    } catch (caught: unknown) {
-      if (mode === 'server' && isBrowserNetworkUnreachableError(caught)) {
-        verifiedProfile = undefined;
-      } else {
-        throw caught;
-      }
-    }
-  }
+  const verifiedProfile =
+    findMatchingKnownProfile(token, options.knownProfiles) ??
+    (await deps.verifyLocally(token, options.signal));
 
   const response = await deps.saveAccount(token, {
     signal: options.signal,
