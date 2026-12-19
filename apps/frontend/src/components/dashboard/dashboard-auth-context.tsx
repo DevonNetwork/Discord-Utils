@@ -18,6 +18,7 @@ import type {
   AuthSessionSummary,
   AuthUser,
   ConnectedAccount,
+  DiscordAccountProfile,
 } from '@discord-utils/shared';
 import { useT } from 'next-i18next/client';
 import { useAppLanguage } from '@/components/i18n/localized-link';
@@ -307,11 +308,58 @@ export function DashboardAuthProvider({
     setAddAccountModalOpen(false);
   }, []);
 
+  const knownProfilesRef = useRef<readonly DiscordAccountProfile[]>([]);
+
+  const syncedConnectedAccounts = useMemo<readonly ConnectedAccount[]>(
+    () =>
+      connectedAccounts.map((account) =>
+        account.discordId === data.user.discordId
+          ? {
+              ...account,
+              username: data.user.username,
+              globalName: data.user.globalName,
+              displayName: data.user.displayName,
+              avatar: data.user.avatar,
+              avatarUrl: data.user.avatarUrl,
+              banner: data.user.banner,
+              accentColor: data.user.accentColor,
+            }
+          : account,
+      ),
+    [connectedAccounts, data.user],
+  );
+
+  useEffect(() => {
+    const profiles: DiscordAccountProfile[] = [
+      {
+        id: data.user.discordId,
+        username: data.user.username,
+        global_name: data.user.globalName,
+        avatar: data.user.avatar,
+        banner: data.user.banner,
+        accent_color: data.user.accentColor,
+      },
+      ...syncedConnectedAccounts
+        .filter((account) => account.discordId !== data.user.discordId)
+        .map((account) => ({
+          id: account.discordId,
+          username: account.username,
+          global_name: account.globalName,
+          avatar: account.avatar,
+          banner: account.banner,
+          accent_color: account.accentColor,
+        })),
+    ];
+    knownProfilesRef.current = profiles;
+  }, [data.user, syncedConnectedAccounts]);
+
   const addAccountByToken = useCallback(async (token: string): Promise<ConnectedAccount> => {
     setIsMutatingAccount(true);
     try {
       const mode = getClientExecutionModeSnapshot();
-      const response = await connectAccountWithBrowserVerification(token, mode);
+      const response = await connectAccountWithBrowserVerification(token, mode, {
+        knownProfiles: knownProfilesRef.current,
+      });
 
       setConnectedAccounts(response.accounts);
       setActiveAccountId(response.activeAccountId);
@@ -363,25 +411,6 @@ export function DashboardAuthProvider({
       setIsMutatingAccount(false);
     }
   }, []);
-
-  const syncedConnectedAccounts = useMemo<readonly ConnectedAccount[]>(
-    () =>
-      connectedAccounts.map((account) =>
-        account.discordId === data.user.discordId
-          ? {
-              ...account,
-              username: data.user.username,
-              globalName: data.user.globalName,
-              displayName: data.user.displayName,
-              avatar: data.user.avatar,
-              avatarUrl: data.user.avatarUrl,
-              banner: data.user.banner,
-              accentColor: data.user.accentColor,
-            }
-          : account,
-      ),
-    [connectedAccounts, data.user],
-  );
 
   const activeConnectedAccount = useMemo<ConnectedAccount | null>(() => {
     if (syncedConnectedAccounts.length === 0 || !activeAccountId) {
