@@ -1,3 +1,7 @@
+import {
+  decodeDiscordBrowserClientContext,
+  DISCORD_BROWSER_CONTEXT_HEADER,
+} from '@discord-utils/shared';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   addConnectedAccount,
@@ -206,10 +210,18 @@ describe('completeQuest', () => {
         global_name: 'Local User',
       },
     });
-    const addBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body ?? '{}')) as {
+    const addInit = fetchMock.mock.calls[1]?.[1];
+    const addBody = JSON.parse(String(addInit?.body ?? '{}')) as {
       verifiedProfile?: { username?: string };
     };
     expect(addBody.verifiedProfile?.username).toBe('local_user');
+    const browserContextHeader = (addInit?.headers as Record<string, string> | undefined)?.[
+      DISCORD_BROWSER_CONTEXT_HEADER
+    ];
+    const decodedBrowserContext = decodeDiscordBrowserClientContext(browserContextHeader);
+    expect(decodedBrowserContext).not.toBeNull();
+    expect(decodedBrowserContext?.browser).toBeTruthy();
+    expect(decodedBrowserContext?.userAgent).toBeTruthy();
 
     const proxy = await completeAchievementProxy(QUEST_ID, {
       applicationId: '545364944258990091',

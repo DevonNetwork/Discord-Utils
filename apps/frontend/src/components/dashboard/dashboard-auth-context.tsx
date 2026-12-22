@@ -313,6 +313,8 @@ export function DashboardAuthProvider({
       const mode = getClientExecutionModeSnapshot();
       const response = await connectAccountWithBrowserVerification(token, mode);
 
+      clearCachedDiscordBadgesForAccount(response.account.id);
+      clearCachedLiveQuests(response.account.id);
       setConnectedAccounts(response.accounts);
       setActiveAccountId(response.activeAccountId);
       return response.account;
@@ -322,6 +324,8 @@ export function DashboardAuthProvider({
   }, []);
 
   const applyConnectedAccountResult = useCallback((result: AddConnectedAccountResponse) => {
+    clearCachedDiscordBadgesForAccount(result.account.id);
+    clearCachedLiveQuests(result.account.id);
     setConnectedAccounts(result.accounts);
     setActiveAccountId(result.activeAccountId);
   }, []);

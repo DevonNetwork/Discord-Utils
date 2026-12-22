@@ -42,6 +42,14 @@ export class ConnectedAccount {
   @Prop({ type: String, required: true })
   encryptedToken!: string;
 
+  /**
+   * Base64-encoded browser client context used to mint this token. When present,
+   * backend Discord calls use the matching browser web fingerprint instead of a
+   * desktop fingerprint so Discord does not revoke a browser-minted token.
+   */
+  @Prop({ type: String, default: null })
+  browserContext!: string | null;
+
   @Prop({ type: Boolean, default: true, index: true })
   isActive!: boolean;
 

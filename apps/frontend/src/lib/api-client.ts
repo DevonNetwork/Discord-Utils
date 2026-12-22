@@ -7,6 +7,8 @@ import {
   CompleteAchievementProxyResponseSchema,
   CustomRpcResponseSchema,
   ConnectedAccountsListResponseSchema,
+  DISCORD_BROWSER_CONTEXT_HEADER,
+  encodeDiscordBrowserClientContext,
   HealthResponseSchema,
   LiveQuestsResponseSchema,
   LocalAccountTokenResponseSchema,
@@ -52,6 +54,7 @@ import {
   type UserBadgesResponse,
   type UserLookupResponse,
 } from '@discord-utils/shared';
+import { getLocalBrowserClientContext } from '@/lib/discord-local-client';
 
 const DEFAULT_API_URL = 'http://localhost:4000/api/v1';
 
@@ -347,11 +350,23 @@ export async function addConnectedAccount(
     body.verifiedProfile = options.verifiedProfile;
   }
 
+  const browserContext = getLocalBrowserClientContext(token);
+  const browserContextHeader = encodeDiscordBrowserClientContext({
+    browser: browserContext.browser,
+    browserVersion: browserContext.browserVersion,
+    userAgent: browserContext.userAgent,
+    os: browserContext.os,
+    osVersion: browserContext.osVersion,
+    locale: browserContext.locale,
+    timezone: browserContext.timezone,
+  });
+
   const response = await fetch(`${getApiBaseUrl()}/accounts`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      [DISCORD_BROWSER_CONTEXT_HEADER]: browserContextHeader,
     },
     credentials: 'include',
     cache: 'no-store',

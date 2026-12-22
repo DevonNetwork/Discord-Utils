@@ -1,12 +1,34 @@
-import { DiscordQuestRewardType, type DiscordQuest } from '@discord-utils/shared';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  DiscordQuestRewardType,
+  type ConnectedAccountSummary,
+  type DiscordQuest,
+} from '@discord-utils/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api-client';
 import { DiscordLocalError } from '@/lib/discord-local-client';
-import { completeQuestLocally, type LocalQuestRunnerDeps } from '@/lib/local-quest-runner';
+import {
+  completeQuestLocally,
+  fetchQuestsForMode,
+  type LocalQuestRunnerDeps,
+} from '@/lib/local-quest-runner';
+import {
+  clearAllCachedLocalTokens,
+  getCachedLocalToken,
+  setCachedLocalToken,
+} from '@/lib/local-token-store';
 
 const QUEST_ID = '1553154139435835392';
 const APP_ID = '545364944258990091';
 const TOKEN = 'local.discord.token.value.1234567890';
+const SAMPLE_ACCOUNT: ConnectedAccountSummary = {
+  id: 'acc-1',
+  discordId: '175928847299117063',
+  username: 'devon',
+  globalName: 'Devon',
+  displayName: 'Devon',
+  avatar: null,
+  avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+};
 
 function makeQuest(
   tasks: Record<string, { type: string; target: number; applications?: Array<{ id: string }> }>,
@@ -73,6 +95,12 @@ function makeDeps(overrides: Partial<LocalQuestRunnerDeps> = {}): LocalQuestRunn
       locale: 'en-US',
       timezone: 'Europe/Istanbul',
       clientSessionId: '11111111-2222-4333-8444-555555555555',
+      clientBuildNumber: 698_700,
+      browser: 'Chrome',
+      browserVersion: '152.0.7977.167',
+      userAgent: 'Mozilla/5.0 Chrome/152.0.7977.167 Safari/537.36',
+      os: 'Windows',
+      osVersion: '10',
     }),
     requestApplicationAuthCode: vi.fn().mockResolvedValue('Code123'),
     requestProxyTicket: vi.fn().mockResolvedValue('ticket-123'),
@@ -89,6 +117,11 @@ function makeDeps(overrides: Partial<LocalQuestRunnerDeps> = {}): LocalQuestRunn
 }
 
 describe('local-quest-runner', () => {
+  afterEach(() => {
+    clearAllCachedLocalTokens();
+    vi.unstubAllGlobals();
+  });
+
   it('enrolls and completes a watch video quest locally while emitting live status updates', async () => {
     const quest = makeQuest({ WATCH_VIDEO: { type: 'WATCH_VIDEO', target: 12 } });
     const deps = makeDeps({
@@ -209,6 +242,12 @@ describe('local-quest-runner', () => {
         locale: 'en-US',
         timezone: 'Europe/Istanbul',
         clientSessionId: '11111111-2222-4333-8444-555555555555',
+        clientBuildNumber: 698_700,
+        browser: 'Chrome',
+        browserVersion: '152.0.7977.167',
+        browserUserAgent: 'Mozilla/5.0 Chrome/152.0.7977.167 Safari/537.36',
+        os: 'Windows',
+        osVersion: '10',
         terminal: false,
       },
       undefined,
@@ -223,6 +262,12 @@ describe('local-quest-runner', () => {
         locale: 'en-US',
         timezone: 'Europe/Istanbul',
         clientSessionId: '11111111-2222-4333-8444-555555555555',
+        clientBuildNumber: 698_700,
+        browser: 'Chrome',
+        browserVersion: '152.0.7977.167',
+        browserUserAgent: 'Mozilla/5.0 Chrome/152.0.7977.167 Safari/537.36',
+        os: 'Windows',
+        osVersion: '10',
         terminal: true,
       },
       undefined,
@@ -366,5 +411,57 @@ describe('local-quest-runner', () => {
       'This quest has expired on Discord (status 404).',
     );
     expect(deps.enrollQuest).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the cached token when /quests/@me returns 401 but /users/@me still succeeds', async () => {
+    setCachedLocalToken(SAMPLE_ACCOUNT, TOKEN);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          id: '175928847299117063',
+          username: 'devon',
+          global_name: 'Devon',
+          discriminator: '0',
+          avatar: 'abc',
+          banner: null,
+          accent_color: 0x5865f2,
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await fetchQuestsForMode(SAMPLE_ACCOUNT, 'local').catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(DiscordLocalError);
+    expect((error as DiscordLocalError).isAuthError).toBe(false);
+    expect((error as DiscordLocalError).isTokenRejected).toBe(true);
+    expect((error as DiscordLocalError).message).toContain('token is still valid');
+    expect(getCachedLocalToken(SAMPLE_ACCOUNT.id)?.token).toBe(TOKEN);
+  });
+
+  it('clears the cached token only when /quests/@me and /users/@me both return 401', async () => {
+    setCachedLocalToken(SAMPLE_ACCOUNT, TOKEN);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await fetchQuestsForMode(SAMPLE_ACCOUNT, 'local').catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(DiscordLocalError);
+    expect((error as DiscordLocalError).isAuthError).toBe(true);
+    expect(getCachedLocalToken(SAMPLE_ACCOUNT.id)).toBeNull();
   });
 });

@@ -33,6 +33,7 @@ import {
   sendQuestHeartbeatProxy,
 } from '@/lib/api-client';
 import {
+  classifyLocalAuthError,
   DiscordLocalError,
   enrollQuestLocally,
   fetchQuestsLocally,
@@ -78,7 +79,7 @@ export interface LocalQuestRunnerDeps {
     applicationName?: string,
     signal?: AbortSignal,
   ) => Promise<string>;
-  getClientContext: () => LocalBrowserClientContext;
+  getClientContext: (token?: string) => LocalBrowserClientContext;
   requestApplicationAuthCode: (
     token: string,
     applicationId: string,
@@ -171,10 +172,11 @@ export async function fetchQuestsForMode(
       quests,
     };
   } catch (caught: unknown) {
-    if (caught instanceof DiscordLocalError && caught.isAuthError) {
+    const classified = await classifyLocalAuthError(resolved.token, caught, signal);
+    if (classified instanceof DiscordLocalError && classified.isAuthError) {
       clearCachedLocalToken(account.id);
     }
-    throw caught;
+    throw classified;
   }
 }
 
@@ -456,7 +458,7 @@ async function runLocalPlayTask(
   // include `Electron`. Resolve the executable path locally on the user's IP
   // and forward the browser's locale, timezone, and session ID so the relayed
   // heartbeat stays aligned without making extra backend Discord calls.
-  const clientContext = accountId ? deps.getClientContext() : null;
+  const clientContext = accountId ? deps.getClientContext(token) : null;
   const resolvedExecutablePath =
     accountId && task.applicationId
       ? await deps.resolveExecutablePath(
@@ -479,6 +481,16 @@ async function runLocalPlayTask(
           locale: clientContext?.locale,
           timezone: clientContext?.timezone,
           clientSessionId: clientContext?.clientSessionId,
+          ...(clientContext?.clientBuildNumber !== undefined
+            ? { clientBuildNumber: clientContext.clientBuildNumber }
+            : {}),
+          ...(clientContext?.browser ? { browser: clientContext.browser } : {}),
+          ...(clientContext?.browserVersion
+            ? { browserVersion: clientContext.browserVersion }
+            : {}),
+          ...(clientContext?.userAgent ? { browserUserAgent: clientContext.userAgent } : {}),
+          ...(clientContext?.os !== undefined ? { os: clientContext.os } : {}),
+          ...(clientContext?.osVersion !== undefined ? { osVersion: clientContext.osVersion } : {}),
           terminal,
         },
         signal,

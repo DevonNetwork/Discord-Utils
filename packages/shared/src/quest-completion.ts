@@ -78,6 +78,12 @@ export const QuestHeartbeatProxyRequestSchema = z.object({
     .max(64)
     .optional(),
   clientSessionId: z.string().uuid().optional(),
+  clientBuildNumber: z.number().int().positive().max(10_000_000).optional(),
+  browser: z.string().trim().min(1).max(32).optional(),
+  browserVersion: z.string().trim().min(1).max(64).optional(),
+  browserUserAgent: z.string().trim().min(1).max(512).optional(),
+  os: z.string().trim().max(32).optional(),
+  osVersion: z.string().trim().max(32).optional(),
   terminal: z.boolean().optional(),
 });
 export type QuestHeartbeatProxyRequest = z.infer<typeof QuestHeartbeatProxyRequestSchema>;

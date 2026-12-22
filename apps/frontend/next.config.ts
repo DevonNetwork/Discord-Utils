@@ -31,6 +31,13 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ['lucide-react', 'iconsax-reactjs'],
+    // Scale static-page build workers to available memory; otherwise Next.js
+    // spawns one per CPU core and can hit V8 OOM on low-memory hosts.
+    memoryBasedWorkersCount: true,
+    // Quest completion requests can run for up to ~15 minutes (Play tasks).
+    // Next.js proxies /api/* with a 30s timeout by default, which returns a
+    // 500 ECONNRESET while the backend keeps working. Allow up to 20 minutes.
+    proxyTimeout: 1_200_000,
   },
   async headers() {
     return [

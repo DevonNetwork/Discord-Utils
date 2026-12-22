@@ -18,6 +18,9 @@ const DISCORD_DEBUG_HEADER_NAMES = [
   'x-ratelimit-global',
   'x-ratelimit-scope',
   'cf-ray',
+  'cf-mitigated',
+  'cf-cache-status',
+  'server',
   'via',
   'content-type',
 ] as const;

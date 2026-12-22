@@ -3,12 +3,15 @@ import { InjectModel } from '@nestjs/mongoose';
 import {
   AddConnectedAccountRequestSchema,
   buildDiscordAvatarUrl,
+  decodeDiscordBrowserClientContext,
+  encodeDiscordBrowserClientContext,
   extractDiscordUserIdFromToken,
   type AddConnectedAccountResponse,
   type ConnectedAccount as ConnectedAccountDto,
   type ConnectedAccountsListResponse,
   type ConnectedAccountSummary,
   type DiscordAccountProfile,
+  type DiscordBrowserClientContext,
   type LocalAccountTokenResponse,
   type RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
@@ -27,6 +30,7 @@ import {
 } from '../custom-rpc/schemas/custom-rpc-config.schema';
 import { TokenCryptoService } from '../oauth/token-crypto.service';
 import { DiscordAccountClient } from './discord-account.client';
+import { rememberDiscordTokenBrowserContext } from './discord-desktop-headers';
 import {
   ConnectedAccount,
   type ConnectedAccountDocument,
@@ -142,6 +146,7 @@ export class AccountsService {
     rawToken: string,
     now: Date = new Date(),
     verifiedProfile?: DiscordAccountProfile,
+    browserContext?: DiscordBrowserClientContext | null,
   ): Promise<AddConnectedAccountResponse> {
     const parsed = AddConnectedAccountRequestSchema.safeParse({
       token: rawToken,
@@ -163,9 +168,16 @@ export class AccountsService {
       }
     }
 
-    const profile =
-      parsed.data.verifiedProfile ??
-      (await this.discordAccountClient.verifyTokenAndFetchProfile(sanitizedToken));
+    rememberDiscordTokenBrowserContext(sanitizedToken, browserContext ?? null);
+    let profile: DiscordAccountProfile;
+    try {
+      profile =
+        parsed.data.verifiedProfile ??
+        (await this.discordAccountClient.verifyTokenAndFetchProfile(sanitizedToken));
+    } catch (error) {
+      rememberDiscordTokenBrowserContext(sanitizedToken, null);
+      throw error;
+    }
     const encryptedToken = this.tokenCrypto.encrypt(sanitizedToken);
 
     const displayName = profile.global_name?.trim() || profile.username;
@@ -192,6 +204,9 @@ export class AccountsService {
             banner: profile.banner ?? null,
             accentColor: profile.accent_color ?? null,
             encryptedToken,
+            browserContext: browserContext
+              ? encodeDiscordBrowserClientContext(browserContext)
+              : null,
             isActive: true,
             lastUsedAt: now,
           },
@@ -349,6 +364,10 @@ export class AccountsService {
     }
 
     const token = this.tokenCrypto.decrypt(doc.encryptedToken);
+    rememberDiscordTokenBrowserContext(
+      token,
+      decodeDiscordBrowserClientContext(doc.browserContext),
+    );
 
     await this.connectedAccountModel
       .updateOne({ _id: doc._id }, { $set: { lastUsedAt: now } })

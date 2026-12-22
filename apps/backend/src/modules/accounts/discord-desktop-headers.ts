@@ -1,25 +1,89 @@
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  deriveDiscordSessionId,
+  DISCORD_WEB_FALLBACK_BUILD_NUMBER,
+  resolveDiscordDesktopIdentity,
+  type DiscordBrowserClientContext,
+  type DiscordDesktopClientIdentity,
+  type DiscordDesktopClientProfileName,
+  type DiscordDesktopClientProfileOverrides,
+} from '@discord-utils/shared';
 
 export const DISCORD_API_BASE = 'https://discord.com/api/v9';
 
-// Desktop client identity matching the Discord desktop app. Discord uses these
-// headers and super properties to determine quest eligibility (including video
-// quests on /quests/@me) and to authorize quest enrollment and heartbeats.
-const CLIENT_VERSION = '1.0.1281';
-const CHROME_VERSION = '152.0.7977.167';
-const ELECTRON_VERSION = '44.9.3';
-const CHROME_MAJOR_VERSION = CHROME_VERSION.split('.')[0];
-export const DISCORD_DESKTOP_USER_AGENT =
-  `Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) ` +
-  `discord/${CLIENT_VERSION} Chrome/${CHROME_VERSION} Electron/${ELECTRON_VERSION} Safari/537.36`;
-const PROCESS_SESSION_SALT = randomBytes(32);
-const FALLBACK_BUILD_NUMBER = 650200;
-const BUILD_NUMBER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_LOCALE = 'en-US';
 const DEFAULT_TIMEZONE = 'UTC';
 
-let cachedBuildNumber = FALLBACK_BUILD_NUMBER;
-let buildNumberCheckedAt = 0;
+export interface DiscordDesktopIdentityConfig extends DiscordDesktopClientProfileOverrides {
+  profile?: DiscordDesktopClientProfileName;
+}
+
+// Default to the Rust/Phoenix desktop identity. The backend can switch to the
+// legacy Electron profile or override individual version/build fields through
+// environment configuration so future Discord client updates stay supported.
+let activeDesktopIdentity: DiscordDesktopClientIdentity = resolveDiscordDesktopIdentity('phoenix');
+
+export function configureDiscordDesktopIdentity(config: DiscordDesktopIdentityConfig = {}): void {
+  const { profile, ...overrides } = config;
+  activeDesktopIdentity = resolveDiscordDesktopIdentity(profile ?? 'phoenix', overrides);
+}
+
+export function getDiscordDesktopIdentity(): DiscordDesktopClientIdentity {
+  return activeDesktopIdentity;
+}
+
+export function getDiscordDesktopUserAgent(): string {
+  return activeDesktopIdentity.userAgent;
+}
+
+export function resetDiscordDesktopIdentityForTests(): void {
+  configureDiscordDesktopIdentity();
+}
+
+// Browser-minted tokens must be used with the browser web-client fingerprint
+// (not a desktop Electron/Phoenix fingerprint) or Discord revokes them soon
+// after the first backend call. Contexts are keyed by a hash of the token so
+// the raw token is not used as a map key.
+const MAX_TOKEN_BROWSER_CONTEXTS = 5_000;
+const tokenBrowserContexts = new Map<string, DiscordBrowserClientContext>();
+
+function hashTokenContextKey(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export function rememberDiscordTokenBrowserContext(
+  token: string,
+  context: DiscordBrowserClientContext | null | undefined,
+): void {
+  if (!token) {
+    return;
+  }
+  const key = hashTokenContextKey(token);
+  if (context) {
+    tokenBrowserContexts.delete(key);
+    if (tokenBrowserContexts.size >= MAX_TOKEN_BROWSER_CONTEXTS) {
+      const oldestKey = tokenBrowserContexts.keys().next().value;
+      if (oldestKey !== undefined) {
+        tokenBrowserContexts.delete(oldestKey);
+      }
+    }
+    tokenBrowserContexts.set(key, context);
+  } else {
+    tokenBrowserContexts.delete(key);
+  }
+}
+
+export function getDiscordTokenBrowserContext(token: string): DiscordBrowserClientContext | null {
+  if (!token) {
+    return null;
+  }
+  return tokenBrowserContexts.get(hashTokenContextKey(token)) ?? null;
+}
+
+export function resetDiscordTokenBrowserContextsForTests(): void {
+  tokenBrowserContexts.clear();
+}
+
 let serverClockOffsetMs = 0;
 
 export interface DiscordRequestHeaders {
@@ -32,20 +96,29 @@ export interface DiscordDesktopHeaderOptions {
   locale?: string;
   timezone?: string;
   clientSessionId?: string;
+  /** Browser identity forwarded by Local Mode so relayed heartbeats match browser requests. */
+  clientBuildNumber?: number;
+  browser?: string;
+  browserVersion?: string;
+  userAgent?: string;
+  os?: string;
+  osVersion?: string;
+  /**
+   * Keeps browser web-client X-Super-Properties but sends the active desktop
+   * Electron/Phoenix User-Agent header. Discord's play-quest heartbeat endpoint
+   * requires an Electron-style User-Agent while the token still needs matching
+   * browser super-properties to survive.
+   */
+  useDesktopUserAgent?: boolean;
 }
 
 /**
- * Derives a stable, per-token UUIDv4 session identifier keyed with an ephemeral
- * per-process secret so distinct Discord accounts never share the same
- * `client_launch_id` / `client_heartbeat_session_id` across server requests.
+ * Derives a stable, per-token UUIDv4 session identifier using the same
+ * deterministic helper as the browser client, so restarting the backend or
+ * reloading the browser never rotates the session ID for the same token.
  */
 export function deriveDiscordTokenSessionId(token: string): string {
-  const digest = createHmac('sha256', PROCESS_SESSION_SALT).update(token).digest();
-  const bytes = Buffer.from(digest.subarray(0, 16));
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  const hex = bytes.toString('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  return deriveDiscordSessionId(token);
 }
 
 /**
@@ -68,80 +141,142 @@ export function getDiscordServerNowMs(): number {
   return Date.now() + serverClockOffsetMs;
 }
 
-/** Reads Discord's current client build number from its app shell. */
-async function resolveBuildNumber(): Promise<number> {
-  if (Date.now() - buildNumberCheckedAt < BUILD_NUMBER_CACHE_TTL_MS) {
-    return cachedBuildNumber;
-  }
-  buildNumberCheckedAt = Date.now();
+interface DiscordClientIdentity {
+  os: string;
+  osVersion: string;
+  browser: string;
+  browserVersion: string;
+  userAgent: string;
+  clientBuildNumber?: number;
+}
 
-  try {
-    const response = await fetch('https://discord.com/app', {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (response.ok) {
-      const html = await response.text();
-      const match = html.match(/BUILD_NUMBER["']?\s*:\s*["']?(\d+)/i);
-      const parsed = match?.[1] ? Number.parseInt(match[1], 10) : Number.NaN;
-      if (Number.isSafeInteger(parsed) && parsed > 0) {
-        cachedBuildNumber = parsed;
-      }
-    }
-  } catch {
-    // Keep the last known build number; it only affects fingerprinting.
+function resolveClientIdentity(options: DiscordDesktopHeaderOptions): DiscordClientIdentity {
+  const hasBrowserOverride = Boolean(options.browser || options.userAgent);
+  if (hasBrowserOverride) {
+    return {
+      os: options.os?.trim() || 'Windows',
+      osVersion: options.osVersion?.trim() || '10',
+      browser: options.browser?.trim() || 'Chrome',
+      browserVersion: options.browserVersion?.trim() || activeDesktopIdentity.chromeVersion,
+      userAgent: options.userAgent?.trim() || activeDesktopIdentity.userAgent,
+      clientBuildNumber: options.clientBuildNumber,
+    };
   }
 
-  return cachedBuildNumber;
+  return {
+    os: options.os?.trim() || 'Windows',
+    osVersion: options.osVersion?.trim() || activeDesktopIdentity.osVersion,
+    browser: 'Discord Client',
+    browserVersion: options.browserVersion?.trim() || activeDesktopIdentity.electronVersion,
+    userAgent: options.userAgent?.trim() || activeDesktopIdentity.userAgent,
+    clientBuildNumber: options.clientBuildNumber ?? activeDesktopIdentity.clientBuildNumber,
+  };
+}
+
+function resolveChromeMajorVersion(browserVersion: string): string {
+  const major = browserVersion.split('.')[0];
+  return major && /^\d+$/.test(major) ? major : (activeDesktopIdentity.chromeMajorVersion ?? '152');
+}
+
+function formatSecChUa(browser: string, browserVersion: string): string {
+  if (browser === 'Discord Client') {
+    return activeDesktopIdentity.secChUa;
+  }
+  const major = resolveChromeMajorVersion(browserVersion);
+  const brand =
+    browser === 'Edge' ? 'Microsoft Edge' : browser === 'Opera' ? 'Opera' : 'Google Chrome';
+  return `"Chromium";v="${major}", "${brand}";v="${major}", "Not-A.Brand";v="99"`;
 }
 
 async function buildSuperPropertiesHeader(options: {
   referrerCurrent: string;
   locale: string;
   sessionId: string;
+  identity: DiscordClientIdentity;
 }): Promise<string> {
-  const buildNumber = await resolveBuildNumber();
-  return Buffer.from(
-    JSON.stringify({
-      os: 'Windows',
-      browser: 'Discord Client',
-      device: '',
-      system_locale: options.locale,
-      has_client_mods: false,
-      browser_user_agent: DISCORD_DESKTOP_USER_AGENT,
-      browser_version: CHROME_VERSION,
-      os_version: '10',
-      referrer: 'https://discord.com/',
-      referring_domain: 'discord.com',
-      referrer_current: options.referrerCurrent,
-      referring_domain_current: 'discord.com',
-      release_channel: 'stable',
-      client_build_number: buildNumber,
-      client_event_source: null,
-      client_launch_id: options.sessionId,
-      client_app_state: 'focused',
-      client_heartbeat_session_id: options.sessionId,
-    }),
-  ).toString('base64');
+  const isDesktopClient = options.identity.browser === 'Discord Client';
+  const buildNumber =
+    options.identity.clientBuildNumber ??
+    (isDesktopClient ? activeDesktopIdentity.clientBuildNumber : DISCORD_WEB_FALLBACK_BUILD_NUMBER);
+  // Browser-direct requests reuse the deterministic launch session ID for both
+  // fields, so backend calls that claim the browser identity must match exactly.
+  const heartbeatSessionId = isDesktopClient
+    ? deriveDiscordSessionId(`heartbeat:${options.sessionId}`)
+    : options.sessionId;
+  const properties: Record<string, unknown> = {
+    os: options.identity.os,
+    browser: options.identity.browser,
+    system_locale: options.locale,
+    has_client_mods: false,
+    browser_user_agent: options.identity.userAgent,
+    browser_version: options.identity.browserVersion,
+    os_version: options.identity.osVersion,
+    release_channel: 'stable',
+    client_build_number: buildNumber,
+    client_event_source: null,
+    client_launch_id: options.sessionId,
+    client_app_state: 'focused',
+    client_heartbeat_session_id: heartbeatSessionId,
+  };
+
+  if (isDesktopClient) {
+    properties.client_version = activeDesktopIdentity.clientVersion;
+    properties.os_version_is_release = true;
+    properties.os_sdk_version = activeDesktopIdentity.osSdkVersion;
+    properties.os_arch = 'x64';
+    properties.app_arch = 'x64';
+    properties.os_build_revision = activeDesktopIdentity.osBuildRevision;
+    properties.native_build_number = activeDesktopIdentity.nativeBuildNumber;
+    if (activeDesktopIdentity.designId !== undefined) {
+      properties.design_id = activeDesktopIdentity.designId;
+    }
+  } else {
+    properties.device = '';
+    properties.referrer = 'https://discord.com/';
+    properties.referring_domain = 'discord.com';
+    properties.referrer_current = options.referrerCurrent;
+    properties.referring_domain_current = 'discord.com';
+  }
+
+  return Buffer.from(JSON.stringify(properties)).toString('base64');
 }
 
 /**
  * Builds the desktop-client headers Discord expects on authenticated requests.
+ * When Local Mode forwards its browser identity, those fields override the
+ * desktop defaults so relayed requests match browser-direct requests.
  * Never logs or mutates the caller's token.
  */
 export async function buildDiscordDesktopHeaders(
   token: string,
   options: DiscordDesktopHeaderOptions = {},
 ): Promise<DiscordRequestHeaders> {
-  const referrerCurrent = options.referrerCurrent ?? 'https://discord.com/quests';
-  const locale = options.locale?.trim() || DEFAULT_LOCALE;
-  const timezone = options.timezone?.trim() || DEFAULT_TIMEZONE;
-  const sessionId = options.clientSessionId?.trim() || deriveDiscordTokenSessionId(token);
+  const storedBrowserContext = getDiscordTokenBrowserContext(token);
+  const resolvedOptions: DiscordDesktopHeaderOptions = storedBrowserContext
+    ? {
+        ...options,
+        locale: options.locale ?? storedBrowserContext.locale,
+        timezone: options.timezone ?? storedBrowserContext.timezone,
+        clientBuildNumber: options.clientBuildNumber ?? DISCORD_WEB_FALLBACK_BUILD_NUMBER,
+        browser: options.browser ?? storedBrowserContext.browser,
+        browserVersion: options.browserVersion ?? storedBrowserContext.browserVersion,
+        userAgent: options.userAgent ?? storedBrowserContext.userAgent,
+        os: options.os ?? storedBrowserContext.os,
+        osVersion: options.osVersion ?? storedBrowserContext.osVersion,
+      }
+    : options;
+
+  const referrerCurrent = resolvedOptions.referrerCurrent ?? 'https://discord.com/quests';
+  const locale = resolvedOptions.locale?.trim() || DEFAULT_LOCALE;
+  const timezone = resolvedOptions.timezone?.trim() || DEFAULT_TIMEZONE;
+  const sessionId = resolvedOptions.clientSessionId?.trim() || deriveDiscordTokenSessionId(token);
+  const identity = resolveClientIdentity(resolvedOptions);
 
   const superProperties = await buildSuperPropertiesHeader({
     referrerCurrent,
     locale,
     sessionId,
+    identity,
   });
   const headers: DiscordRequestHeaders = {
     accept: '*/*',
@@ -149,16 +284,18 @@ export async function buildDiscordDesktopHeaders(
     authorization: token,
     origin: 'https://discord.com',
     referer: referrerCurrent,
-    'user-agent': DISCORD_DESKTOP_USER_AGENT,
-    'sec-ch-ua': `"Chromium";v="${CHROME_MAJOR_VERSION}", "Google Chrome";v="${CHROME_MAJOR_VERSION}", "Not-A.Brand";v="99"`,
+    'user-agent': resolvedOptions.useDesktopUserAgent
+      ? activeDesktopIdentity.userAgent
+      : identity.userAgent,
+    'sec-ch-ua': formatSecChUa(identity.browser, identity.browserVersion),
     'sec-ch-ua-mobile': '?0',
-    'sec-ch-ua-platform': '"Windows"',
+    'sec-ch-ua-platform': `"${identity.os}"`,
     'x-discord-locale': locale,
     'x-discord-timezone': timezone,
     'x-super-properties': superProperties,
   };
 
-  if (options.includeContentType !== false) {
+  if (resolvedOptions.includeContentType !== false) {
     headers['content-type'] = 'application/json';
   }
 
@@ -174,6 +311,7 @@ export async function buildDiscordRemoteAuthHeaders(): Promise<DiscordRequestHea
     referrerCurrent: 'https://discord.com/channels/@me',
     locale: DEFAULT_LOCALE,
     sessionId: randomUUID(),
+    identity: resolveClientIdentity({}),
   });
   return {
     accept: '*/*',
@@ -184,10 +322,10 @@ export async function buildDiscordRemoteAuthHeaders(): Promise<DiscordRequestHea
     'sec-fetch-dest': 'empty',
     'sec-fetch-mode': 'cors',
     'sec-fetch-site': 'same-origin',
-    'sec-ch-ua': `"Chromium";v="${CHROME_MAJOR_VERSION}", "Google Chrome";v="${CHROME_MAJOR_VERSION}", "Not-A.Brand";v="99"`,
+    'sec-ch-ua': formatSecChUa('Discord Client', activeDesktopIdentity.chromeVersion),
     'sec-ch-ua-mobile': '?0',
     'sec-ch-ua-platform': '"Windows"',
-    'user-agent': DISCORD_DESKTOP_USER_AGENT,
+    'user-agent': activeDesktopIdentity.userAgent,
     'x-debug-options': 'bugReporterEnabled',
     'x-discord-locale': DEFAULT_LOCALE,
     'x-discord-timezone': DEFAULT_TIMEZONE,

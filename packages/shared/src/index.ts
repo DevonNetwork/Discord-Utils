@@ -11,4 +11,6 @@ export * from './snowflake';
 export * from './user-lookup';
 export * from './badge-progress';
 export * from './custom-rpc';
+export * from './discord-client';
+export * from './discord-browser-context';
 export * from './invites';

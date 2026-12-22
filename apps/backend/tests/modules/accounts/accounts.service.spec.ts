@@ -1,12 +1,32 @@
 import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { decodeDiscordBrowserClientContext } from '@discord-utils/shared';
 import { Types, type Model } from 'mongoose';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountsService } from '../../../src/modules/accounts/accounts.service';
 import type { DiscordAccountClient } from '../../../src/modules/accounts/discord-account.client';
+import {
+  getDiscordTokenBrowserContext,
+  resetDiscordTokenBrowserContextsForTests,
+} from '../../../src/modules/accounts/discord-desktop-headers';
 import type { ConnectedAccountDocument } from '../../../src/modules/accounts/schemas/connected-account.schema';
 import type { TokenCryptoService } from '../../../src/modules/oauth/token-crypto.service';
 
+const BROWSER_CONTEXT = {
+  browser: 'Chrome',
+  browserVersion: '152.0.7977.167',
+  userAgent:
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36',
+  os: 'Windows',
+  osVersion: '10',
+  locale: 'en-US',
+  timezone: 'Europe/London',
+};
+
 describe('AccountsService', () => {
+  afterEach(() => {
+    resetDiscordTokenBrowserContextsForTests();
+  });
+
   it('verifies token, encrypts it at rest, activates account, and never returns raw or encrypted tokens', async () => {
     const ownerUserId = new Types.ObjectId();
     const accountId = new Types.ObjectId();
@@ -270,6 +290,84 @@ describe('AccountsService', () => {
     expect(discordClient.verifyTokenAndFetchProfile).not.toHaveBeenCalled();
     expect(tokenCrypto.encrypt).toHaveBeenCalledWith('local.discord.token.value.1234567890');
     expect(result.account.username).toBe('local_user');
+  });
+
+  it('stores the browser context on the account and restores it before backend Discord calls', async () => {
+    const ownerUserId = new Types.ObjectId();
+    const accountId = new Types.ObjectId();
+    const now = new Date('2026-11-24T12:10:00.000Z');
+    const token = 'browser.discord.token.value.1234567890';
+    const storedDoc = {
+      _id: accountId,
+      ownerUserId,
+      discordId: '175928847299117063',
+      username: 'browser_user',
+      globalName: 'Browser User',
+      displayName: 'Browser User',
+      avatar: null,
+      avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      banner: null,
+      accentColor: null,
+      encryptedToken: 'v1:iv:tag:ciphertext',
+      browserContext: null,
+      isActive: true,
+      addedAt: now,
+      lastUsedAt: now,
+    } as unknown as ConnectedAccountDocument;
+
+    const model = {
+      updateMany: vi
+        .fn()
+        .mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 0 }) }),
+      findOneAndUpdate: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(storedDoc) }),
+      findOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(storedDoc) }),
+      find: vi.fn().mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          exec: vi.fn().mockResolvedValue([storedDoc]),
+        }),
+      }),
+      updateOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) }),
+    } as unknown as Model<ConnectedAccountDocument>;
+
+    const tokenCrypto = {
+      encrypt: vi.fn().mockReturnValue('v1:iv:tag:ciphertext'),
+      decrypt: vi.fn().mockReturnValue(token),
+    } as unknown as TokenCryptoService;
+
+    const discordClient = {
+      verifyTokenAndFetchProfile: vi.fn(),
+    } as unknown as DiscordAccountClient;
+
+    const service = new AccountsService(model, tokenCrypto, discordClient);
+    await service.addAccount(
+      ownerUserId,
+      token,
+      now,
+      {
+        id: '175928847299117063',
+        username: 'browser_user',
+        global_name: 'Browser User',
+        discriminator: '0',
+        avatar: null,
+        banner: null,
+        accent_color: null,
+      },
+      BROWSER_CONTEXT,
+    );
+
+    const update = vi.mocked(model.findOneAndUpdate).mock.calls[0]?.[1] as {
+      $set?: { browserContext?: string | null };
+    };
+    expect(decodeDiscordBrowserClientContext(update.$set?.browserContext)).toEqual(BROWSER_CONTEXT);
+
+    resetDiscordTokenBrowserContextsForTests();
+    expect(getDiscordTokenBrowserContext(token)).toBeNull();
+
+    (storedDoc as { browserContext?: string | null }).browserContext =
+      update.$set?.browserContext ?? null;
+    const resolved = await service.resolveDecryptedAccount(ownerUserId, undefined, now);
+    expect(resolved?.token).toBe(token);
+    expect(getDiscordTokenBrowserContext(token)).toEqual(BROWSER_CONTEXT);
   });
 
   it('rejects a browser-verified profile whose Discord ID does not match the token embedded Snowflake ID', async () => {

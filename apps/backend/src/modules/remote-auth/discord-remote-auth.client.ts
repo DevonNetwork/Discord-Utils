@@ -12,7 +12,7 @@ import type { AppEnv } from '../../config/env.validation';
 import {
   buildDiscordRemoteAuthHeaders,
   DISCORD_API_BASE,
-  DISCORD_DESKTOP_USER_AGENT,
+  getDiscordDesktopUserAgent,
 } from '../accounts/discord-desktop-headers';
 
 export const DISCORD_REMOTE_AUTH_GATEWAY_URL = 'wss://remote-auth-gateway.discord.gg/?v=2';
@@ -71,7 +71,7 @@ export class DiscordRemoteAuthClient {
     return new WebSocket(DISCORD_REMOTE_AUTH_GATEWAY_URL, {
       headers: {
         Origin: 'https://discord.com',
-        'User-Agent': DISCORD_DESKTOP_USER_AGENT,
+        'User-Agent': getDiscordDesktopUserAgent(),
       },
       handshakeTimeout: HANDSHAKE_TIMEOUT_MS,
     });

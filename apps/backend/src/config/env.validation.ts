@@ -10,6 +10,11 @@ const optionalNonEmptyString = z
     return trimmed && trimmed.length > 0 ? trimmed : undefined;
   });
 
+const optionalPositiveInteger = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.coerce.number().int().positive().optional(),
+);
+
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -83,6 +88,19 @@ const EnvSchema = z
       }),
 
     DISCORD_BOT_TOKEN: optionalNonEmptyString,
+
+    // Discord desktop client identity used for backend Discord API requests.
+    // Defaults to the Rust/Phoenix client; switch to "electron" for legacy
+    // Electron installs. Individual fields can be overridden after client updates.
+    DISCORD_CLIENT_PROFILE: z.enum(['phoenix', 'electron']).default('phoenix'),
+    DISCORD_CLIENT_VERSION: optionalNonEmptyString,
+    DISCORD_CLIENT_BUILD_NUMBER: optionalPositiveInteger,
+    DISCORD_NATIVE_BUILD_NUMBER: optionalPositiveInteger,
+    DISCORD_CHROME_VERSION: optionalNonEmptyString,
+    DISCORD_ELECTRON_VERSION: optionalNonEmptyString,
+    DISCORD_OS_VERSION: optionalNonEmptyString,
+    DISCORD_OS_SDK_VERSION: optionalNonEmptyString,
+    DISCORD_OS_BUILD_REVISION: optionalNonEmptyString,
 
     SHOWCASE_USER_ID: z
       .string()

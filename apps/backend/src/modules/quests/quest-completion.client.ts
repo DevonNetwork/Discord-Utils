@@ -116,6 +116,12 @@ export class QuestCompletionClient {
       locale?: string;
       timezone?: string;
       clientSessionId?: string;
+      clientBuildNumber?: number;
+      browser?: string;
+      browserVersion?: string;
+      browserUserAgent?: string;
+      os?: string;
+      osVersion?: string;
       terminal?: boolean;
     } = {},
   ): Promise<DiscordQuestUserStatus | null> {
@@ -130,22 +136,29 @@ export class QuestCompletionClient {
         ? await this.resolveExecutablePath(token, applicationId, options.applicationName)
         : undefined;
 
-    const payload = await this.postDiscord(
-      `${DISCORD_API_BASE}/quests/${id}/heartbeat`,
-      token,
-      {
-        application_id: applicationId ?? null,
-        terminal: options.terminal ?? false,
-        executable_path: executablePath ?? 'win64/game.exe',
-      },
-      'send a quest heartbeat',
-      {
-        locale: options.locale,
-        timezone: options.timezone,
-        clientSessionId: options.clientSessionId,
-      },
-    );
+    const heartbeatUrl = `${DISCORD_API_BASE}/quests/${id}/heartbeat`;
+    const body = {
+      application_id: applicationId ?? null,
+      terminal: options.terminal ?? false,
+      executable_path: executablePath ?? 'win64/game.exe',
+    };
 
+    // Play-quest heartbeats require a desktop Electron-style User-Agent.
+    // Browser-minted tokens still need matching browser web X-Super-Properties,
+    // so keep the forwarded/stored browser fingerprint and override only the
+    // User-Agent header to the active Phoenix/Electron desktop client.
+    const payload = await this.postDiscord(heartbeatUrl, token, body, 'send a quest heartbeat', {
+      locale: options.locale,
+      timezone: options.timezone,
+      clientSessionId: options.clientSessionId,
+      clientBuildNumber: options.clientBuildNumber,
+      browser: options.browser,
+      browserVersion: options.browserVersion,
+      userAgent: options.browserUserAgent,
+      os: options.os,
+      osVersion: options.osVersion,
+      useDesktopUserAgent: true,
+    });
     return extractDiscordQuestUserStatus(payload);
   }
 
@@ -315,6 +328,30 @@ export class QuestCompletionClient {
     return this.request(url.toString(), body, headers, action, false);
   }
 
+  /**
+   * Confirms whether a 401 response really means the token is invalid or just
+   * that Discord rejected this particular request (fingerprint/endpoint).
+   */
+  private async isTokenStillValid(headers: DiscordRequestHeaders): Promise<boolean> {
+    try {
+      const response = await fetch(`${DISCORD_API_BASE}/users/@me`, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (response.ok) {
+        return true;
+      }
+      if (response.status === 401 || response.status === 403) {
+        return false;
+      }
+      return true;
+    } catch {
+      // Network/unknown failure: do not accuse the token.
+      return true;
+    }
+  }
+
   private async request(
     url: string,
     body: Record<string, unknown> | undefined,
@@ -327,7 +364,9 @@ export class QuestCompletionClient {
 
     if (this.isDevLogging) {
       this.logger.debug(
-        `Discord -> ${method} ${url}${body !== undefined ? ` body=${formatLogPayload(body)}` : ''}`,
+        `Discord -> ${method} ${url} (${action}) headers=${formatLogPayload(headers)}${
+          body !== undefined ? ` body=${formatLogPayload(body)}` : ''
+        }`,
       );
     }
 
@@ -357,6 +396,11 @@ export class QuestCompletionClient {
         const debugHeaders = extractDiscordDebugHeaders(response.headers);
         this.logger.warn(
           `Discord <- ${method} ${url} 401 (${action}) headers=${formatLogPayload(debugHeaders)} body=${rawBody}`,
+        );
+      }
+      if (await this.isTokenStillValid(headers)) {
+        throw new ServiceUnavailableException(
+          `Discord rejected this request, but the account token is still valid. Try again. (${action})`,
         );
       }
       throw new UnauthorizedException(

@@ -4,7 +4,7 @@ import type {
   QuestExecutionMode,
 } from '@discord-utils/shared';
 import { addConnectedAccount, type AddConnectedAccountOptions } from '@/lib/api-client';
-import { DiscordLocalError, verifyTokenLocally } from '@/lib/discord-local-client';
+import { verifyTokenLocally } from '@/lib/discord-local-client';
 import { setCachedLocalToken } from '@/lib/local-token-store';
 
 export interface ConnectAccountTokenDeps {
@@ -22,19 +22,14 @@ const DEFAULT_DEPS: ConnectAccountTokenDeps = {
   cacheLocalToken: setCachedLocalToken,
 };
 
-function isBrowserNetworkUnreachableError(caught: unknown): boolean {
-  return caught instanceof DiscordLocalError && (caught.status === 0 || caught.status === 504);
-}
-
 /**
- * Verifies a pasted Discord account token directly from the user's browser
- * using the user's own IP (in both Local Mode and Server Mode) before asking
- * the backend to encrypt and persist the account.
- *
- * Only falls back to backend verification if Server Mode is explicitly active
- * and the browser cannot reach Discord over the network (status 0 / 504);
- * explicit Discord rejections (401/403/429/etc.) are never retried from the
- * server IP.
+ * Verifies a pasted Discord account token using the same client identity that
+ * will later be used to call Discord:
+ * - Local Mode: verify in the browser with the browser identity and cache the
+ *   token only in memory.
+ * - Server Mode: skip the duplicate browser verify call and let the backend
+ *   verify once with the forwarded X-DU-Browser-Context header so all
+ *   subsequent backend Discord requests reuse the same browser fingerprint.
  */
 export async function connectAccountWithBrowserVerification(
   token: string,
@@ -44,14 +39,8 @@ export async function connectAccountWithBrowserVerification(
   const deps: ConnectAccountTokenDeps = { ...DEFAULT_DEPS, ...options.deps };
 
   let verifiedProfile: DiscordAccountProfile | undefined;
-  try {
+  if (mode === 'local') {
     verifiedProfile = await deps.verifyLocally(token, options.signal);
-  } catch (caught: unknown) {
-    if (mode === 'server' && isBrowserNetworkUnreachableError(caught)) {
-      verifiedProfile = undefined;
-    } else {
-      throw caught;
-    }
   }
 
   const response = await deps.saveAccount(token, {

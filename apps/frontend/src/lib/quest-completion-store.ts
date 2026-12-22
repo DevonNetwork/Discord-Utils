@@ -6,6 +6,7 @@ import {
   MAX_CONSECUTIVE_QUEUE_FAILURES,
   normalizeDiscordQuest,
   QUEST_COMPLETE_ALL_DELAY_MS,
+  type DiscordQuest,
   type DiscordQuestUserStatus,
   type NormalizedQuest,
   type QuestCompletionResponse,
@@ -13,6 +14,12 @@ import {
 } from '@discord-utils/shared';
 import { ApiClientError, completeQuest, fetchLiveQuests } from '@/lib/api-client';
 import {
+  getRecordedCompletedQuestIds,
+  isQuestRecordedCompleted,
+  recordCompletedQuests,
+} from '@/lib/completed-quests-store';
+import {
+  classifyLocalAuthError,
   DiscordLocalError,
   fetchQuestsLocally,
   getLocalDiscordServerNowMs,
@@ -414,12 +421,61 @@ function isCriticalQueueStopError(caught: unknown): boolean {
 }
 
 function isQuestAlreadyDoneInCache(accountId: string, questId: string): boolean {
-  if (completedKeys.has(buildQuestAccountKey(accountId, questId))) {
+  if (
+    completedKeys.has(buildQuestAccountKey(accountId, questId)) ||
+    isQuestRecordedCompleted(accountId, questId)
+  ) {
     return true;
   }
   const cached = readCachedLiveQuests(accountId);
   const quest = cached?.quests.find((entry) => entry.id === questId);
   return Boolean(quest && isDiscordQuestCompleted(quest));
+}
+
+/**
+ * Persists a backend-confirmed completion immediately so the UI stays
+ * consistent across reloads even when Discord's `/quests/@me` response lags
+ * behind the completion response.
+ */
+function recordConfirmedQuestCompletion(accountId: string, questId: string): void {
+  recordCompletedQuests(accountId, [questId]);
+  patchCachedQuestUserStatus(accountId, questId, {
+    completed_at: new Date().toISOString(),
+  });
+}
+
+function preserveRecordedCompletions(
+  accountId: string,
+  quests: readonly DiscordQuest[],
+): DiscordQuest[] {
+  const completedIds = new Set(getRecordedCompletedQuestIds(accountId));
+  const keyPrefix = `${accountId}:`;
+  for (const key of completedKeys) {
+    if (key.startsWith(keyPrefix)) {
+      completedIds.add(key.slice(keyPrefix.length));
+    }
+  }
+  if (completedIds.size === 0) {
+    return [...quests];
+  }
+
+  const completedAt = new Date().toISOString();
+  return quests.map((quest) => {
+    if (
+      !completedIds.has(quest.id) ||
+      quest.user_status?.completed_at ||
+      quest.user_status?.claimed_at
+    ) {
+      return quest;
+    }
+    return {
+      ...quest,
+      user_status: {
+        ...quest.user_status,
+        completed_at: completedAt,
+      },
+    };
+  });
 }
 
 function isQuestExpiredInCache(
@@ -694,11 +750,16 @@ async function refreshAccountQuestsCache(
   accountId: string,
   mode: QuestExecutionMode,
 ): Promise<void> {
+  let localToken: string | null = null;
   try {
     if (mode === 'local') {
       const resolved = await resolveLocalAccountToken(accountId);
+      localToken = resolved.token;
       const rawQuests = await fetchQuestsLocally(resolved.token);
-      const quests = filterActiveDiscordQuests(rawQuests, getLocalDiscordServerNowMs());
+      const quests = filterActiveDiscordQuests(
+        preserveRecordedCompletions(accountId, rawQuests),
+        getLocalDiscordServerNowMs(),
+      );
       writeCachedLiveQuests(accountId, {
         account: resolved.account,
         fetchedAt: new Date().toISOString(),
@@ -712,7 +773,9 @@ async function refreshAccountQuestsCache(
 
     const response = await fetchLiveQuests(accountId);
     if (response.source === 'discord' && response.account) {
-      const quests = filterActiveDiscordQuests(response.quests);
+      const quests = filterActiveDiscordQuests(
+        preserveRecordedCompletions(accountId, response.quests),
+      );
       writeCachedLiveQuests(accountId, {
         account: response.account,
         fetchedAt: response.fetchedAt,
@@ -723,8 +786,11 @@ async function refreshAccountQuestsCache(
       syncSimulatedProgressFromQuests(accountId, normalized);
     }
   } catch (caught: unknown) {
-    if (mode === 'local' && caught instanceof DiscordLocalError && caught.isAuthError) {
-      clearCachedLocalToken(accountId);
+    if (mode === 'local' && localToken) {
+      const classified = await classifyLocalAuthError(localToken, caught);
+      if (classified instanceof DiscordLocalError && classified.isAuthError) {
+        clearCachedLocalToken(accountId);
+      }
     }
     // Best-effort cache refresh; manual refresh or next mount can retry.
   }
@@ -751,10 +817,11 @@ async function runQuestCompletionForMode(
       },
     });
   } catch (caught: unknown) {
-    if (caught instanceof DiscordLocalError && caught.isAuthError) {
+    const classified = await classifyLocalAuthError(resolved.token, caught, signal);
+    if (classified instanceof DiscordLocalError && classified.isAuthError) {
       clearCachedLocalToken(accountId);
     }
-    throw caught;
+    throw classified;
   }
 }
 
@@ -786,6 +853,7 @@ export function startQuestCompletion(
       }
       if (result.status === 'completed' || result.status === 'already_completed') {
         completedKeys = new Set(completedKeys).add(key);
+        recordConfirmedQuestCompletion(accountId, questId);
       }
       stopSimulatedProgressForKey(key);
       pushNotification(accountId, questId, result.message, false);
@@ -803,7 +871,9 @@ export function startQuestCompletion(
           : 'Could not complete the quest. Try again.';
       pushNotification(accountId, questId, message, true);
       emitSnapshot();
-      void refreshAccountQuestsCache(accountId, mode);
+      if (!(caught instanceof DiscordLocalError && caught.isTokenRejected)) {
+        void refreshAccountQuestsCache(accountId, mode);
+      }
     })
     .finally(() => {
       if (activeControllers.get(key) === controller) {
@@ -882,6 +952,7 @@ async function runCompleteAllQueue(
 
         if (result.status === 'completed' || result.status === 'already_completed') {
           completedKeys = new Set(completedKeys).add(key);
+          recordConfirmedQuestCompletion(accountId, questId);
           runtime.completedCount += 1;
           runtime.consecutiveFailures = 0;
         } else {
@@ -960,13 +1031,17 @@ async function runCompleteAllQueue(
             true,
           );
           emitSnapshot();
-          void refreshAccountQuestsCache(accountId, mode);
+          if (!(caught instanceof DiscordLocalError && caught.isTokenRejected)) {
+            void refreshAccountQuestsCache(accountId, mode);
+          }
           break;
         }
 
         pushNotification(accountId, questId, errorMessage, true);
         emitSnapshot();
-        await refreshAccountQuestsCache(accountId, mode);
+        if (!(caught instanceof DiscordLocalError && caught.isTokenRejected)) {
+          await refreshAccountQuestsCache(accountId, mode);
+        }
 
         if (controller.signal.aborted) {
           break;

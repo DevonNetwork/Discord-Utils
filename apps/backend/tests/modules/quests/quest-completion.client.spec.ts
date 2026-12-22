@@ -2,10 +2,12 @@ import { BadRequestException, ForbiddenException, Logger, NotFoundException } fr
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { AppEnv } from '../../../src/config/env.validation';
+import { resetDiscordDesktopIdentityForTests } from '../../../src/modules/accounts/discord-desktop-headers';
 import {
   QuestCompletionClient,
   QuestExpiredException,
 } from '../../../src/modules/quests/quest-completion.client';
+import { resetDiscordTokenBrowserContextsForTests } from '../../../src/modules/accounts/discord-desktop-headers';
 
 const QUEST_ID = '1553154139435835392';
 const APP_ID = '545364944258990091';
@@ -35,6 +37,8 @@ describe('QuestCompletionClient', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    resetDiscordDesktopIdentityForTests();
+    resetDiscordTokenBrowserContextsForTests();
   });
 
   function callFor(fragment: string): { url: string; init: RequestInit } {
@@ -137,9 +141,10 @@ describe('QuestCompletionClient', () => {
     expect(status?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(12);
   });
 
-  it('skips server-side /applications/public lookup and forwards browser telemetry when provided on heartbeats', async () => {
+  it('skips server-side /applications/public lookup and keeps browser fingerprints with a Phoenix desktop heartbeat UA', async () => {
     queue.push(Response.json({ quest_id: QUEST_ID, progress: { PLAY_ON_DESKTOP: { value: 30 } } }));
     const sessionId = '11111111-2222-4333-8444-555555555555';
+    const browserUserAgent = 'Mozilla/5.0 Chrome/152.0.7977.167 Safari/537.36';
 
     const status = await new QuestCompletionClient().sendHeartbeat(TOKEN, QUEST_ID, {
       applicationId: APP_ID,
@@ -148,11 +153,21 @@ describe('QuestCompletionClient', () => {
       locale: 'tr-TR',
       timezone: 'Europe/Istanbul',
       clientSessionId: sessionId,
+      clientBuildNumber: 698_700,
+      browser: 'Chrome',
+      browserVersion: '152.0.7977.167',
+      browserUserAgent,
+      os: 'Windows',
+      osVersion: '10',
     });
 
     expect(
       fetchMock.mock.calls.some((entry) => String(entry[0]).includes('/applications/public')),
     ).toBe(false);
+    const heartbeatCalls = fetchMock.mock.calls.filter((entry) =>
+      String(entry[0]).includes(`/quests/${QUEST_ID}/heartbeat`),
+    );
+    expect(heartbeatCalls).toHaveLength(1);
     const { init } = callFor(`/quests/${QUEST_ID}/heartbeat`);
     expect(JSON.parse(String(init.body))).toEqual({
       application_id: APP_ID,
@@ -163,12 +178,56 @@ describe('QuestCompletionClient', () => {
     const headers = init.headers as Record<string, string>;
     expect(headers['x-discord-locale']).toBe('tr-TR');
     expect(headers['x-discord-timezone']).toBe('Europe/Istanbul');
+    expect(headers['user-agent']).toContain('discord/1.0.175');
+    expect(headers['user-agent']).toContain('Electron/44.12.1');
+    expect(headers['sec-ch-ua']).toContain('"Google Chrome";v="152"');
     const superProps = JSON.parse(
       Buffer.from(headers['x-super-properties'] ?? '', 'base64').toString('utf8'),
     ) as Record<string, unknown>;
+    expect(superProps.browser).toBe('Chrome');
+    expect(superProps.browser_user_agent).toBe(browserUserAgent);
+    expect(superProps.browser_version).toBe('152.0.7977.167');
+    expect(superProps.os).toBe('Windows');
+    expect(superProps.os_version).toBe('10');
+    expect(superProps.client_build_number).toBe(698_700);
+    expect(superProps.client_version).toBeUndefined();
+    expect(superProps.native_build_number).toBeUndefined();
+    expect(superProps.referrer_current).toBe('https://discord.com/quests');
     expect(superProps.client_launch_id).toBe(sessionId);
     expect(superProps.client_heartbeat_session_id).toBe(sessionId);
     expect(status?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(30);
+  });
+
+  it('probes /users/@me with the same desktop identity when a heartbeat is rejected with 401', async () => {
+    queue.push(
+      Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }),
+      Response.json({ id: '123', username: 'devon' }),
+    );
+
+    await expect(
+      new QuestCompletionClient().sendHeartbeat(TOKEN, QUEST_ID, {
+        applicationId: APP_ID,
+        executablePath: 'win64/browser-resolved.exe',
+        locale: 'en-US',
+        timezone: 'Africa/Cairo',
+        clientSessionId: '11111111-2222-4333-8444-555555555555',
+        browser: 'Chrome',
+        browserVersion: '152.0.7977.167',
+        browserUserAgent: 'Mozilla/5.0 Chrome/152.0.7977.167 Safari/537.36',
+      }),
+    ).rejects.toThrow('Discord rejected this request, but the account token is still valid');
+
+    const heartbeatCalls = fetchMock.mock.calls.filter((entry) =>
+      String(entry[0]).includes(`/quests/${QUEST_ID}/heartbeat`),
+    );
+    expect(heartbeatCalls).toHaveLength(1);
+    const heartbeatHeaders = (heartbeatCalls[0]?.[1]?.headers ?? {}) as Record<string, string>;
+    const probeCall = fetchMock.mock.calls.find((entry) => String(entry[0]).endsWith('/users/@me'));
+    expect(probeCall).toBeDefined();
+    const probeHeaders = (probeCall?.[1]?.headers ?? {}) as Record<string, string>;
+    expect(heartbeatHeaders['user-agent']).toContain('discord/1.0.175');
+    expect(probeHeaders['user-agent']).toBe(heartbeatHeaders['user-agent']);
+    expect(probeHeaders['x-super-properties']).toBe(heartbeatHeaders['x-super-properties']);
   });
 
   it('completes achievement quests through the activity app proxy', async () => {

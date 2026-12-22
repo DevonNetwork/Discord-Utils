@@ -7,7 +7,11 @@ import {
   type QuestExecutionMode,
 } from '@discord-utils/shared';
 import { fetchUserBadges } from '@/lib/api-client';
-import { DiscordLocalError, fetchUserBadgesLocally } from '@/lib/discord-local-client';
+import {
+  classifyLocalAuthError,
+  DiscordLocalError,
+  fetchUserBadgesLocally,
+} from '@/lib/discord-local-client';
 import { clearCachedLocalToken, resolveLocalAccountToken } from '@/lib/local-token-store';
 
 export const DISCORD_BADGES_CACHE_STORAGE_KEY = 'discord-utils.discord-badges-cache.v1';
@@ -414,10 +418,11 @@ export async function loadDiscordBadges(
         try {
           snapshot = await fetchUserBadgesLocally(token, targetDiscordId);
         } catch (caught: unknown) {
-          if (caught instanceof DiscordLocalError && caught.isAuthError) {
+          const classified = await classifyLocalAuthError(token, caught, signal);
+          if (classified instanceof DiscordLocalError && classified.isAuthError) {
             clearCachedLocalToken(accountId);
           }
-          throw caught;
+          throw classified;
         }
       } else {
         const response = await fetchUserBadges({

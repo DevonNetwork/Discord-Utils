@@ -25,6 +25,7 @@ import {
   subscribeQuestCompletion,
   syncSimulatedProgressFromQuests,
 } from '@/lib/quest-completion-store';
+import { isQuestRecordedCompleted, recordCompletedQuests } from '@/lib/completed-quests-store';
 import { readCachedLiveQuests, writeCachedLiveQuests } from '@/lib/quests-storage';
 
 const mockCompleteQuest = vi.fn();
@@ -32,6 +33,7 @@ const mockFetchLiveQuests = vi.fn();
 const mockResolveLocalAccountToken = vi.fn();
 const mockCompleteQuestLocally = vi.fn();
 const mockFetchQuestsLocally = vi.fn();
+const mockClassifyLocalAuthError = vi.fn();
 const mockClearCachedLocalToken = vi.fn();
 
 vi.mock('@/lib/api-client', async (importOriginal) => {
@@ -57,6 +59,7 @@ vi.mock('@/lib/discord-local-client', async (importOriginal) => {
   return {
     ...actual,
     fetchQuestsLocally: (...args: unknown[]) => mockFetchQuestsLocally(...args),
+    classifyLocalAuthError: (...args: unknown[]) => mockClassifyLocalAuthError(...args),
   };
 });
 
@@ -163,6 +166,10 @@ describe('quest-completion-store', () => {
     mockResolveLocalAccountToken.mockReset();
     mockCompleteQuestLocally.mockReset();
     mockFetchQuestsLocally.mockReset();
+    mockClassifyLocalAuthError.mockReset();
+    mockClassifyLocalAuthError.mockImplementation(
+      async (_token: unknown, caught: unknown) => caught,
+    );
     mockClearCachedLocalToken.mockReset();
 
     const storage = createMemoryStorage();
@@ -250,6 +257,110 @@ describe('quest-completion-store', () => {
 
     // Reconciled away once Discord cache confirmed completion
     expect(getClientQuestCompletionSnapshot().completedKeys.has(key)).toBe(false);
+  });
+
+  it('persists a server-mode completion across reloads even when the live refresh is stale', async () => {
+    writeCachedLiveQuests('acc-1', {
+      account: SAMPLE_ACCOUNT,
+      fetchedAt: '2026-12-22T08:00:00.000Z',
+      quests: [makeSampleQuest(null)],
+    });
+    mockCompleteQuest.mockResolvedValue({
+      questId: '1553154139435835392',
+      status: 'completed',
+      taskType: 'PLAY_ON_DESKTOP',
+      message: 'Quest completed.',
+    });
+    // Discord's immediate /quests/@me response has not flipped completed_at yet.
+    mockFetchLiveQuests.mockResolvedValue({
+      source: 'discord',
+      account: SAMPLE_ACCOUNT,
+      fetchedAt: '2026-12-22T08:01:00.000Z',
+      quests: [makeSampleQuest(null)],
+    });
+
+    expect(startQuestCompletion('acc-1', '1553154139435835392', 'server')).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(getClientQuestCompletionSnapshot().lastNotification?.message).toBe('Quest completed.');
+    });
+    await vi.waitFor(() => {
+      expect(readCachedLiveQuests('acc-1')?.fetchedAt).toBe('2026-12-22T08:01:00.000Z');
+    });
+
+    const cachedAfterRefresh = readCachedLiveQuests('acc-1');
+    expect(cachedAfterRefresh?.quests[0]?.user_status?.completed_at).toBeTruthy();
+    expect(isQuestRecordedCompleted('acc-1', '1553154139435835392')).toBe(true);
+
+    // Simulate a reload: in-memory completion keys are gone, persisted state remains.
+    resetQuestCompletionStoreForTests();
+    expect(getClientQuestCompletionSnapshot().completedKeys.size).toBe(0);
+    expect(readCachedLiveQuests('acc-1')?.quests[0]?.user_status?.completed_at).toBeTruthy();
+    expect(isQuestRecordedCompleted('acc-1', '1553154139435835392')).toBe(true);
+  });
+
+  it('marks already_completed server responses as persisted completions even if refresh fails', async () => {
+    writeCachedLiveQuests('acc-1', {
+      account: SAMPLE_ACCOUNT,
+      fetchedAt: '2026-12-22T08:02:00.000Z',
+      quests: [makeSampleQuest(null)],
+    });
+    mockCompleteQuest.mockResolvedValue({
+      questId: '1553154139435835392',
+      status: 'already_completed',
+      taskType: 'PLAY_ON_DESKTOP',
+      message: 'This quest is already completed.',
+    });
+    mockFetchLiveQuests.mockRejectedValue(new Error('Network offline'));
+
+    expect(startQuestCompletion('acc-1', '1553154139435835392', 'server')).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(getClientQuestCompletionSnapshot().lastNotification?.message).toBe(
+        'This quest is already completed.',
+      );
+    });
+    expect(readCachedLiveQuests('acc-1')?.quests[0]?.user_status?.completed_at).toBeTruthy();
+    expect(isQuestRecordedCompleted('acc-1', '1553154139435835392')).toBe(true);
+  });
+
+  it('skips locally recorded completions in Complete All even when cached status looks stale', async () => {
+    recordCompletedQuests('acc-1', ['quest-recorded']);
+    writeCachedLiveQuests('acc-1', {
+      account: SAMPLE_ACCOUNT,
+      fetchedAt: '2026-12-22T08:03:00.000Z',
+      quests: [makeSampleQuest(null, 'quest-recorded'), makeSampleQuest(null, 'quest-active')],
+    });
+    mockCompleteQuest.mockResolvedValue({
+      questId: 'quest-active',
+      status: 'completed',
+      taskType: 'WATCH_VIDEO',
+      message: 'Completed active quest.',
+    });
+    mockFetchLiveQuests.mockResolvedValue({
+      source: 'discord',
+      account: SAMPLE_ACCOUNT,
+      fetchedAt: '2026-12-22T08:04:00.000Z',
+      quests: [makeSampleQuest(null, 'quest-recorded'), makeSampleQuest(null, 'quest-active')],
+    });
+
+    expect(startCompleteAllQuests('acc-1', ['quest-recorded', 'quest-active'], 'server')).toBe(
+      true,
+    );
+
+    await vi.waitFor(() => {
+      expect(mockCompleteQuest).toHaveBeenCalledTimes(1);
+    });
+    expect(mockCompleteQuest).toHaveBeenCalledWith(
+      'quest-active',
+      'acc-1',
+      expect.any(AbortSignal),
+    );
+    await vi.waitFor(() => {
+      expect(getClientQuestCompletionSnapshot().lastNotification?.message).toBe(
+        'Completed all 2 queued quests.',
+      );
+    });
   });
 
   it('retains completedKeys until Discord confirms completion and reconciles manually', async () => {
@@ -374,6 +485,35 @@ describe('quest-completion-store', () => {
     await vi.waitFor(() => {
       expect(mockClearCachedLocalToken).toHaveBeenCalledWith('acc-1');
     });
+  });
+
+  it('keeps the cached token and skips duplicate refresh when a 401 is classified as transient', async () => {
+    mockResolveLocalAccountToken.mockResolvedValue({
+      account: SAMPLE_ACCOUNT,
+      token: 'local-in-memory-token',
+    });
+    mockFetchQuestsLocally.mockResolvedValue([makeSampleQuest(null)]);
+    mockCompleteQuestLocally.mockRejectedValueOnce(
+      new DiscordLocalError(
+        'Discord temporarily rejected this request, but your token is still valid. Try again.',
+        401,
+        0,
+        false,
+      ),
+    );
+
+    startQuestCompletion('acc-1', '1553154139435835392', 'local');
+
+    await vi.waitFor(() => {
+      const snapshot = getClientQuestCompletionSnapshot();
+      expect(snapshot.completingKeys.size).toBe(0);
+      expect(snapshot.lastNotification?.message).toContain('token is still valid');
+      expect(snapshot.lastNotification?.isError).toBe(true);
+    });
+
+    expect(mockClassifyLocalAuthError).toHaveBeenCalledTimes(1);
+    expect(mockClearCachedLocalToken).not.toHaveBeenCalled();
+    expect(mockFetchQuestsLocally).not.toHaveBeenCalled();
   });
 
   it('aborts in-flight completions when cancelAllActiveQuestCompletions is called', () => {

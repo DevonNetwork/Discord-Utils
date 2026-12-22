@@ -1,5 +1,14 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class QuestHeartbeatProxyDto {
   @ApiPropertyOptional({
@@ -57,6 +66,56 @@ export class QuestHeartbeatProxyDto {
   @IsOptional()
   @IsUUID()
   clientSessionId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional Discord client build number forwarded from Local Mode so X-Super-Properties matches browser-direct requests.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10_000_000)
+  clientBuildNumber?: number;
+
+  @ApiPropertyOptional({
+    description: 'Browser family forwarded from Local Mode to match browser-direct requests.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  browser?: string;
+
+  @ApiPropertyOptional({
+    description: 'Browser version forwarded from Local Mode to match browser-direct requests.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  browserVersion?: string;
+
+  @ApiPropertyOptional({
+    description: 'Browser User-Agent forwarded from Local Mode to match browser-direct requests.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  browserUserAgent?: string;
+
+  @ApiPropertyOptional({
+    description: 'Browser operating system forwarded from Local Mode.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  os?: string;
+
+  @ApiPropertyOptional({
+    description: 'Browser operating system version forwarded from Local Mode.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  osVersion?: string;
 
   @ApiPropertyOptional({
     description: 'Whether this heartbeat closes the active play session.',

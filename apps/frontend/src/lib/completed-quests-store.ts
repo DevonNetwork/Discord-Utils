@@ -50,6 +50,14 @@ export function countCompletedQuests(store: CompletedQuestsStore, accountId: str
   return store[accountId]?.length ?? 0;
 }
 
+export function getRecordedCompletedQuestIds(accountId: string): readonly string[] {
+  return getClientSnapshot()[accountId] ?? [];
+}
+
+export function isQuestRecordedCompleted(accountId: string, questId: string): boolean {
+  return getRecordedCompletedQuestIds(accountId).includes(questId);
+}
+
 function getClientSnapshot(): CompletedQuestsStore {
   try {
     const raw = window.localStorage.getItem(COMPLETED_QUESTS_STORAGE_KEY);

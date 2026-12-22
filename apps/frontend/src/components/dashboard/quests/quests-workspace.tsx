@@ -18,6 +18,7 @@ import { useT } from 'next-i18next/client';
 import { CloseCrossGlyph, QuestsGlyph } from '@/components/icons/nav-icons';
 import { ApiClientError } from '@/lib/api-client';
 import { DiscordLocalError, getLocalDiscordServerNowMs } from '@/lib/discord-local-client';
+import { useCompletedQuestsStore } from '@/lib/completed-quests-store';
 import { useExecutionMode, writeExecutionMode } from '@/lib/execution-mode-storage';
 import { fetchQuestsForMode } from '@/lib/local-quest-runner';
 import { clearAllCachedLocalTokens } from '@/lib/local-token-store';
@@ -91,6 +92,8 @@ type LiveQuestsLoadState =
     }
   | { status: 'loading'; account: ConnectedAccountSummary };
 
+const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
+
 export function QuestsWorkspace() {
   const { t } = useT(['quests', 'common']);
   const { activeConnectedAccount, connectedAccounts, isLoadingAccounts, openAddAccountModal } =
@@ -113,6 +116,7 @@ export function QuestsWorkspace() {
   );
 
   const completionState = useQuestCompletionStore();
+  const completedQuestsStore = useCompletedQuestsStore();
   const executionMode = useExecutionMode();
   const lastSeenNotificationIdRef = useRef<number>(completionState.lastNotification?.id ?? 0);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
@@ -138,6 +142,13 @@ export function QuestsWorkspace() {
     };
   }, [activeConnectedAccount]);
 
+  const persistedCompletedIds = useMemo<ReadonlySet<string>>(() => {
+    if (!activeAccountSummary) {
+      return EMPTY_STRING_SET;
+    }
+    return new Set(completedQuestsStore[activeAccountSummary.id] ?? []);
+  }, [activeAccountSummary, completedQuestsStore]);
+
   const cachedEntry = useMemo(() => {
     if (!activeAccountSummary) {
       return null;
@@ -156,8 +167,19 @@ export function QuestsWorkspace() {
     if (!cachedEntry) {
       return null;
     }
-    return cachedEntry.quests.map((quest, index) => normalizeDiscordQuest(quest, index));
-  }, [cachedEntry]);
+    return cachedEntry.quests.map((quest, index) => {
+      const normalized = normalizeDiscordQuest(quest, index);
+      if (normalized.isCompleted || !persistedCompletedIds.has(normalized.id)) {
+        return normalized;
+      }
+      return {
+        ...normalized,
+        isCompleted: true,
+        progressSeconds: normalized.taskTargetSeconds,
+        progressPercent: 100,
+      };
+    });
+  }, [cachedEntry, persistedCompletedIds]);
 
   const previewStaticFallback = Boolean(
     activeAccountSummary && previewStaticAccountId === activeAccountSummary.id,
@@ -408,7 +430,11 @@ export function QuestsWorkspace() {
         loadState.status === 'live' && !previewStaticFallback
           ? buildQuestAccountKey(loadState.account.id, quest.id)
           : null;
-      if (quest.isCompleted || (accountKey && completionState.completedKeys.has(accountKey))) {
+      if (
+        quest.isCompleted ||
+        persistedCompletedIds.has(quest.id) ||
+        (accountKey && completionState.completedKeys.has(accountKey))
+      ) {
         return 'completed';
       }
       if (quest.isEnrolled || quest.progressSeconds > 0) {
@@ -416,7 +442,7 @@ export function QuestsWorkspace() {
       }
       return 'available';
     },
-    [completionState.completedKeys, loadState, previewStaticFallback],
+    [completionState.completedKeys, loadState, persistedCompletedIds, previewStaticFallback],
   );
 
   const { activeQuests, completedQuests } = useMemo(() => {

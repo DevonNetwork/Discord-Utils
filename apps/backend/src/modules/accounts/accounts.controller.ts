@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -22,11 +23,13 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type {
-  AddConnectedAccountResponse,
-  ConnectedAccountsListResponse,
-  LocalAccountTokenResponse,
-  RemoveConnectedAccountResponse,
+import {
+  decodeDiscordBrowserClientContext,
+  DISCORD_BROWSER_CONTEXT_HEADER,
+  type AddConnectedAccountResponse,
+  type ConnectedAccountsListResponse,
+  type LocalAccountTokenResponse,
+  type RemoveConnectedAccountResponse,
 } from '@discord-utils/shared';
 import type { FastifyRequest } from 'fastify';
 import { extractClientIp } from '../../common/http/client-ip';
@@ -73,6 +76,12 @@ export class AccountsController {
     description:
       'Verifies the token against Discord, encrypts it with AES-256-GCM at rest in MongoDB, and activates the account for live quest lookups.',
   })
+  @ApiHeader({
+    name: DISCORD_BROWSER_CONTEXT_HEADER,
+    required: false,
+    description:
+      'Base64-encoded JSON browser client context (browser, browserVersion, userAgent, os, osVersion, locale, timezone) used to keep backend Discord fingerprints aligned with browser-minted tokens.',
+  })
   @ApiCreatedResponse({ description: 'Connected account verified and saved' })
   @ApiBadRequestResponse({ description: 'Malformed token input' })
   @ApiUnauthorizedResponse({ description: 'Invalid session or rejected Discord token' })
@@ -81,7 +90,17 @@ export class AccountsController {
     @Body() body: AddConnectedAccountDto,
   ): Promise<AddConnectedAccountResponse> {
     const { user } = await this.authenticateRequest(request);
-    return this.accountsService.addAccount(user._id, body.token, undefined, body.verifiedProfile);
+    const rawBrowserContext = request.headers[DISCORD_BROWSER_CONTEXT_HEADER];
+    const browserContext = decodeDiscordBrowserClientContext(
+      Array.isArray(rawBrowserContext) ? rawBrowserContext[0] : rawBrowserContext,
+    );
+    return this.accountsService.addAccount(
+      user._id,
+      body.token,
+      undefined,
+      body.verifiedProfile,
+      browserContext,
+    );
   }
 
   @Post(':id/local-token')

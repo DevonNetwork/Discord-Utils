@@ -1,10 +1,12 @@
 import {
   buildDiscordBadgesSnapshot,
   createEmptyDiscordBadgesSnapshot,
+  deriveDiscordSessionId,
   deriveFallbackExecutablePath,
   DISCORD_API_BASE,
   DISCORD_ERROR_QUEST_EXPIRED,
   DISCORD_ERROR_UNKNOWN_QUEST,
+  DISCORD_WEB_FALLBACK_BUILD_NUMBER,
   DiscordAccountProfileSchema,
   extractDiscordAuthCodeFromAuthorizePayload,
   extractDiscordProxyTicket,
@@ -26,27 +28,32 @@ import {
 } from '@discord-utils/shared';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 25_000;
-const FALLBACK_BUILD_NUMBER = 650200;
-const CLIENT_VERSION = '1.0.1281';
-const CHROME_VERSION = '152.0.7977.167';
-const ELECTRON_VERSION = '44.9.3';
 
 let serverClockOffsetMs = 0;
-let cachedSessionId: string | null = null;
 const executablePaths = new Map<string, string>();
 
 export class DiscordLocalError extends Error {
   readonly status: number;
   readonly code?: number;
+  /**
+   * `undefined` means "not verified yet"; `true` means `/users/@me`
+   * confirmed the token is invalid; `false` means the token is still valid.
+   */
+  readonly tokenInvalid?: boolean;
 
-  constructor(message: string, status: number, code?: number) {
+  constructor(message: string, status: number, code?: number, tokenInvalid?: boolean) {
     super(message);
     this.name = 'DiscordLocalError';
     this.status = status;
     this.code = code;
+    this.tokenInvalid = tokenInvalid;
   }
 
   get isAuthError(): boolean {
+    return this.status === 401 && this.tokenInvalid !== false;
+  }
+
+  get isTokenRejected(): boolean {
     return this.status === 401;
   }
 
@@ -87,20 +94,7 @@ export function getLocalDiscordServerNowMs(): number {
 
 export function resetLocalDiscordClientStateForTests(): void {
   serverClockOffsetMs = 0;
-  cachedSessionId = null;
   executablePaths.clear();
-}
-
-function getSessionUuid(): string {
-  if (cachedSessionId) {
-    return cachedSessionId;
-  }
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    cachedSessionId = crypto.randomUUID();
-  } else {
-    cachedSessionId = '00000000-0000-4000-8000-000000000000';
-  }
-  return cachedSessionId;
 }
 
 function encodeBase64Utf8(value: string): string {
@@ -116,38 +110,6 @@ function encodeBase64Utf8(value: string): string {
     return Buffer.from(value, 'utf8').toString('base64');
   }
   return btoa(value);
-}
-
-function buildDesktopClientUserAgent(platformToken: string): string {
-  return (
-    `Mozilla/5.0 (${platformToken}) AppleWebKit/537.36 (KHTML, like Gecko) ` +
-    `discord/${CLIENT_VERSION} Chrome/${CHROME_VERSION} Electron/${ELECTRON_VERSION} Safari/537.36`
-  );
-}
-
-function detectClientPlatform(): { os: string; osVersion: string; userAgent: string } {
-  const windowsUa = buildDesktopClientUserAgent('Windows NT 10.0; WOW64');
-
-  if (typeof navigator === 'undefined' || typeof navigator.userAgent !== 'string') {
-    return { os: 'Windows', osVersion: '10', userAgent: windowsUa };
-  }
-
-  const ua = navigator.userAgent;
-  if (/Mac OS X|Macintosh/i.test(ua)) {
-    return {
-      os: 'Mac OS X',
-      osVersion: '10.15.7',
-      userAgent: buildDesktopClientUserAgent('Macintosh; Intel Mac OS X 10_15_7'),
-    };
-  }
-  if (/Linux/i.test(ua) && !/Android/i.test(ua)) {
-    return {
-      os: 'Linux',
-      osVersion: '',
-      userAgent: buildDesktopClientUserAgent('X11; Linux x86_64'),
-    };
-  }
-  return { os: 'Windows', osVersion: '10', userAgent: windowsUa };
 }
 
 function resolveBrowserLocale(): string {
@@ -180,7 +142,7 @@ function detectBrowserWebClient(): {
   userAgent: string;
 } {
   const fallbackUa =
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36';
   const ua =
     typeof navigator !== 'undefined' &&
     typeof navigator.userAgent === 'string' &&
@@ -208,7 +170,7 @@ function detectBrowserWebClient(): {
   }
 
   let browser = 'Chrome';
-  let browserVersion = '136.0.0.0';
+  let browserVersion = '152.0.7977.167';
   const edgeMatch = ua.match(/Edg\/([\d.]+)/);
   const operaMatch = ua.match(/OPR\/([\d.]+)/);
   const firefoxMatch = ua.match(/Firefox\/([\d.]+)/);
@@ -239,33 +201,42 @@ export interface LocalBrowserClientContext {
   locale: string;
   timezone: string;
   clientSessionId: string;
+  clientBuildNumber: number;
+  browser: string;
+  browserVersion: string;
+  userAgent: string;
+  os: string;
+  osVersion: string;
 }
 
 /**
- * Returns the browser tab's locale, IANA timezone, and session UUID so relayed
- * play-quest heartbeats stay aligned with Local Mode browser requests.
+ * Returns the browser's locale, IANA timezone, deterministic per-token session
+ * UUID, and browser identity fields so relayed play-quest heartbeats stay
+ * aligned with Local Mode browser requests.
  */
-export function getLocalBrowserClientContext(): LocalBrowserClientContext {
+export function getLocalBrowserClientContext(token?: string): LocalBrowserClientContext {
+  const webClient = detectBrowserWebClient();
   return {
     locale: resolveBrowserLocale(),
     timezone: resolveBrowserTimezone(),
-    clientSessionId: getSessionUuid(),
+    clientSessionId: deriveDiscordSessionId(token ?? 'discord-utils-browser-session'),
+    clientBuildNumber: DISCORD_WEB_FALLBACK_BUILD_NUMBER,
+    browser: webClient.browser,
+    browserVersion: webClient.browserVersion,
+    userAgent: webClient.userAgent,
+    os: webClient.os,
+    osVersion: webClient.osVersion,
   };
 }
 
-/**
- * Builds CORS-safe Web-client Discord headers whose `X-Super-Properties` match
- * the user's actual browser `User-Agent`, browser version, OS, locale, and
- * timezone. Used for `/users/@me` token verification so Discord sees a
- * consistent browser identity instead of bare unfingerprinted requests.
- */
-export function buildBrowserWebDiscordHeaders(
+function buildBrowserDiscordHeadersWithReferrer(
   token: string,
-  options: { includeContentType?: boolean; referrerCurrent?: string } = {},
+  options: { includeContentType?: boolean; referrerCurrent?: string },
+  defaultReferrerCurrent: string,
 ): Record<string, string> {
-  const { locale, timezone, clientSessionId } = getLocalBrowserClientContext();
+  const { locale, timezone, clientSessionId } = getLocalBrowserClientContext(token);
   const webClient = detectBrowserWebClient();
-  const referrerCurrent = options.referrerCurrent ?? 'https://discord.com/channels/@me';
+  const referrerCurrent = options.referrerCurrent ?? defaultReferrerCurrent;
 
   const superProperties = encodeBase64Utf8(
     JSON.stringify({
@@ -282,7 +253,7 @@ export function buildBrowserWebDiscordHeaders(
       referrer_current: referrerCurrent,
       referring_domain_current: 'discord.com',
       release_channel: 'stable',
-      client_build_number: FALLBACK_BUILD_NUMBER,
+      client_build_number: DISCORD_WEB_FALLBACK_BUILD_NUMBER,
       client_event_source: null,
       client_launch_id: clientSessionId,
       client_app_state: 'focused',
@@ -305,53 +276,28 @@ export function buildBrowserWebDiscordHeaders(
 }
 
 /**
+ * Builds CORS-safe Web-client Discord headers whose `X-Super-Properties` match
+ * the user's actual browser identity. All browser-direct Discord requests use
+ * the same identity and deterministic session ID for a given token.
+ */
+export function buildBrowserWebDiscordHeaders(
+  token: string,
+  options: { includeContentType?: boolean; referrerCurrent?: string } = {},
+): Record<string, string> {
+  return buildBrowserDiscordHeadersWithReferrer(token, options, 'https://discord.com/channels/@me');
+}
+
+/**
  * Builds CORS-safe Discord API headers for direct browser-to-Discord quest requests.
  * Forbidden Fetch headers (Origin, Referer, User-Agent, Sec-*) are intentionally
- * omitted because the browser controls them automatically.
+ * omitted because the browser controls them automatically. The claimed browser
+ * identity matches the actual browser UA instead of mixing a fake Electron UA.
  */
 export function buildBrowserDiscordHeaders(
   token: string,
   options: { includeContentType?: boolean; referrerCurrent?: string } = {},
 ): Record<string, string> {
-  const { locale, timezone, clientSessionId } = getLocalBrowserClientContext();
-  const platform = detectClientPlatform();
-  const referrerCurrent = options.referrerCurrent ?? 'https://discord.com/quests';
-
-  const superProperties = encodeBase64Utf8(
-    JSON.stringify({
-      os: platform.os,
-      browser: 'Discord Client',
-      device: '',
-      system_locale: locale,
-      has_client_mods: false,
-      browser_user_agent: platform.userAgent,
-      browser_version: CHROME_VERSION,
-      os_version: platform.osVersion,
-      referrer: 'https://discord.com/',
-      referring_domain: 'discord.com',
-      referrer_current: referrerCurrent,
-      referring_domain_current: 'discord.com',
-      release_channel: 'stable',
-      client_build_number: FALLBACK_BUILD_NUMBER,
-      client_event_source: null,
-      client_launch_id: clientSessionId,
-      client_app_state: 'focused',
-      client_heartbeat_session_id: clientSessionId,
-    }),
-  );
-
-  const headers: Record<string, string> = {
-    Authorization: token,
-    'X-Discord-Locale': locale,
-    'X-Discord-Timezone': timezone,
-    'X-Super-Properties': superProperties,
-  };
-
-  if (options.includeContentType !== false) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  return headers;
+  return buildBrowserDiscordHeadersWithReferrer(token, options, 'https://discord.com/quests');
 }
 
 function combineAbortSignals(
@@ -438,11 +384,26 @@ async function requestDiscordJson(
     response.status === 401 ||
     (response.status === 403 && options.treatForbiddenAsAuthError === true)
   ) {
-    throw new DiscordLocalError(
+    let rawAuthBody = '';
+    try {
+      rawAuthBody = await response.text();
+    } catch {
+      rawAuthBody = '';
+    }
+    const authDetail = parseDiscordApiErrorDetail(rawAuthBody);
+    const baseMessage =
       options.authErrorMessage ??
-        'The saved token for this account is no longer valid. Re-add the account with a fresh token.',
-      response.status,
-    );
+      'The saved token for this account is no longer valid. Re-add the account with a fresh token.';
+    const context = [
+      options.action,
+      `status ${response.status}`,
+      authDetail.code === undefined ? null : `code ${authDetail.code}`,
+      authDetail.message ?? null,
+    ]
+      .filter((part): part is string => part !== null)
+      .join('; ');
+
+    throw new DiscordLocalError(`${baseMessage} (${context})`, response.status, authDetail.code);
   }
 
   if (response.status === 429) {
@@ -552,6 +513,53 @@ export async function verifyTokenLocally(
   }
 
   return parsed.data;
+}
+
+const GENERIC_INVALID_TOKEN_MESSAGE =
+  'The saved token for this account is no longer valid. Re-add the account with a fresh token.';
+const TOKEN_STILL_VALID_MESSAGE =
+  'Discord temporarily rejected this request, but your token is still valid. Try again.';
+
+/**
+ * Discord often returns a generic `401: Unauthorized` (code 0) for transient
+ * fingerprint/session mismatches. Before clearing the cached token or asking
+ * the user to re-add the account, probe `/users/@me` with the same identity.
+ */
+export async function classifyLocalAuthError(
+  token: string,
+  caught: unknown,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  if (
+    !(caught instanceof DiscordLocalError) ||
+    !caught.isTokenRejected ||
+    caught.tokenInvalid !== undefined
+  ) {
+    return caught;
+  }
+
+  try {
+    await verifyTokenLocally(token, signal);
+    const message = caught.message.includes(GENERIC_INVALID_TOKEN_MESSAGE)
+      ? caught.message.replace(GENERIC_INVALID_TOKEN_MESSAGE, TOKEN_STILL_VALID_MESSAGE)
+      : caught.message;
+    return new DiscordLocalError(message, caught.status, caught.code, false);
+  } catch (probe: unknown) {
+    if (probe instanceof DOMException && probe.name === 'AbortError') {
+      throw probe;
+    }
+    if (probe instanceof DiscordLocalError && (probe.status === 401 || probe.status === 403)) {
+      return new DiscordLocalError(caught.message, caught.status, caught.code, true);
+    }
+    return new DiscordLocalError(
+      caught.message.includes(GENERIC_INVALID_TOKEN_MESSAGE)
+        ? caught.message.replace(GENERIC_INVALID_TOKEN_MESSAGE, TOKEN_STILL_VALID_MESSAGE)
+        : caught.message,
+      caught.status,
+      caught.code,
+      false,
+    );
+  }
 }
 
 /**

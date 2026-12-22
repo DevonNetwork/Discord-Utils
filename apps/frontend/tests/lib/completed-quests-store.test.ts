@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   countCompletedQuests,
+  getRecordedCompletedQuestIds,
+  isQuestRecordedCompleted,
   mergeCompletedQuests,
   parseCompletedQuestsStore,
+  recordCompletedQuests,
   removeCompletedQuestsForAccount,
 } from '@/lib/completed-quests-store';
 
@@ -38,5 +41,33 @@ describe('completed-quests-store', () => {
     const store = { a: ['q1'], b: ['q2'] };
     expect(removeCompletedQuestsForAccount(store, 'missing')).toBe(store);
     expect(removeCompletedQuestsForAccount(store, 'a')).toEqual({ b: ['q2'] });
+  });
+
+  describe('persisted completion lookups', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('records quest ids per account and exposes membership checks', () => {
+      const map = new Map<string, string>();
+      vi.stubGlobal('window', {
+        localStorage: {
+          getItem: (key: string) => map.get(key) ?? null,
+          setItem: (key: string, value: string) => map.set(key, value),
+          removeItem: (key: string) => map.delete(key),
+        },
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      });
+
+      recordCompletedQuests('acc-a', ['q1']);
+      recordCompletedQuests('acc-a', ['q1', 'q2']);
+      recordCompletedQuests('acc-b', ['q3']);
+
+      expect(getRecordedCompletedQuestIds('acc-a')).toEqual(['q1', 'q2']);
+      expect(isQuestRecordedCompleted('acc-a', 'q2')).toBe(true);
+      expect(isQuestRecordedCompleted('acc-a', 'q3')).toBe(false);
+      expect(getRecordedCompletedQuestIds('missing')).toEqual([]);
+    });
   });
 });

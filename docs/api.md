@@ -4,44 +4,44 @@ All routes are served by the backend under `/api/v1`. With the default config th
 
 ## Endpoints
 
-| Method   | Path                                 | Auth    | Description                                                                      |
-| -------- | ------------------------------------ | ------- | -------------------------------------------------------------------------------- |
-| `GET`    | `/health`                            | none    | Service status, version, environment and uptime                                  |
-| `GET`    | `/snowflake/:id`                     | none    | Decode a Discord Snowflake ID                                                    |
-| `GET`    | `/lookup/showcase`                   | public  | Basic lookup of `SHOWCASE_USER_ID` for the landing page                          |
-| `GET`    | `/lookup/users/:id`                  | session | Advanced lookup: full profile read through a connected account                   |
-| `GET`    | `/lookup/users/:id/basic`            | session | Basic lookup: public user read with your saved bot token                         |
-| `GET`    | `/lookup/bot-token`                  | session | Show the bot saved for Basic lookups (never the token)                           |
-| `PUT`    | `/lookup/bot-token`                  | session | Check and save your bot token, encrypted                                         |
-| `DELETE` | `/lookup/bot-token`                  | session | Delete your saved bot token                                                      |
-| `GET`    | `/auth/discord`                      | none    | Start Discord sign-in                                                            |
-| `GET`    | `/auth/discord/callback`             | none    | Finish sign-in, set the session cookie, redirect                                 |
-| `GET`    | `/auth/me`                           | session | Current user and session summary                                                 |
-| `PATCH`  | `/auth/language`                     | session | Save the signed-in user's preferred website language (`en` or `ar`)              |
-| `POST`   | `/auth/logout`                       | session | End the current session                                                          |
-| `GET`    | `/auth/sessions`                     | session | List open sessions with IP, device, and activity for the signed-in account       |
-| `DELETE` | `/auth/sessions/:sessionId`          | session | Sign out one of your other sessions                                              |
-| `POST`   | `/auth/sessions/revoke-others`       | session | Sign out every session except the current one                                    |
-| `GET`    | `/accounts`                          | session | List connected Discord token accounts (metadata only)                            |
-| `POST`   | `/accounts`                          | session | Save a connected Discord account (accepts browser-verified profile from user IP) |
-| `POST`   | `/accounts/qr`                       | session | Start a Discord Remote Auth v2 QR session and return the QR URL                  |
-| `GET`    | `/accounts/qr/:sessionId`            | session | Poll status and scanned preview for an active QR session                         |
-| `DELETE` | `/accounts/qr/:sessionId`            | session | Cancel an active QR session and close its Discord WebSocket                      |
-| `POST`   | `/accounts/deactivate`               | session | Clear the active token account and return to the main account                    |
-| `POST`   | `/accounts/:id/activate`             | session | Switch the active connected Discord account                                      |
-| `POST`   | `/accounts/:id/local-token`          | session | Issue decrypted token into browser memory for Local Mode (`no-store`)            |
-| `DELETE` | `/accounts/:id`                      | session | Remove a connected Discord account and its encrypted token                       |
-| `GET`    | `/quests`                            | session | Fetch live Discord quests for the active (or specified) account (Server Mode)    |
-| `POST`   | `/quests/:questId/complete`          | session | Complete a live quest using the Questify completion flow (Server Mode)           |
-| `POST`   | `/quests/:questId/heartbeat`         | session | Relay a play-quest heartbeat with desktop Electron headers for Local Mode        |
-| `POST`   | `/quests/:questId/achievement-proxy` | session | Relay activity OAuth code to `discordsays.com` for Local Mode achievements       |
-| `GET`    | `/badges`                            | session | Badge catalog, unlocks, and quest-level progress for the active account          |
-| `POST`   | `/badges/sync`                       | session | Sync completed quest IDs and award level badges for milestones                   |
-| `GET`    | `/custom-rpc`                        | session | Get saved Custom RPC config and live Discord Gateway status                      |
-| `PUT`    | `/custom-rpc`                        | session | Save/update Custom RPC config and push live presence if active                   |
-| `POST`   | `/custom-rpc/start`                  | session | Connect to Discord Gateway and broadcast Custom RPC                              |
-| `POST`   | `/custom-rpc/stop`                   | session | Clear Custom RPC presence and close Discord Gateway connection                   |
-| `DELETE` | `/custom-rpc`                        | session | Stop Custom RPC and delete saved configuration                                   |
+| Method   | Path                                 | Auth    | Description                                                                             |
+| -------- | ------------------------------------ | ------- | --------------------------------------------------------------------------------------- |
+| `GET`    | `/health`                            | none    | Service status, version, environment and uptime                                         |
+| `GET`    | `/snowflake/:id`                     | none    | Decode a Discord Snowflake ID                                                           |
+| `GET`    | `/lookup/showcase`                   | public  | Basic lookup of `SHOWCASE_USER_ID` for the landing page                                 |
+| `GET`    | `/lookup/users/:id`                  | session | Advanced lookup: full profile read through a connected account                          |
+| `GET`    | `/lookup/users/:id/basic`            | session | Basic lookup: public user read with your saved bot token                                |
+| `GET`    | `/lookup/bot-token`                  | session | Show the bot saved for Basic lookups (never the token)                                  |
+| `PUT`    | `/lookup/bot-token`                  | session | Check and save your bot token, encrypted                                                |
+| `DELETE` | `/lookup/bot-token`                  | session | Delete your saved bot token                                                             |
+| `GET`    | `/auth/discord`                      | none    | Start Discord sign-in                                                                   |
+| `GET`    | `/auth/discord/callback`             | none    | Finish sign-in, set the session cookie, redirect                                        |
+| `GET`    | `/auth/me`                           | session | Current user and session summary                                                        |
+| `PATCH`  | `/auth/language`                     | session | Save the signed-in user's preferred website language (`en` or `ar`)                     |
+| `POST`   | `/auth/logout`                       | session | End the current session                                                                 |
+| `GET`    | `/auth/sessions`                     | session | List open sessions with IP, device, and activity for the signed-in account              |
+| `DELETE` | `/auth/sessions/:sessionId`          | session | Sign out one of your other sessions                                                     |
+| `POST`   | `/auth/sessions/revoke-others`       | session | Sign out every session except the current one                                           |
+| `GET`    | `/accounts`                          | session | List connected Discord token accounts (metadata only)                                   |
+| `POST`   | `/accounts`                          | session | Save a connected Discord account (accepts browser-verified profile and browser context) |
+| `POST`   | `/accounts/qr`                       | session | Start a Discord Remote Auth v2 QR session and return the QR URL                         |
+| `GET`    | `/accounts/qr/:sessionId`            | session | Poll status and scanned preview for an active QR session                                |
+| `DELETE` | `/accounts/qr/:sessionId`            | session | Cancel an active QR session and close its Discord WebSocket                             |
+| `POST`   | `/accounts/deactivate`               | session | Clear the active token account and return to the main account                           |
+| `POST`   | `/accounts/:id/activate`             | session | Switch the active connected Discord account                                             |
+| `POST`   | `/accounts/:id/local-token`          | session | Issue decrypted token into browser memory for Local Mode (`no-store`)                   |
+| `DELETE` | `/accounts/:id`                      | session | Remove a connected Discord account and its encrypted token                              |
+| `GET`    | `/quests`                            | session | Fetch live Discord quests for the active (or specified) account (Server Mode)           |
+| `POST`   | `/quests/:questId/complete`          | session | Complete a live quest using the Questify completion flow (Server Mode)                  |
+| `POST`   | `/quests/:questId/heartbeat`         | session | Relay a play-quest heartbeat with a stable desktop client identity                      |
+| `POST`   | `/quests/:questId/achievement-proxy` | session | Relay activity OAuth code to `discordsays.com` for Local Mode achievements              |
+| `GET`    | `/badges`                            | session | Badge catalog, unlocks, and quest-level progress for the active account                 |
+| `POST`   | `/badges/sync`                       | session | Sync completed quest IDs and award level badges for milestones                          |
+| `GET`    | `/custom-rpc`                        | session | Get saved Custom RPC config and live Discord Gateway status                             |
+| `PUT`    | `/custom-rpc`                        | session | Save/update Custom RPC config and push live presence if active                          |
+| `POST`   | `/custom-rpc/start`                  | session | Connect to Discord Gateway and broadcast Custom RPC                                     |
+| `POST`   | `/custom-rpc/stop`                   | session | Clear Custom RPC presence and close Discord Gateway connection                          |
+| `DELETE` | `/custom-rpc`                        | session | Stop Custom RPC and delete saved configuration                                          |
 
 ## Details
 
@@ -101,13 +101,17 @@ Implements Discord's Remote Auth v2 QR-code linking flow (`wss://remote-auth-gat
 - `GET /accounts/qr/:sessionId`: owner-scoped poll returning live progress (`ready`, `scanned` with decrypted avatar/username preview, `exchanging`, `completed` with `accountResult`, `cancelled`, `expired`, or `failed`). Once the user approves on Discord mobile, the backend exchanges the ticket at `/users/@me/remote-auth/login`, decrypts the token in memory, encrypts it at rest with AES-256-GCM via `AccountsService`, and wipes the ephemeral RSA key. Raw tokens are never logged or returned.
 - `DELETE /accounts/qr/:sessionId`: closes the upstream WebSocket and releases session memory immediately. Idle sessions whose client stops polling are also reaped automatically (`REMOTE_AUTH_IDLE_ABORT_MS`).
 
+### `POST /accounts`
+
+Accepts `{ token, verifiedProfile? }`. The optional base64-encoded `X-DU-Browser-Context` header carries the browser's `browser`, `browserVersion`, `userAgent`, `os`, `osVersion`, `locale`, and `timezone` so the backend can reuse the same browser fingerprint as the token's minting origin for later Discord calls (Local Mode heartbeat relays and Server Mode). The context is stored on the connected account and restored from MongoDB before backend requests; QR-linked desktop tokens have no browser context and use the configured desktop client profile instead.
+
 ### `POST /accounts/:id/local-token`
 
 Owner-authenticated, rate-limited endpoint returning `{ account, token }` with `Cache-Control: no-store, no-cache, must-revalidate, private` and `Pragma: no-cache`. Used exclusively when **Local Mode** (the default) is active so the frontend can hold the token strictly in transient JavaScript memory and send Discord Quest requests directly from the user's browser IP.
 
 ### `POST /quests/:questId/heartbeat`
 
-Owner-authenticated relay used by Local Mode for play quests (`PLAY_ON_DESKTOP`, `PLAY_ON_XBOX`, `PLAY_ON_PLAYSTATION`, `PLAY_ACTIVITY`). Discord's `/quests/{id}/heartbeat` endpoint requires an `Electron` desktop `User-Agent` header, which browsers cannot set via Fetch (`User-Agent` is a forbidden header name). While Local Mode fetches quests, enrolls, and resolves the game `executablePath` directly from the user's browser IP, each 30-second play heartbeat is relayed through this endpoint with desktop Electron headers and the browser's forwarded `locale`, `timezone`, and `clientSessionId` (so the backend skips `/applications/public` and avoids cross-account session correlation). Returns `{ userStatus }` so the browser updates quest progress in real time.
+Owner-authenticated relay used by Local Mode for play quests (`PLAY_ON_DESKTOP`, `PLAY_ON_XBOX`, `PLAY_ON_PLAYSTATION`, `PLAY_ACTIVITY`). Discord's `/quests/{id}/heartbeat` endpoint expects a desktop `Electron`-compatible `User-Agent` header, which browsers cannot set via Fetch (`User-Agent` is a forbidden header name). While Local Mode fetches quests, enrolls, and resolves the game `executablePath` directly from the user's browser IP, each 30-second play heartbeat is relayed through this endpoint. The browser forwards its `locale`, `timezone`, deterministic `clientSessionId`, and browser telemetry. For browser-minted tokens, the backend keeps the stored browser `X-Super-Properties` fingerprint (Chrome/version, web client build `698700`, matching `sec-ch-ua`) and overrides only the forbidden `User-Agent` header with the configured Electron-compatible desktop UA; desktop QR-linked tokens send the full desktop identity. The default desktop profile matches the current Rust/Phoenix client (`discord/1.0.175`, `Chrome/152.0.7977.169`, `Electron/44.12.1`, client build `698224`, native build `101989`); set `DISCORD_CLIENT_PROFILE=electron` to use the legacy Electron profile (`discord/1.0.9275`, `Electron/44.13.2`, client build `698700`, native build `101988`). Individual fields can be overridden with `DISCORD_CLIENT_VERSION`, `DISCORD_CLIENT_BUILD_NUMBER`, `DISCORD_NATIVE_BUILD_NUMBER`, `DISCORD_CHROME_VERSION`, `DISCORD_ELECTRON_VERSION`, `DISCORD_OS_VERSION`, `DISCORD_OS_SDK_VERSION`, and `DISCORD_OS_BUILD_REVISION` after Discord client updates. The backend skips `/applications/public` when `executablePath` is supplied and avoids cross-account session correlation. Returns `{ userStatus }` so the browser updates quest progress in real time.
 
 ### `POST /quests/:questId/achievement-proxy`
 

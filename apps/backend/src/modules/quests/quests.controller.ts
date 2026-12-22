@@ -163,9 +163,9 @@ export class QuestsController {
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @ApiOperation({
-    summary: 'Relay a play-quest heartbeat with desktop Electron headers for Local Mode',
+    summary: 'Relay a play-quest heartbeat with a desktop-compatible User-Agent',
     description:
-      'Sends a single Discord /quests/:questId/heartbeat request using desktop Electron client headers that browsers cannot set via Fetch.',
+      'Sends a single Discord /quests/:questId/heartbeat request using browser-matching X-Super-Properties for browser-minted tokens and the configured desktop User-Agent header that browsers cannot set via Fetch.',
   })
   @ApiParam({ name: 'questId', description: 'Discord quest snowflake ID' })
   @ApiOkResponse({ description: 'Updated Discord quest user status returned by the heartbeat' })

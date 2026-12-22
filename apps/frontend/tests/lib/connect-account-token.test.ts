@@ -72,27 +72,13 @@ describe('connectAccountWithBrowserVerification', () => {
     );
   });
 
-  it('also verifies pasted tokens from the user browser IP in Server Mode without caching locally', async () => {
+  it('lets the backend verify with its desktop identity in Server Mode without caching locally', async () => {
     const deps = makeDeps();
 
     const result = await connectAccountWithBrowserVerification(TOKEN, 'server', { deps });
 
     expect(result).toBe(SAMPLE_RESPONSE);
-    expect(deps.verifyLocally).toHaveBeenCalledWith(TOKEN, undefined);
-    expect(deps.saveAccount).toHaveBeenCalledWith(TOKEN, {
-      signal: undefined,
-      verifiedProfile: SAMPLE_PROFILE,
-    });
-    expect(deps.cacheLocalToken).not.toHaveBeenCalled();
-  });
-
-  it('falls back to backend verification only when Server Mode is active and browser cannot reach Discord over the network', async () => {
-    const deps = makeDeps({
-      verifyLocally: vi.fn().mockRejectedValue(new DiscordLocalError('Network error', 0)),
-    });
-
-    await connectAccountWithBrowserVerification(TOKEN, 'server', { deps });
-
+    expect(deps.verifyLocally).not.toHaveBeenCalled();
     expect(deps.saveAccount).toHaveBeenCalledWith(TOKEN, {
       signal: undefined,
       verifiedProfile: undefined,
@@ -100,27 +86,21 @@ describe('connectAccountWithBrowserVerification', () => {
     expect(deps.cacheLocalToken).not.toHaveBeenCalled();
   });
 
-  it('never retries from the server IP when Discord rejects the token or rate-limits in Server Mode', async () => {
+  it('does not save the account when browser verification fails in Local Mode', async () => {
     const rejectedDeps = makeDeps({
-      verifyLocally: vi.fn().mockRejectedValue(new DiscordLocalError('Rejected token', 401)),
+      verifyLocally: vi
+        .fn()
+        .mockRejectedValue(new DiscordLocalError('Rejected token', 401, 0, true)),
     });
 
     await expect(
-      connectAccountWithBrowserVerification(TOKEN, 'server', { deps: rejectedDeps }),
+      connectAccountWithBrowserVerification(TOKEN, 'local', { deps: rejectedDeps }),
     ).rejects.toThrow('Rejected token');
     expect(rejectedDeps.saveAccount).not.toHaveBeenCalled();
-
-    const rateLimitedDeps = makeDeps({
-      verifyLocally: vi.fn().mockRejectedValue(new DiscordLocalError('Rate limited', 429)),
-    });
-
-    await expect(
-      connectAccountWithBrowserVerification(TOKEN, 'server', { deps: rateLimitedDeps }),
-    ).rejects.toThrow('Rate limited');
-    expect(rateLimitedDeps.saveAccount).not.toHaveBeenCalled();
+    expect(rejectedDeps.cacheLocalToken).not.toHaveBeenCalled();
   });
 
-  it('does not fall back to backend verification on network errors when Local Mode is active', async () => {
+  it('does not save the account on browser network errors when Local Mode is active', async () => {
     const deps = makeDeps({
       verifyLocally: vi.fn().mockRejectedValue(new DiscordLocalError('Browser network error', 0)),
     });
@@ -129,5 +109,6 @@ describe('connectAccountWithBrowserVerification', () => {
       'Browser network error',
     );
     expect(deps.saveAccount).not.toHaveBeenCalled();
+    expect(deps.cacheLocalToken).not.toHaveBeenCalled();
   });
 });

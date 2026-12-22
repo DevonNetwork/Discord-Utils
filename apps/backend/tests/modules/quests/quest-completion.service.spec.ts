@@ -413,6 +413,12 @@ describe('QuestCompletionService', () => {
       locale: 'tr-TR',
       timezone: 'Europe/Istanbul',
       clientSessionId: '11111111-2222-4333-8444-555555555555',
+      clientBuildNumber: 698_700,
+      browser: 'Chrome',
+      browserVersion: '152.0.7977.167',
+      browserUserAgent: 'Mozilla/5.0 Chrome/152.0.7977.167 Safari/537.36',
+      os: 'Windows',
+      osVersion: '10',
       terminal: false,
     });
 
@@ -424,6 +430,12 @@ describe('QuestCompletionService', () => {
       locale: 'tr-TR',
       timezone: 'Europe/Istanbul',
       clientSessionId: '11111111-2222-4333-8444-555555555555',
+      clientBuildNumber: 698_700,
+      browser: 'Chrome',
+      browserVersion: '152.0.7977.167',
+      browserUserAgent: 'Mozilla/5.0 Chrome/152.0.7977.167 Safari/537.36',
+      os: 'Windows',
+      osVersion: '10',
       terminal: false,
     });
     expect(userStatus?.progress?.['PLAY_ON_DESKTOP']?.value).toBe(30);

@@ -257,6 +257,12 @@ export class QuestCompletionService {
       locale: payload.locale,
       timezone: payload.timezone,
       clientSessionId: payload.clientSessionId,
+      clientBuildNumber: payload.clientBuildNumber,
+      browser: payload.browser,
+      browserVersion: payload.browserVersion,
+      browserUserAgent: payload.browserUserAgent,
+      os: payload.os,
+      osVersion: payload.osVersion,
       terminal: payload.terminal ?? false,
     });
   }

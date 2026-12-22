@@ -8,7 +8,7 @@ import type { AppEnv } from '../../config/env.validation';
 import {
   buildDiscordDesktopHeaders,
   DISCORD_API_BASE,
-  DISCORD_DESKTOP_USER_AGENT,
+  getDiscordDesktopUserAgent,
 } from '../accounts/discord-desktop-headers';
 
 export const DISCORD_GATEWAY_URL = 'wss://gateway.discord.gg/?v=9&encoding=json';
@@ -52,7 +52,7 @@ export class CustomRpcGatewayClient {
     return new WebSocket(DISCORD_GATEWAY_URL, {
       headers: {
         Origin: 'https://discord.com',
-        'User-Agent': DISCORD_DESKTOP_USER_AGENT,
+        'User-Agent': getDiscordDesktopUserAgent(),
       },
       handshakeTimeout: HANDSHAKE_TIMEOUT_MS,
     });

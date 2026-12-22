@@ -208,6 +208,12 @@ describe('shared quest completion helpers', () => {
         locale: 'en-US',
         timezone: 'Europe/Istanbul',
         clientSessionId: '11111111-2222-4333-8444-555555555555',
+        clientBuildNumber: 698_700,
+        browser: 'Chrome',
+        browserVersion: '152.0.7977.167',
+        browserUserAgent: 'Mozilla/5.0 Chrome/152.0.7977.167 Safari/537.36',
+        os: 'Windows',
+        osVersion: '10',
         terminal: false,
       }).success,
     ).toBe(true);
@@ -233,6 +239,12 @@ describe('shared quest completion helpers', () => {
     expect(
       QuestHeartbeatProxyRequestSchema.safeParse({
         clientSessionId: 'not-a-uuid',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      QuestHeartbeatProxyRequestSchema.safeParse({
+        clientBuildNumber: 0,
       }).success,
     ).toBe(false);
 

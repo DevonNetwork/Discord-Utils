@@ -99,6 +99,8 @@ All five must pass. See [CONTRIBUTING.md](../CONTRIBUTING.md) for branch and com
 The root `Dockerfile` packages both `@discord-utils/frontend` (Next.js standalone) and `@discord-utils/backend` (NestJS + Fastify) into a single container:
 
 - Next.js listens on `PORT` (`0.0.0.0:$PORT`, defaulting to `3000`) and proxies `/api/*` requests to the internal NestJS process (`127.0.0.1:4000`) via `BACKEND_INTERNAL_URL`.
+- The `/api/*` rewrite uses `experimental.proxyTimeout = 1_200_000` (20 minutes) in `apps/frontend/next.config.ts`, overriding Next.js's 30-second default so long-running Server Mode quest completions (Play quests can take ~15 minutes) are not cut off with a `500` proxy error.
+- `experimental.memoryBasedWorkersCount = true` in `apps/frontend/next.config.ts` scales Next.js static-page build workers to available memory (minimum 4) instead of spawning one per CPU core, preventing V8 OOM during `pnpm build` on low-memory hosts.
 - `NEXT_PUBLIC_API_URL` defaults to `/api/v1` at image build time so browser requests and OAuth session cookies stay same-origin.
 - Configure these required runtime environment variables in production (`NODE_ENV=production`):
   - `MONGODB_URI`

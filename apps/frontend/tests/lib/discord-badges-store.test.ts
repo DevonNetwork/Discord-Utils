@@ -8,15 +8,18 @@ vi.mock('@/lib/api-client', () => ({
 vi.mock('@/lib/discord-local-client', () => ({
   DiscordLocalError: class DiscordLocalError extends Error {
     readonly status: number;
-    constructor(message: string, status: number) {
+    readonly tokenInvalid?: boolean;
+    constructor(message: string, status: number, _code?: number, tokenInvalid?: boolean) {
       super(message);
       this.status = status;
+      this.tokenInvalid = tokenInvalid;
     }
     get isAuthError(): boolean {
-      return this.status === 401;
+      return this.status === 401 && this.tokenInvalid !== false;
     }
   },
   fetchUserBadgesLocally: vi.fn(),
+  classifyLocalAuthError: vi.fn(async (_token: string, caught: unknown) => caught),
 }));
 
 vi.mock('@/lib/local-token-store', () => ({
@@ -36,8 +39,12 @@ import {
   parseDiscordBadgesCacheStore,
   writeCachedDiscordBadges,
 } from '@/lib/discord-badges-store';
-import { fetchUserBadgesLocally } from '@/lib/discord-local-client';
-import { resolveLocalAccountToken } from '@/lib/local-token-store';
+import {
+  classifyLocalAuthError,
+  DiscordLocalError,
+  fetchUserBadgesLocally,
+} from '@/lib/discord-local-client';
+import { clearCachedLocalToken, resolveLocalAccountToken } from '@/lib/local-token-store';
 
 function createMemoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -95,6 +102,7 @@ describe('discord-badges-store', () => {
     });
     clearAllCachedDiscordBadges();
     vi.clearAllMocks();
+    vi.mocked(classifyLocalAuthError).mockImplementation(async (_token, caught) => caught);
   });
 
   afterEach(() => {
@@ -241,5 +249,56 @@ describe('discord-badges-store', () => {
       target: 'self',
     });
     expect(fetchUserBadges).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the local token on a transient 401 and clears it only when classification confirms rejection', async () => {
+    vi.mocked(resolveLocalAccountToken).mockResolvedValue({
+      account: {
+        id: 'acc-1',
+        discordId: '651322441989226499',
+        username: 'devon',
+        globalName: 'Devon',
+        displayName: 'Devon',
+        avatar: null,
+        avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      },
+      token: 'mem-only-token',
+    });
+    vi.mocked(fetchUserBadgesLocally).mockRejectedValueOnce(
+      new DiscordLocalError('401: Unauthorized', 401),
+    );
+    vi.mocked(classifyLocalAuthError).mockResolvedValueOnce(
+      new DiscordLocalError(
+        'Discord temporarily rejected this request, but your token is still valid.',
+        401,
+        0,
+        false,
+      ),
+    );
+
+    await expect(
+      loadDiscordBadges({
+        accountId: 'acc-1',
+        targetDiscordId: '651322441989226499',
+        mode: 'local',
+      }),
+    ).rejects.toThrow('token is still valid');
+    expect(clearCachedLocalToken).not.toHaveBeenCalled();
+
+    vi.mocked(fetchUserBadgesLocally).mockRejectedValueOnce(
+      new DiscordLocalError('401: Unauthorized', 401),
+    );
+    vi.mocked(classifyLocalAuthError).mockResolvedValueOnce(
+      new DiscordLocalError('The saved token is no longer valid.', 401, 0, true),
+    );
+
+    await expect(
+      loadDiscordBadges({
+        accountId: 'acc-1',
+        targetDiscordId: '651322441989226499',
+        mode: 'local',
+      }),
+    ).rejects.toThrow('no longer valid');
+    expect(clearCachedLocalToken).toHaveBeenCalledWith('acc-1');
   });
 });

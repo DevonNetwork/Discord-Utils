@@ -10,6 +10,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import type { AppEnv } from './config/env.validation';
+import { configureDiscordDesktopIdentity } from './modules/accounts/discord-desktop-headers';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
@@ -33,6 +34,18 @@ async function bootstrap(): Promise<void> {
   const sessionSecret = config.get('SESSION_SECRET', { infer: true });
   const swaggerFlag = config.get('SWAGGER_ENABLED', { infer: true });
   const swaggerEnabled = swaggerFlag ?? nodeEnv !== 'production';
+
+  configureDiscordDesktopIdentity({
+    profile: config.get('DISCORD_CLIENT_PROFILE', { infer: true }),
+    clientVersion: config.get('DISCORD_CLIENT_VERSION', { infer: true }),
+    clientBuildNumber: config.get('DISCORD_CLIENT_BUILD_NUMBER', { infer: true }),
+    nativeBuildNumber: config.get('DISCORD_NATIVE_BUILD_NUMBER', { infer: true }),
+    chromeVersion: config.get('DISCORD_CHROME_VERSION', { infer: true }),
+    electronVersion: config.get('DISCORD_ELECTRON_VERSION', { infer: true }),
+    osVersion: config.get('DISCORD_OS_VERSION', { infer: true }),
+    osSdkVersion: config.get('DISCORD_OS_SDK_VERSION', { infer: true }),
+    osBuildRevision: config.get('DISCORD_OS_BUILD_REVISION', { infer: true }),
+  });
 
   await app.register(cookie, {
     secret: sessionSecret,

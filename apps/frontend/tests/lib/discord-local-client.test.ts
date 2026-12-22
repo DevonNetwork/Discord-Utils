@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import {
   buildBrowserDiscordHeaders,
   buildBrowserWebDiscordHeaders,
+  classifyLocalAuthError,
   DiscordLocalError,
   enrollQuestLocally,
   fetchQuestsLocally,
@@ -86,9 +87,13 @@ describe('discord-local-client', () => {
     const decoded = JSON.parse(
       Buffer.from(headers['X-Super-Properties'] ?? '', 'base64').toString('utf8'),
     ) as Record<string, unknown>;
-    expect(decoded.browser).toBe('Discord Client');
+    expect(decoded.browser).not.toBe('Discord Client');
     expect(decoded.release_channel).toBe('stable');
-    expect(String(decoded.browser_user_agent)).toContain('Electron/');
+    expect(String(decoded.browser_user_agent)).not.toContain('Electron/');
+    expect(decoded.browser_user_agent).toBe(getLocalBrowserClientContext(TOKEN).userAgent);
+    expect(decoded.browser_version).toBe('152.0.7977.167');
+    expect(decoded.client_build_number).toBe(698700);
+    expect(decoded.client_launch_id).toBe(getLocalBrowserClientContext(TOKEN).clientSessionId);
   });
 
   it('verifies a token directly against Discord /users/@me with browser web X-Super-Properties and credentials omitted', async () => {
@@ -127,10 +132,21 @@ describe('discord-local-client', () => {
     ) as Record<string, unknown>;
     expect(decoded.browser).not.toBe('Discord Client');
     expect(decoded.referrer_current).toBe('https://discord.com/channels/@me');
-    expect(decoded.client_launch_id).toBe(getLocalBrowserClientContext().clientSessionId);
+    expect(decoded.client_launch_id).toBe(getLocalBrowserClientContext(TOKEN).clientSessionId);
 
     const webHeaders = buildBrowserWebDiscordHeaders(TOKEN, { includeContentType: false });
-    expect(webHeaders['X-Super-Properties']).toBeTruthy();
+    const questHeaders = buildBrowserDiscordHeaders(TOKEN, { includeContentType: false });
+    const webDecoded = JSON.parse(
+      Buffer.from(webHeaders['X-Super-Properties'] ?? '', 'base64').toString('utf8'),
+    ) as Record<string, unknown>;
+    const questDecoded = JSON.parse(
+      Buffer.from(questHeaders['X-Super-Properties'] ?? '', 'base64').toString('utf8'),
+    ) as Record<string, unknown>;
+    expect(webDecoded.browser).toBe(questDecoded.browser);
+    expect(webDecoded.browser_user_agent).toBe(questDecoded.browser_user_agent);
+    expect(webDecoded.browser_version).toBe(questDecoded.browser_version);
+    expect(webDecoded.client_launch_id).toBe(questDecoded.client_launch_id);
+    expect(webDecoded.client_build_number).toBe(questDecoded.client_build_number);
   });
 
   it('fetches quests directly from /quests/@me and skips unrecognized entries', async () => {
@@ -241,6 +257,89 @@ describe('discord-local-client', () => {
 
     const proxyTicket = await requestProxyTicketLocally(TOKEN, APP_ID);
     expect(proxyTicket).toBe('proxy-ticket-xyz');
+  });
+
+  it('keeps a generic 401 transient when /users/@me succeeds with the same identity', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }),
+    );
+    const caught = await fetchQuestsLocally(TOKEN).catch((error: unknown) => error);
+    expect(caught).toBeInstanceOf(DiscordLocalError);
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        id: '175928847299117063',
+        username: 'devon',
+        global_name: 'Devon',
+        discriminator: '0',
+        avatar: 'abc',
+        banner: null,
+        accent_color: 0x5865f2,
+      }),
+    );
+
+    const classified = await classifyLocalAuthError(TOKEN, caught);
+
+    expect(classified).toBeInstanceOf(DiscordLocalError);
+    const error = classified as DiscordLocalError;
+    expect(error.status).toBe(401);
+    expect(error.tokenInvalid).toBe(false);
+    expect(error.isTokenRejected).toBe(true);
+    expect(error.isAuthError).toBe(false);
+    expect(error.message).toContain('token is still valid');
+    expect(error.message).not.toContain('no longer valid');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe('https://discord.com/api/v9/users/@me');
+    const probeHeaders = (fetchMock.mock.calls[1]?.[1]?.headers ?? {}) as Record<string, string>;
+    expect(probeHeaders.Authorization).toBe(TOKEN);
+    expect(probeHeaders['X-Super-Properties']).toBe(
+      buildBrowserWebDiscordHeaders(TOKEN, { includeContentType: false })['X-Super-Properties'],
+    );
+    expect(probeHeaders['X-Discord-Locale']).toBeTruthy();
+    expect(probeHeaders['X-Discord-Timezone']).toBeTruthy();
+  });
+
+  it('confirms the token is invalid only when /users/@me also rejects it', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }),
+    );
+    const caught = await fetchQuestsLocally(TOKEN).catch((error: unknown) => error);
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }),
+    );
+    const classified = await classifyLocalAuthError(TOKEN, caught);
+
+    expect(classified).toBeInstanceOf(DiscordLocalError);
+    const error = classified as DiscordLocalError;
+    expect(error.status).toBe(401);
+    expect(error.tokenInvalid).toBe(true);
+    expect(error.isAuthError).toBe(true);
+    expect(error.message).toContain('no longer valid');
+  });
+
+  it('passes through non-401 errors without probing /users/@me', async () => {
+    const original = new DiscordLocalError('Forbidden', 403);
+    const classified = await classifyLocalAuthError(TOKEN, original);
+
+    expect(classified).toBe(original);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns deterministic browser identity and build number for heartbeat forwarding', () => {
+    const first = getLocalBrowserClientContext(TOKEN);
+    const repeated = getLocalBrowserClientContext(TOKEN);
+    const other = getLocalBrowserClientContext('other.token.value');
+
+    expect(first).toEqual(repeated);
+    expect(first.clientSessionId).toBe(repeated.clientSessionId);
+    expect(first.clientSessionId).not.toBe(other.clientSessionId);
+    expect(first.clientBuildNumber).toBe(698_700);
+    expect(first.browser).toBeTruthy();
+    expect(first.browserVersion).toBeTruthy();
+    expect(first.userAgent).toBeTruthy();
+    expect(first.os).toBeTruthy();
   });
 
   it('maps network errors to DiscordLocalError without leaking tokens', async () => {
