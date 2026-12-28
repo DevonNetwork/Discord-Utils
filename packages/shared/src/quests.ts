@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ConnectedAccountSummarySchema } from './accounts';
+import { SnowflakeIdSchema } from './snowflake';
 
 export const DISCORD_CDN_ORIGIN = 'https://cdn.discordapp.com';
 
@@ -764,4 +765,56 @@ export function filterAndSortQuests(
         return left.suggestedRank - right.suggestedRank;
     }
   });
+}
+
+export const MAX_SEEN_QUEST_IDS = 500;
+
+export const SeenQuestsResponseSchema = z.object({
+  accountId: z.string().nullable(),
+  questIds: z.array(SnowflakeIdSchema),
+  hasHistory: z.boolean(),
+});
+export type SeenQuestsResponse = z.infer<typeof SeenQuestsResponseSchema>;
+
+export const SaveSeenQuestsRequestSchema = z.object({
+  questIds: z.array(SnowflakeIdSchema).max(MAX_SEEN_QUEST_IDS),
+});
+export type SaveSeenQuestsRequest = z.infer<typeof SaveSeenQuestsRequestSchema>;
+
+/**
+ * Returns the IDs of quests the owner has not seen yet. Expired and completed
+ * quests never count as new, so the badge cannot point at a quest that is
+ * already gone or already finished.
+ */
+export interface UnseenQuestOptions {
+  nowMs?: number;
+  hasHistory?: boolean;
+}
+
+export function findUnseenQuestIds(
+  quests: readonly DiscordQuest[],
+  seenQuestIds: Iterable<string>,
+  options: UnseenQuestOptions = {},
+): string[] {
+  const { nowMs = Date.now(), hasHistory = true } = options;
+  if (!hasHistory) {
+    return [];
+  }
+
+  const seen = new Set(seenQuestIds);
+  const unseenQuestIds: string[] = [];
+
+  for (const quest of quests) {
+    if (
+      seen.has(quest.id) ||
+      isDiscordQuestCompleted(quest) ||
+      isDiscordQuestExpired(quest, nowMs)
+    ) {
+      continue;
+    }
+
+    unseenQuestIds.push(quest.id);
+  }
+
+  return unseenQuestIds;
 }

@@ -20,7 +20,9 @@ import {
   RemoveConnectedAccountResponseSchema,
   RevokeSessionsResponseSchema,
   SaveBotTokenRequestSchema,
+  SaveSeenQuestsRequestSchema,
   SavedBotResponseSchema,
+  SeenQuestsResponseSchema,
   SnowflakeIdSchema,
   SyncBadgesRequestSchema,
   UpdateLanguagePreferenceRequestSchema,
@@ -49,6 +51,7 @@ import {
   type RemoveConnectedAccountResponse,
   type RevokeSessionsResponse,
   type SavedBotResponse,
+  type SeenQuestsResponse,
   type SyncBadgesRequest,
   type UpdateLanguagePreferenceResponse,
   type UserBadgesResponse,
@@ -613,6 +616,57 @@ export async function fetchLiveQuests(
 
   const json: unknown = await response.json();
   return LiveQuestsResponseSchema.parse(json);
+}
+
+export async function fetchSeenQuests(
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<SeenQuestsResponse> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const response = await fetch(`${getApiBaseUrl()}/quests/seen${query}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to fetch seen quests (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return SeenQuestsResponseSchema.parse(json);
+}
+
+export async function saveSeenQuests(
+  questIds: readonly string[],
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<SeenQuestsResponse> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const payload = SaveSeenQuestsRequestSchema.parse({ questIds });
+  const response = await fetch(`${getApiBaseUrl()}/quests/seen${query}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to save seen quests (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return SeenQuestsResponseSchema.parse(json);
 }
 
 /**

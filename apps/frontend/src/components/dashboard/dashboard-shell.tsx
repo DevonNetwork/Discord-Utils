@@ -15,6 +15,7 @@ import {
   writeStoredSidebarWidth,
 } from './sidebar-layout';
 import { SidebarNav } from './sidebar-nav';
+import { UnseenQuestsRefresher } from './unseen-quests-refresher';
 
 interface DashboardShellProps {
   children: ReactNode;
@@ -90,6 +91,8 @@ export function DashboardShell({ children }: DashboardShellProps) {
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
         />
+
+        <UnseenQuestsRefresher />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header

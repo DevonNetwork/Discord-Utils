@@ -26,6 +26,7 @@ import {
   SETTINGS_NAV_ITEM,
   type DashboardNavItem,
 } from './navigation';
+import { useUnseenQuestCount } from '@/lib/unseen-quests-store';
 import { ProfileMenu } from './profile-menu';
 import {
   clampSidebarWidth,
@@ -202,6 +203,8 @@ export function SidebarNav({
         break;
     }
   };
+
+  const unseenQuestCount = useUnseenQuestCount();
 
   const settingsActive = isNavItemActive(SETTINGS_NAV_ITEM.href, pathname);
 
@@ -384,6 +387,7 @@ export function SidebarNav({
                               item={item}
                               active={isNavItemActive(item.href, pathname)}
                               collapsed={isCollapsed}
+                              unseenCount={item.id === 'quests' ? unseenQuestCount : 0}
                               onSelect={isMobileDrawer ? onCloseMobile : undefined}
                             />
                           </li>
@@ -485,10 +489,11 @@ interface SidebarLinkProps {
   item: DashboardNavItem;
   active: boolean;
   collapsed: boolean;
+  unseenCount?: number;
   onSelect?: () => void;
 }
 
-function SidebarLink({ item, active, collapsed, onSelect }: SidebarLinkProps) {
+function SidebarLink({ item, active, collapsed, unseenCount = 0, onSelect }: SidebarLinkProps) {
   const { t } = useT(['dashboard', 'common']);
   const Icon = item.icon;
   const label = t(`navItems.${item.id}.label`, { defaultValue: item.label });
@@ -521,7 +526,17 @@ function SidebarLink({ item, active, collapsed, onSelect }: SidebarLinkProps) {
         <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap ps-3">
           <span className="truncate">{label}</span>
 
-          {item.isNew ? (
+          {unseenCount > 0 ? (
+            <span
+              aria-label={t('navItems.quests.unseenCount', {
+                count: unseenCount,
+                defaultValue: '{{count}} new',
+              })}
+              className="shrink-0 rounded-full bg-[#5865f2] px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-white"
+            >
+              {unseenCount > 99 ? '99+' : unseenCount}
+            </span>
+          ) : item.isNew ? (
             <span className="shrink-0 rounded-full bg-[#5865f2] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] leading-none text-white">
               {t('actions.new', { ns: 'common' })}
             </span>

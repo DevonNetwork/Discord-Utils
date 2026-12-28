@@ -26,11 +26,13 @@ import { Throttle } from '@nestjs/throttler';
 import {
   CompleteAchievementProxyRequestSchema,
   QuestHeartbeatProxyRequestSchema,
+  SaveSeenQuestsRequestSchema,
   SnowflakeIdSchema,
   type CompleteAchievementProxyResponse,
   type LiveQuestsResponse,
   type QuestCompletionResponse,
   type QuestHeartbeatProxyResponse,
+  type SeenQuestsResponse,
 } from '@discord-utils/shared';
 import type { FastifyRequest } from 'fastify';
 import { extractClientIp } from '../../common/http/client-ip';
@@ -38,6 +40,7 @@ import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from '../auth/auth.service';
 import { CompleteAchievementProxyDto } from './dto/complete-achievement-proxy.dto';
 import { QuestHeartbeatProxyDto } from './dto/quest-heartbeat-proxy.dto';
+import { SaveSeenQuestsDto } from './dto/save-seen-quests.dto';
 import { QuestCompletionService } from './quest-completion.service';
 import { QuestsService } from './quests.service';
 
@@ -76,6 +79,66 @@ export class QuestsController {
 
     const { user } = await this.authService.resolveAuthenticatedContext(rawToken, clientIp);
     return this.questsService.fetchQuestsForOwner(user._id, accountId);
+  }
+
+  @Get('seen')
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @ApiOperation({
+    summary: 'Read the quest IDs already seen for a connected account',
+    description:
+      'Returns the stored seen-quest IDs so the client can work out how many quests are new from the list it already fetched. This endpoint reads MongoDB only and never calls Discord.',
+  })
+  @ApiQuery({
+    name: 'accountId',
+    required: false,
+    description: 'Optional connected account ID instead of the active account.',
+  })
+  @ApiOkResponse({ description: 'Seen quest IDs for the connected account' })
+  @ApiUnauthorizedResponse({ description: 'Invalid session' })
+  async getSeenQuests(
+    @Req() request: FastifyRequest,
+    @Query('accountId') accountId?: string,
+  ): Promise<SeenQuestsResponse> {
+    const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
+    const rawToken = request.cookies?.[sessionCookieName];
+    const clientIp = extractClientIp(request);
+
+    const { user } = await this.authService.resolveAuthenticatedContext(rawToken, clientIp);
+    return this.questsService.getSeenQuests(user._id, accountId);
+  }
+
+  @Post('seen')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @ApiOperation({
+    summary: 'Store the quest IDs the owner has now seen',
+    description:
+      'Replaces the stored seen-quest set for the connected account with the list the client just fetched, which keeps the set pruned to quests that still exist.',
+  })
+  @ApiQuery({
+    name: 'accountId',
+    required: false,
+    description: 'Optional connected account ID instead of the active account.',
+  })
+  @ApiOkResponse({ description: 'Stored seen quest IDs for the connected account' })
+  @ApiBadRequestResponse({ description: 'Invalid quest ID payload' })
+  @ApiUnauthorizedResponse({ description: 'Invalid session' })
+  async saveSeenQuests(
+    @Req() request: FastifyRequest,
+    @Body() body: SaveSeenQuestsDto,
+    @Query('accountId') accountId?: string,
+  ): Promise<SeenQuestsResponse> {
+    const parsed = SaveSeenQuestsRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException('Provide a valid list of quest IDs.');
+    }
+
+    const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
+    const rawToken = request.cookies?.[sessionCookieName];
+    const clientIp = extractClientIp(request);
+
+    const { user } = await this.authService.resolveAuthenticatedContext(rawToken, clientIp);
+    return this.questsService.markQuestsSeen(user._id, parsed.data.questIds, accountId);
   }
 
   @Post(':questId/complete')

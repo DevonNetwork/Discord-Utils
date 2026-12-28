@@ -8,6 +8,7 @@ import {
   DiscordQuestsResponseSchema,
   filterActiveDiscordQuests,
   filterAndSortQuests,
+  findUnseenQuestIds,
   formatQuestDuration,
   formatQuestEndsLabel,
   isDiscordQuestCompleted,
@@ -532,5 +533,84 @@ describe('resolveOrbTheme', () => {
     expect(resolveOrbTheme(840)).toBe('purple');
     expect(resolveOrbTheme(1200)).toBe('pink');
     expect(resolveOrbTheme(null)).toBe('teal');
+  });
+});
+
+function makeUnseenTestQuest(
+  id: string,
+  options: { expiresAt?: string; completedAt?: string } = {},
+): DiscordQuest {
+  return {
+    ...FIREFOX_QUEST,
+    id,
+    config: {
+      ...FIREFOX_QUEST.config,
+      id,
+      expires_at: options.expiresAt ?? '2099-01-01T00:00:00+00:00',
+    },
+    user_status: options.completedAt ? { completed_at: options.completedAt } : null,
+  };
+}
+
+describe('findUnseenQuestIds', () => {
+  it('counts every active quest when nothing has been seen yet', () => {
+    const quests = [
+      makeUnseenTestQuest('1553154139435835392'),
+      makeUnseenTestQuest('1553154139435835393'),
+    ];
+
+    expect(findUnseenQuestIds(quests, [])).toEqual(['1553154139435835392', '1553154139435835393']);
+  });
+
+  it('returns nothing when every quest was already seen', () => {
+    const quests = [
+      makeUnseenTestQuest('1553154139435835392'),
+      makeUnseenTestQuest('1553154139435835393'),
+    ];
+
+    expect(findUnseenQuestIds(quests, ['1553154139435835392', '1553154139435835393'])).toEqual([]);
+  });
+
+  it('returns only the quest that is new', () => {
+    const quests = [
+      makeUnseenTestQuest('1553154139435835392'),
+      makeUnseenTestQuest('1553154139435835393'),
+      makeUnseenTestQuest('1553154139435835394'),
+    ];
+
+    expect(findUnseenQuestIds(quests, ['1553154139435835392', '1553154139435835393'])).toEqual([
+      '1553154139435835394',
+    ]);
+  });
+
+  it('ignores an unseen quest that has already expired', () => {
+    const quests = [
+      makeUnseenTestQuest('1553154139435835392'),
+      makeUnseenTestQuest('1553154139435835393', { expiresAt: '2026-01-01T00:00:00+00:00' }),
+    ];
+
+    expect(
+      findUnseenQuestIds(quests, [], { nowMs: Date.parse('2026-06-01T00:00:00+00:00') }),
+    ).toEqual(['1553154139435835392']);
+  });
+
+  it('ignores an unseen quest the owner already completed', () => {
+    const quests = [
+      makeUnseenTestQuest('1553154139435835392'),
+      makeUnseenTestQuest('1553154139435835393', { completedAt: '2026-05-01T00:00:00+00:00' }),
+    ];
+
+    expect(
+      findUnseenQuestIds(quests, [], { nowMs: Date.parse('2026-06-01T00:00:00+00:00') }),
+    ).toEqual(['1553154139435835392']);
+  });
+
+  it('returns nothing on a first sync so a new account is not greeted with a full badge', () => {
+    const quests = [
+      makeUnseenTestQuest('1553154139435835392'),
+      makeUnseenTestQuest('1553154139435835393'),
+    ];
+
+    expect(findUnseenQuestIds(quests, [], { hasHistory: false })).toEqual([]);
   });
 });
