@@ -17,6 +17,10 @@ export class SeenQuests {
 
   @Prop({ type: [String], required: true, default: [] })
   questIds!: string[];
+
+  /** Accent colour extracted from each quest's banner, keyed by quest id. */
+  @Prop({ type: Object, required: true, default: {} })
+  questAccentColors!: Record<string, number>;
 }
 
 export const SeenQuestsSchema = SchemaFactory.createForClass(SeenQuests);

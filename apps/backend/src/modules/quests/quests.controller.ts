@@ -3,11 +3,13 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -26,12 +28,14 @@ import { Throttle } from '@nestjs/throttler';
 import {
   CompleteAchievementProxyRequestSchema,
   QuestHeartbeatProxyRequestSchema,
+  SaveQuestWebhookRequestSchema,
   SaveSeenQuestsRequestSchema,
   SnowflakeIdSchema,
   type CompleteAchievementProxyResponse,
   type LiveQuestsResponse,
   type QuestCompletionResponse,
   type QuestHeartbeatProxyResponse,
+  type QuestWebhookSettings,
   type SeenQuestsResponse,
 } from '@discord-utils/shared';
 import type { FastifyRequest } from 'fastify';
@@ -40,7 +44,9 @@ import type { AppEnv } from '../../config/env.validation';
 import { AuthService } from '../auth/auth.service';
 import { CompleteAchievementProxyDto } from './dto/complete-achievement-proxy.dto';
 import { QuestHeartbeatProxyDto } from './dto/quest-heartbeat-proxy.dto';
+import { SaveQuestWebhookDto } from './dto/save-quest-webhook.dto';
 import { SaveSeenQuestsDto } from './dto/save-seen-quests.dto';
+import { QuestNotificationService } from './quest-notification.service';
 import { QuestCompletionService } from './quest-completion.service';
 import { QuestsService } from './quests.service';
 
@@ -51,6 +57,7 @@ export class QuestsController {
     private readonly authService: AuthService,
     private readonly questsService: QuestsService,
     private readonly questCompletionService: QuestCompletionService,
+    private readonly questNotificationService: QuestNotificationService,
     private readonly configService: ConfigService<AppEnv, true>,
   ) {}
 
@@ -139,6 +146,90 @@ export class QuestsController {
 
     const { user } = await this.authService.resolveAuthenticatedContext(rawToken, clientIp);
     return this.questsService.markQuestsSeen(user._id, parsed.data.questIds, accountId);
+  }
+
+  @Get('notifications')
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @ApiOperation({
+    summary: 'Read the quest notification webhook for a connected account',
+    description:
+      'Returns whether a Discord webhook is saved for the account, a masked form of its URL, and why it was disabled if Discord rejected it. The webhook URL itself is never returned.',
+  })
+  @ApiQuery({
+    name: 'accountId',
+    required: false,
+    description: 'Optional connected account ID instead of the active account.',
+  })
+  @ApiOkResponse({ description: 'Masked webhook settings for the connected account' })
+  @ApiUnauthorizedResponse({ description: 'Invalid session' })
+  async getQuestNotifications(
+    @Req() request: FastifyRequest,
+    @Query('accountId') accountId?: string,
+  ): Promise<QuestWebhookSettings> {
+    const { user } = await this.resolveUser(request);
+    return this.questNotificationService.getSettings(user._id, accountId);
+  }
+
+  @Put('notifications')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOperation({
+    summary: 'Save the Discord webhook used for quest notifications',
+    description:
+      'Validates the URL as a Discord webhook, stores it encrypted at rest, and enables quest notifications for the connected account.',
+  })
+  @ApiQuery({
+    name: 'accountId',
+    required: false,
+    description: 'Optional connected account ID instead of the active account.',
+  })
+  @ApiOkResponse({ description: 'Masked webhook settings for the connected account' })
+  @ApiBadRequestResponse({ description: 'Invalid webhook URL' })
+  @ApiUnauthorizedResponse({ description: 'Invalid session' })
+  async saveQuestNotifications(
+    @Req() request: FastifyRequest,
+    @Body() body: SaveQuestWebhookDto,
+    @Query('accountId') accountId?: string,
+  ): Promise<QuestWebhookSettings> {
+    const parsed = SaveQuestWebhookRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException('Enter a valid Discord webhook URL.');
+    }
+
+    const { user } = await this.resolveUser(request);
+    return this.questNotificationService.saveSettings(
+      user._id,
+      { webhookUrl: parsed.data.webhookUrl, mention: parsed.data.mention },
+      accountId,
+    );
+  }
+
+  @Delete('notifications')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOperation({
+    summary: 'Remove the quest notification webhook',
+    description:
+      'Deletes the stored webhook for the connected account and stops its notifications.',
+  })
+  @ApiQuery({
+    name: 'accountId',
+    required: false,
+    description: 'Optional connected account ID instead of the active account.',
+  })
+  @ApiOkResponse({ description: 'Webhook removed' })
+  @ApiUnauthorizedResponse({ description: 'Invalid session' })
+  async removeQuestNotifications(
+    @Req() request: FastifyRequest,
+    @Query('accountId') accountId?: string,
+  ): Promise<QuestWebhookSettings> {
+    const { user } = await this.resolveUser(request);
+    return this.questNotificationService.removeSettings(user._id, accountId);
+  }
+
+  private async resolveUser(request: FastifyRequest) {
+    const sessionCookieName = this.configService.get('SESSION_COOKIE_NAME', { infer: true });
+    const rawToken = request.cookies?.[sessionCookieName];
+    const clientIp = extractClientIp(request);
+    return this.authService.resolveAuthenticatedContext(rawToken, clientIp);
   }
 
   @Post(':questId/complete')
