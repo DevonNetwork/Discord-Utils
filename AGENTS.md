@@ -22,7 +22,6 @@ The repository uses **pnpm workspaces** and **Turborepo**. Each app and package 
 ```text
 Discord-Utils/
 ├── .github/
-│   ├── PULL_REQUEST_TEMPLATE.md     # PR checklist
 │   └── workflows/ci.yml             # CI: format, lint, typecheck, test, build
 ├── apps/
 │   ├── frontend/                    # @discord-utils/frontend (Next.js App Router + Tailwind v4)
@@ -54,7 +53,10 @@ Discord-Utils/
 │       │   ├── database/            # database.module.ts (Mongoose async connection)
 │       │   ├── common/
 │       │   │   ├── filters/         # all-exceptions.filter.ts (unified ApiError envelope)
-│       │   │   └── interceptors/    # logging.interceptor.ts (timing + requestId logs)
+│       │   │   ├── guards/          # client-ip-throttler.guard.ts (rate limits keyed on the real client IP)
+│       │   │   ├── http/            # client-ip.ts (real visitor IP behind Railway and Cloudflare)
+│       │   │   ├── interceptors/    # logging.interceptor.ts (timing + requestId logs)
+│       │   │   └── logging/         # log-utils.ts (redacted request and Discord log formatting)
 │       │   └── modules/
 │       │       ├── accounts/        # Connected Discord token accounts (/api/v1/accounts/*)
 │       │       ├── auth/            # Discord OAuth2 (/api/v1/auth/*)
@@ -65,6 +67,7 @@ Discord-Utils/
 │       │       ├── quests/          # Live Discord Quests & completion (/api/v1/quests/*)
 │       │       ├── badges/          # Quest-level badge unlocks (/api/v1/badges/*)
 │       │       ├── custom-rpc/      # Custom Rich Presence over the Discord Gateway (/api/v1/custom-rpc/*)
+│       │       ├── lookup/          # User lookups with each user's own bot token (/api/v1/lookup/*)
 │       │       ├── health/          # GET /api/v1/health
 │       │       └── snowflake/       # GET /api/v1/snowflake/:id
 │       └── tests/                   # Backend unit tests mirroring src/ structure
@@ -75,12 +78,23 @@ Discord-Utils/
 │       ├── tsconfig.json
 │       ├── vitest.config.mts
 │       └── src/
-│           ├── index.ts             # Public barrel exports
-│           ├── api.ts               # HealthResponseSchema, ApiErrorSchema
-│           ├── auth.ts              # AuthUserSchema, AuthMeResponseSchema, LogoutResponseSchema, buildDiscordAvatarUrl()
-│           ├── auth.test.ts         # Vitest unit tests
-│           ├── snowflake.ts         # DISCORD_EPOCH, SnowflakeIdSchema, decodeSnowflake()
-│           └── snowflake.test.ts    # Vitest unit tests
+│           ├── index.ts                   # Public barrel exports
+│           ├── accounts.ts                # Connected account schemas and browser-context handoff types
+│           ├── api.ts                     # HealthResponseSchema, ApiErrorSchema
+│           ├── auth.ts                    # AuthUserSchema, AuthMeResponseSchema, LogoutResponseSchema, buildDiscordAvatarUrl()
+│           ├── badge-progress.ts          # Badge quantity parsing and tier progress
+│           ├── badges.ts                  # Badge catalog, account levels, quest-level thresholds
+│           ├── custom-rpc.ts              # Custom RPC config schema, activity types, connection states
+│           ├── discord-browser-context.ts # X-DU-Browser-Context encode/decode
+│           ├── discord-client.ts          # Desktop client identity profiles (phoenix, electron)
+│           ├── i18n.ts                    # Supported languages, directions, language parsing
+│           ├── invites.ts                 # Discord invite payload schema and preview mapping
+│           ├── quest-completion.ts        # Quest completion helpers and video/play step constants
+│           ├── quests.ts                  # Discord Quest schemas, CDN helpers, sorting and filters
+│           ├── remote-auth.ts             # Remote Auth v2 session and status schemas
+│           ├── sessions.ts                # Session, device, and revoke schemas
+│           ├── snowflake.ts               # DISCORD_EPOCH, SnowflakeIdSchema, decodeSnowflake()
+│           └── user-lookup.ts             # User lookup modes, bot token validation, public flags
 ├── .editorconfig                    # UTF-8, LF, 2 spaces
 ├── .gitignore                       # Root monorepo ignores
 ├── .prettierignore / .prettierrc    # Formatting config
@@ -188,7 +202,7 @@ pnpm --filter @discord-utils/shared add <pkg>
 1. **Never commit to `main`:** Work on a feature or fix branch (`feat/...`, `fix/...`, `chore/...`).
 2. **Keep PRs small and scoped:** Focus each PR on one cohesive change. Do not bundle unrelated refactors, extra markdown specs, or stray files into the same PR.
 3. **Conventional Commits:** Format commits and PR titles as `<type>(<scope>): <imperative summary>` (add `!` or a `BREAKING CHANGE:` footer when changing existing API contracts).
-4. **Review your diff before committing:** Check `git status` / `but diff` to confirm no `.env` files, secrets, `package-lock.json`, `yarn.lock`, `npm-shrinkwrap.json`, scratch files, `node_modules`, `.next`, `dist`, or leftover debug/test attributes are included.
+4. **Review your diff before committing:** Check `git status` / `git diff` to confirm no `.env` files, secrets, `package-lock.json`, `yarn.lock`, `npm-shrinkwrap.json`, scratch files, `node_modules`, `.next`, `dist`, or leftover debug/test attributes are included.
 5. **Keep docs and PR descriptions honest:** Update `README.md`, `.env.example`, `docs/`, and `AGENTS.md` when changing structure, scripts, endpoints, or env vars. Verify every claim in the PR description matches the actual diff, including known limitations and breaking changes.
 
 ## 5. Required Verification Before Finishing

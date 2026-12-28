@@ -22,7 +22,6 @@ By default, **Local Mode** is enabled for Discord Quests so the user's browser c
 ```text
 Discord-Utils/
 ├── .github/
-│   ├── PULL_REQUEST_TEMPLATE.md
 │   └── workflows/ci.yml          # format, lint, typecheck, test, build
 ├── apps/
 │   ├── frontend/                 # Next.js App Router + Tailwind CSS v4
@@ -35,8 +34,8 @@ Discord-Utils/
 │       ├── src/
 │       │   ├── config/           # Zod env validation at startup
 │       │   ├── database/         # Mongoose connection
-│       │   ├── common/           # exception filter, logging interceptor
-│       │   └── modules/          # auth, accounts, remote-auth, quests, badges, users, sessions, oauth, health, snowflake
+│       │   ├── common/           # exception filter, logging, guards, and client IP resolution
+│       │   └── modules/          # auth, accounts, remote-auth, lookup, quests, badges, custom-rpc, users, sessions, oauth, health, snowflake
 │       └── tests/                # unit specs mirroring src/
 ├── packages/
 │   └── shared/                   # Zod schemas, DTOs, pure helpers

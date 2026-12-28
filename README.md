@@ -83,6 +83,7 @@ Run `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 | [Architecture](./docs/architecture.md) | Repo layout, how the apps talk, key design decisions |
 | [Development](./docs/development.md)   | Environment variables, scripts, testing              |
 | [API reference](./docs/api.md)         | Every endpoint, with auth and response notes         |
+| [Product](./PRODUCT.md)                | Users, purpose, capabilities, and product principles |
 | [Design system](./DESIGN.md)           | Colors, typography, and UI rules                     |
 | [Contributing](./CONTRIBUTING.md)      | Branching, commit style, pull request checklist      |
 | [Security](./SECURITY.md)              | How we handle secrets, and how to report a problem   |
