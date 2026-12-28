@@ -119,7 +119,6 @@ GitHub Actions runs the same checks on every pull request.
 ## Pull Request Guidelines
 
 1. Keep PRs small and focused on one change.
-2. Fill out the PR template (`.github/PULL_REQUEST_TEMPLATE.md`).
-3. Add tests for new shared utilities, services, and controllers.
-4. Include screenshots when changing UI components.
-5. Do not commit `.env` files, tokens, or build output.
+2. Add tests for new shared utilities, services, and controllers.
+3. Include screenshots when changing UI components.
+4. Do not commit `.env` files, tokens, or build output.

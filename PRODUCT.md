@@ -32,7 +32,7 @@ Everything in one place: Quests, account utilities, and developer builders in a 
 
 ## Capabilities and Constraints
 
-- Workspace: Overview, Quests (live list, progress, one-click and queued completion).
+- Workspace: Overview, Quests (live list, progress, one-click and queued completion), Custom RPC (live Rich Presence over the Discord Gateway), and Settings (profile, language, Local Mode, signed-in sessions).
 - Utilities: Snowflake decoder, Timestamp builder, User Lookup (basic and advanced), Embed builder, Permissions calculator, Badges.
 - Developer: Webhooks, Markdown (with ANSI color studio), Slash command builder.
 - Built only on official Discord APIs; no spam, raid, token-grabbing or credential-harvesting tools.

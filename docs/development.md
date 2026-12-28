@@ -68,9 +68,19 @@ Run these from the repo root.
 | `DISCORD_REDIRECT_URI`                | `http://localhost:4000/api/v1/auth/discord/callback` | Must match what you registered with Discord                    |
 | `DISCORD_OAUTH_SCOPES`                | `identify email`                                     |                                                                |
 | `DISCORD_BOT_TOKEN`                   | empty                                                | Optional. Landing page profile and private-profile fallback    |
+| `DISCORD_CLIENT_PROFILE`              | `phoenix`                                            | Desktop client identity: `phoenix` or `electron`               |
+| `DISCORD_CLIENT_VERSION`              | empty                                                | Optional override for Discord client updates                   |
+| `DISCORD_CLIENT_BUILD_NUMBER`         | empty                                                | Optional override for Discord client updates                   |
+| `DISCORD_NATIVE_BUILD_NUMBER`         | empty                                                | Optional override for Discord client updates                   |
+| `DISCORD_CHROME_VERSION`              | empty                                                | Optional override for Discord client updates                   |
+| `DISCORD_ELECTRON_VERSION`            | empty                                                | Optional override for Discord client updates                   |
+| `DISCORD_OS_VERSION`                  | empty                                                | Optional override for Discord client updates                   |
+| `DISCORD_OS_SDK_VERSION`              | empty                                                | Optional override for Discord client updates                   |
+| `DISCORD_OS_BUILD_REVISION`           | empty                                                | Optional override for Discord client updates                   |
 | `SHOWCASE_USER_ID`                    | `218779355461976064`                                 | Public account shown in the landing page profile previews      |
 | `REMOTE_AUTH_MAX_CONCURRENT_SESSIONS` | `50`                                                 | Max concurrent in-memory QR login sessions (RAM cap)           |
 | `REMOTE_AUTH_IDLE_ABORT_MS`           | `15000`                                              | Closes unpolled QR WebSocket sessions after this idle duration |
+| `CUSTOM_RPC_MAX_CONCURRENT_SESSIONS`  | `50`                                                 | Max concurrent Custom RPC Gateway sessions (RAM cap)           |
 
 The backend validates all of these on startup and refuses to boot if one is wrong. If you add a variable, register it in `src/config/env.validation.ts` and in `.env.example`.
 
