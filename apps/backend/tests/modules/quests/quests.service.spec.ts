@@ -1,9 +1,10 @@
 import { DiscordQuestRewardType, type DiscordQuest } from '@discord-utils/shared';
-import { Types } from 'mongoose';
+import { Types, type Model } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountsService } from '../../../src/modules/accounts/accounts.service';
 import type { DiscordAccountClient } from '../../../src/modules/accounts/discord-account.client';
 import { QuestsService } from '../../../src/modules/quests/quests.service';
+import type { SeenQuestsDocument } from '../../../src/modules/quests/schemas/seen-quests.schema';
 
 const SAMPLE_LIVE_QUEST: DiscordQuest = {
   id: '1553154139435835392',
@@ -60,6 +61,13 @@ const SAMPLE_LIVE_QUEST: DiscordQuest = {
   preview: false,
 };
 
+function createSeenQuestsModel() {
+  return {
+    findOne: vi.fn(() => ({ exec: () => Promise.resolve(null) })),
+    updateOne: vi.fn(() => ({ exec: () => Promise.resolve({ acknowledged: true }) })),
+  } as unknown as Model<SeenQuestsDocument>;
+}
+
 describe('QuestsService', () => {
   it('returns static fallback marker when no connected token account exists', async () => {
     const accountsService = {
@@ -70,7 +78,7 @@ describe('QuestsService', () => {
       fetchAvailableQuests: vi.fn(),
     } as unknown as DiscordAccountClient;
 
-    const service = new QuestsService(accountsService, discordClient);
+    const service = new QuestsService(accountsService, discordClient, createSeenQuestsModel());
     const now = new Date('2026-11-23T20:00:00.000Z');
     const result = await service.fetchQuestsForOwner(new Types.ObjectId(), undefined, now);
 
@@ -106,7 +114,7 @@ describe('QuestsService', () => {
       fetchAvailableQuests: vi.fn().mockResolvedValue([SAMPLE_LIVE_QUEST]),
     } as unknown as DiscordAccountClient;
 
-    const service = new QuestsService(accountsService, discordClient);
+    const service = new QuestsService(accountsService, discordClient, createSeenQuestsModel());
     const now = new Date('2026-10-20T20:05:00.000Z');
     const result = await service.fetchQuestsForOwner(ownerUserId, undefined, now);
 
@@ -153,7 +161,7 @@ describe('QuestsService', () => {
         .mockResolvedValue([SAMPLE_LIVE_QUEST, activeQuest, expiredCompletedQuest, previewQuest]),
     } as unknown as DiscordAccountClient;
 
-    const service = new QuestsService(accountsService, discordClient);
+    const service = new QuestsService(accountsService, discordClient, createSeenQuestsModel());
     const now = new Date('2026-11-23T20:05:00.000Z');
     const result = await service.fetchQuestsForOwner(new Types.ObjectId(), undefined, now);
 
@@ -162,5 +170,95 @@ describe('QuestsService', () => {
       activeQuest.id,
       expiredCompletedQuest.id,
     ]);
+  });
+});
+
+describe('QuestsService seen quests', () => {
+  const OWNER_ID = new Types.ObjectId();
+  const ACCOUNT_A = '660000000000000000000001';
+  const ACCOUNT_B = '660000000000000000000002';
+
+  function createService(options: { accountId?: string | null; storedQuestIds?: string[] } = {}) {
+    const accountsService = {
+      resolveAccountSummary: vi
+        .fn()
+        .mockImplementation((_ownerUserId: Types.ObjectId, accountId?: string) => {
+          const resolvedAccountId = accountId ?? options.accountId ?? null;
+          return Promise.resolve(resolvedAccountId ? { id: resolvedAccountId } : null);
+        }),
+    } as unknown as AccountsService;
+
+    const seenQuestsModel = {
+      findOne: vi.fn(() => ({
+        exec: () =>
+          Promise.resolve(options.storedQuestIds ? { questIds: options.storedQuestIds } : null),
+      })),
+      updateOne: vi.fn(() => ({ exec: () => Promise.resolve({ acknowledged: true }) })),
+    } as unknown as Model<SeenQuestsDocument>;
+
+    const service = new QuestsService(accountsService, {} as DiscordAccountClient, seenQuestsModel);
+
+    return { service, seenQuestsModel, accountsService };
+  }
+
+  it('returns the stored quest IDs for the active account', async () => {
+    const { service } = createService({ accountId: ACCOUNT_A, storedQuestIds: ['1', '2'] });
+
+    await expect(service.getSeenQuests(OWNER_ID)).resolves.toEqual({
+      accountId: ACCOUNT_A,
+      questIds: ['1', '2'],
+      hasHistory: true,
+    });
+  });
+
+  it('returns an empty set when no connected account exists', async () => {
+    const { service, seenQuestsModel } = createService({ accountId: null });
+
+    await expect(service.getSeenQuests(OWNER_ID)).resolves.toEqual({
+      accountId: null,
+      questIds: [],
+      hasHistory: false,
+    });
+    expect(seenQuestsModel.findOne).not.toHaveBeenCalled();
+  });
+
+  it('keeps the seen set separate per connected account', async () => {
+    const { service, seenQuestsModel } = createService();
+
+    await service.markQuestsSeen(OWNER_ID, ['1553154139435835392'], ACCOUNT_A);
+    await service.markQuestsSeen(OWNER_ID, ['1553154139435835393'], ACCOUNT_B);
+
+    const filters = vi.mocked(seenQuestsModel.updateOne).mock.calls.map((call) => call[0]);
+
+    expect(filters).toEqual([
+      { ownerUserId: OWNER_ID, connectedAccountId: new Types.ObjectId(ACCOUNT_A) },
+      { ownerUserId: OWNER_ID, connectedAccountId: new Types.ObjectId(ACCOUNT_B) },
+    ]);
+  });
+
+  it('stores the list it was given, de-duplicated, so the set stays pruned to live quests', async () => {
+    const { service, seenQuestsModel } = createService({ accountId: ACCOUNT_A });
+
+    await expect(
+      service.markQuestsSeen(OWNER_ID, ['1553154139435835392', '1553154139435835392']),
+    ).resolves.toEqual({
+      accountId: ACCOUNT_A,
+      questIds: ['1553154139435835392'],
+      hasHistory: true,
+    });
+
+    expect(vi.mocked(seenQuestsModel.updateOne).mock.calls[0]?.[1]).toEqual({
+      $set: { questIds: ['1553154139435835392'] },
+    });
+  });
+
+  it('reports no history when the account has never stored a seen set', async () => {
+    const { service } = createService({ accountId: ACCOUNT_A });
+
+    await expect(service.getSeenQuests(OWNER_ID)).resolves.toEqual({
+      accountId: ACCOUNT_A,
+      questIds: [],
+      hasHistory: false,
+    });
   });
 });

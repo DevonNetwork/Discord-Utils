@@ -15,12 +15,16 @@ import {
   LogoutResponseSchema,
   MAX_SYNC_BADGE_QUEST_IDS,
   QuestCompletionResponseSchema,
+  QuestWebhookSettingsSchema,
   QuestHeartbeatProxyResponseSchema,
   RemoteAuthSessionResponseSchema,
   RemoveConnectedAccountResponseSchema,
   RevokeSessionsResponseSchema,
   SaveBotTokenRequestSchema,
+  SaveQuestWebhookRequestSchema,
+  SaveSeenQuestsRequestSchema,
   SavedBotResponseSchema,
+  SeenQuestsResponseSchema,
   SnowflakeIdSchema,
   SyncBadgesRequestSchema,
   UpdateLanguagePreferenceRequestSchema,
@@ -49,6 +53,9 @@ import {
   type RemoveConnectedAccountResponse,
   type RevokeSessionsResponse,
   type SavedBotResponse,
+  type QuestMention,
+  type QuestWebhookSettings,
+  type SeenQuestsResponse,
   type SyncBadgesRequest,
   type UpdateLanguagePreferenceResponse,
   type UserBadgesResponse,
@@ -613,6 +620,140 @@ export async function fetchLiveQuests(
 
   const json: unknown = await response.json();
   return LiveQuestsResponseSchema.parse(json);
+}
+
+export async function fetchSeenQuests(
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<SeenQuestsResponse> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const response = await fetch(`${getApiBaseUrl()}/quests/seen${query}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to fetch seen quests (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return SeenQuestsResponseSchema.parse(json);
+}
+
+export async function saveSeenQuests(
+  questIds: readonly string[],
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<SeenQuestsResponse> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const payload = SaveSeenQuestsRequestSchema.parse({ questIds });
+  const response = await fetch(`${getApiBaseUrl()}/quests/seen${query}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to save seen quests (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return SeenQuestsResponseSchema.parse(json);
+}
+
+/**
+ * Reads the quest notification webhook saved for the active connected account.
+ * The webhook URL comes back masked; the secret is never returned.
+ */
+export async function fetchQuestWebhookSettings(
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<QuestWebhookSettings> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const response = await fetch(`${getApiBaseUrl()}/quests/notifications${query}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(
+        response,
+        `Failed to fetch notification settings (status ${response.status})`,
+      ),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return QuestWebhookSettingsSchema.parse(json);
+}
+
+export async function saveQuestWebhook(
+  webhookUrl: string | undefined,
+  mention?: QuestMention,
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<QuestWebhookSettings> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const payload = SaveQuestWebhookRequestSchema.parse({ webhookUrl, mention });
+  const response = await fetch(`${getApiBaseUrl()}/quests/notifications${query}`, {
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to save the webhook (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return QuestWebhookSettingsSchema.parse(json);
+}
+
+export async function removeQuestWebhook(
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<QuestWebhookSettings> {
+  const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  const response = await fetch(`${getApiBaseUrl()}/quests/notifications${query}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new ApiClientError(
+      await parseErrorMessage(response, `Failed to remove the webhook (status ${response.status})`),
+      response.status,
+    );
+  }
+
+  const json: unknown = await response.json();
+  return QuestWebhookSettingsSchema.parse(json);
 }
 
 /**

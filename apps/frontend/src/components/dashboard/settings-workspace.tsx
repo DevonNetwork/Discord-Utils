@@ -15,6 +15,7 @@ import { useExecutionMode, writeExecutionMode } from '@/lib/execution-mode-stora
 import { clearAllCachedLocalTokens } from '@/lib/local-token-store';
 import { cancelAllActiveQuestCompletions } from '@/lib/quest-completion-store';
 import { useDashboardAuth } from './dashboard-auth-context';
+import { QuestNotificationPanel } from './settings/quest-notification-panel';
 import { SessionsPanel } from './settings/sessions-panel';
 import { UserAvatar } from './user-avatar';
 import { useIntroEnabled } from '@/lib/intro-preference';
@@ -33,6 +34,7 @@ export function SettingsWorkspace() {
 
       <ProfilePanel />
       <PreferencesPanel />
+      <QuestNotificationPanel />
       <SessionsPanel />
     </div>
   );
